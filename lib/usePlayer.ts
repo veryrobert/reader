@@ -195,8 +195,17 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         if (token !== run.current) return;
         setStatus("playing");
         // Time the words once playback has started, so it doesn't hold up the first sound.
+        // Exact times from Speech-to-Text win; the estimate from the audio's pauses covers until they arrive.
+        let exact = false;
+        if (!demo)
+          exactTimings(a.id, i, s).then((t) => {
+            if (t && token === run.current) {
+              exact = true;
+              starts.current = t;
+            }
+          });
         alignWords(url, a.blocks[i].text).then((t) => {
-          if (token === run.current) starts.current = t;
+          if (token === run.current && !exact) starts.current = t;
         });
         // Generate the next two paragraphs while this one plays.
         const pos = order.indexOf(i);
@@ -206,7 +215,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
             urlFor(a, n, s)
               .then((u) => {
                 // Time the next paragraphs' words when the phone is idle, not at the paragraph change.
-                if (u) idle(() => alignWords(u, a.blocks[n].text));
+                if (u) idle(() => (demo ? alignWords(u, a.blocks[n].text) : exactTimings(a.id, n, s)));
               })
               .catch(() => {}),
           );
@@ -509,8 +518,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       const order = spokenIndices(a);
       const n = order.includes(i) ? i : order.find((x) => x > i);
       if (n === undefined) return;
-      urlFor(a, n, state.current.settings)
-        .then((u) => (u ? alignWords(u, a.blocks[n].text) : null))
+      const s = state.current.settings;
+      urlFor(a, n, s)
+        .then((u) => (u ? exactTimings(a.id, n, s) : null))
         .catch(() => {});
     },
     [urlFor, demo],
@@ -547,6 +557,23 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
 }
 
 export type Player = ReturnType<typeof usePlayer>;
+
+const timingCache = new Map<string, Promise<number[] | null>>();
+
+/** Word start times from the server's Speech-to-Text pass, once per paragraph and voice. */
+function exactTimings(id: string, block: number, s: VoiceSettings): Promise<number[] | null> {
+  const url = ttsPath(id, block, s).replace("/api/tts", "/api/timings");
+  let p = timingCache.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { starts?: number[] } | null) => j?.starts ?? null)
+      .catch(() => null);
+    p.then((t) => !t && timingCache.delete(url)); // try again next time if it failed
+    timingCache.set(url, p);
+  }
+  return p;
+}
 
 function idle(fn: () => void) {
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };

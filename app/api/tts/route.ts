@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
 import { find, save } from "@/lib/storage";
-import { modelFor, synthesize } from "@/lib/tts";
+import { audioKey, synthesize } from "@/lib/tts";
 import { SAMPLE_TEXT as SAMPLE, VOICES } from "@/lib/voices";
 import type { Provider } from "@/lib/types";
 
@@ -43,11 +42,7 @@ export async function GET(req: Request) {
     folder = `audio/${id}`;
   }
 
-  const key = createHash("sha256")
-    .update([provider, modelFor(provider), voice, style, text].join("␟"))
-    .digest("hex")
-    .slice(0, 24);
-  const pathname = `${folder}/${key}.mp3`;
+  const pathname = `${folder}/${audioKey(provider, voice, style, text)}.mp3`;
 
   const cached = await find(pathname);
   if (cached) return Response.json({ url: cached.url, cached: true });

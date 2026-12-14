@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import "server-only";
 import { ExternalAccountClient, GoogleAuth } from "google-auth-library";
 import { getVercelOidcToken } from "@vercel/oidc";
@@ -84,10 +85,32 @@ export type SynthInput = {
   style?: string;
 };
 
+/** The name a paragraph's audio is stored under, from everything that changes how it sounds. */
+export function audioKey(provider: Provider, voice: string, style: string, text: string) {
+  return createHash("sha256")
+    .update([provider, modelFor(provider), voice, style, text].join("␟"))
+    .digest("hex")
+    .slice(0, 24);
+}
+
 export function modelFor(provider: Provider) {
   return provider === "gemini"
     ? process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-tts"
     : "chirp3-hd";
+}
+
+/** How to call a Google API: a bearer token with the project, or the API key as a fallback. */
+export async function googleRequest(): Promise<{ headers: Record<string, string>; query: string } | null> {
+  const token = await bearer();
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+    const project = projectId();
+    if (project) headers["x-goog-user-project"] = project;
+    return { headers, query: "" };
+  }
+  const apiKey = process.env.GOOGLE_API_KEY;
+  return apiKey ? { headers, query: `?key=${encodeURIComponent(apiKey)}` } : null;
 }
 
 /** Returns MP3 bytes. */
