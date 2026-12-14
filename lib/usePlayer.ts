@@ -55,7 +55,7 @@ const stopSpeaking = () => {
 };
 
 /** In demo mode, audio comes from pre-made recordings in /public/demo/audio and the browser's voice. */
-export type SleepMode = { kind: "off" } | { kind: "time"; until: number } | { kind: "end" };
+export type SleepMode = { kind: "off" } | { kind: "time"; until: number; minutes: number } | { kind: "end" };
 
 export type PlayerOptions = {
   demo?: boolean;
@@ -377,7 +377,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (audioRef.current) audioRef.current.volume = 1;
     if (minutes === "off") setSleepState({ kind: "off" });
     else if (minutes === "end") setSleepState({ kind: "end" });
-    else setSleepState({ kind: "time", until: Date.now() + minutes * 60_000 });
+    else setSleepState({ kind: "time", until: Date.now() + minutes * 60_000, minutes });
   }, []);
 
   // Speed changes apply straight away.

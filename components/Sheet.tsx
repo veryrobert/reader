@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
 
 /** A bottom sheet with a scrim. Drag down or tap outside to close. */
 export default function Sheet({
@@ -17,6 +17,7 @@ export default function Sheet({
   label?: string;
   children: React.ReactNode;
 }) {
+  const drag = useDragControls();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -46,12 +47,17 @@ export default function Sheet({
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
             transition={{ type: "spring", bounce: 0.08, duration: 0.55 }}
             drag="y"
+            dragListener={false}
+            dragControls={drag}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && onClose()}
-            className="no-scrollbar fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
+            className="no-scrollbar fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
           >
-            <div className="sticky top-0 z-10 bg-surface/90 px-6 pb-3 pt-3 backdrop-blur-xl">
+            <div
+              onPointerDown={(e) => drag.start(e)}
+              className="sticky top-0 z-10 touch-none bg-surface/90 px-6 pb-3 pt-3 backdrop-blur-xl"
+            >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
               <div className="mt-4 flex items-center justify-between">
                 <h2 className="title-serif text-[26px] leading-none">{title}</h2>

@@ -1,8 +1,8 @@
 "use client";
 
-import { forwardRef, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Plus, Rss, X } from "lucide-react";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { Archive, ArchiveRestore, ArrowUp, Plus, Rss, Trash2, X } from "lucide-react";
 import Favicon from "./Favicon";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -21,6 +21,8 @@ type Props = {
   onDismissNotice: () => void;
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
+  onArchive: (id: string) => void;
+  onDelete: (id: string) => void;
   playingId: string | null;
   demo?: boolean;
 };
@@ -41,12 +43,15 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
     onDismissNotice,
     onSave,
     onOpen,
+    onArchive,
+    onDelete,
     playingId,
     demo = false,
   },
   ref,
 ) {
   const [value, setValue] = useState("");
+  const [swiped, setSwiped] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,7 +181,16 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
                   className="border-t border-line first:border-t-0"
                 >
-                  <Row a={a} state={states[a.id]} playing={playingId === a.id} onOpen={onOpen} />
+                  <Row
+                    a={a}
+                    state={states[a.id]}
+                    playing={playingId === a.id}
+                    onOpen={onOpen}
+                    onArchive={onArchive}
+                    onDelete={onDelete}
+                    open={swiped === a.id}
+                    onSwipe={(o) => setSwiped(o ? a.id : null)}
+                  />
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -205,63 +219,145 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
   );
 });
 
+const REVEAL = 84;
+
 function Row({
   a,
   state,
   playing,
   onOpen,
+  onArchive,
+  onDelete,
+  open,
+  onSwipe,
 }: {
   a: ArticleMeta;
   state?: ArticleState;
   playing: boolean;
   onOpen: (id: string) => void;
+  onArchive: (id: string) => void;
+  onDelete: (id: string) => void;
+  open: boolean;
+  onSwipe: (open: boolean) => void;
 }) {
   const progress = state?.progress ?? 0;
   const finished = Boolean(state?.finishedAt);
   const notes = state?.highlights?.length ?? 0;
+  const archived = Boolean(state?.archived);
+  const x = useMotionValue(0);
+  const dragged = useRef(false);
+  const leftOpacity = useTransform(x, [0, 30], [0, 1]);
+  const rightOpacity = useTransform(x, [-30, 0], [1, 0]);
+  const spring = { type: "spring", bounce: 0, duration: 0.35 } as const;
+
+  // Another row opened, or this one was closed from outside.
+  useEffect(() => {
+    if (!open && x.get() !== 0) animate(x, 0, spring);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const settle = (to: number) => {
+    animate(x, to, spring);
+    onSwipe(to !== 0);
+  };
+
+  const archive = () => {
+    animate(x, window.innerWidth, { ...spring, duration: 0.3 }).then(() => onArchive(a.id));
+    onSwipe(false);
+  };
+
   return (
-    <button
-      onClick={() => onOpen(a.id)}
-      className="group -mx-3 flex w-[calc(100%+24px)] items-start gap-4 rounded-2xl px-3 py-5 text-left transition-colors duration-200 hover:bg-mark"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
-          <Favicon src={a.favicon} className="size-3.5 rounded-[3px]" />
-          <span className="truncate">{a.site}</span>
-          {playing ? <Bars /> : null}
-        </p>
-        <motion.h2 layoutId={`title-${a.id}`} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
-          {a.title}
-        </motion.h2>
-        <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
-          <span>
-            {a.minutes} min · {dateFmt.format(new Date(a.savedAt))}
-            {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
-          </span>
-          {finished ? (
-            <span>· Finished</span>
-          ) : progress > 0 ? (
-            <span className="flex items-center gap-1.5">
-              <span className="relative h-[3px] w-10 overflow-hidden rounded-full bg-sunk">
-                <span className="absolute inset-y-0 left-0 rounded-full bg-ink-3" style={{ width: `${Math.round(progress * 100)}%` }} />
+    <div className="relative -mx-3 overflow-hidden rounded-2xl">
+      {/* Swipe right: archive. */}
+      <motion.button
+        style={{ opacity: leftOpacity }}
+        onClick={archive}
+        tabIndex={-1}
+        aria-label={archived ? "Move back to queue" : "Archive"}
+        className="absolute inset-y-0 left-0 flex w-full items-center rounded-2xl bg-pill pl-[32px] text-pill-ink"
+      >
+        {archived ? <ArchiveRestore size={20} strokeWidth={1.6} /> : <Archive size={20} strokeWidth={1.6} />}
+      </motion.button>
+      {/* Swipe left: delete, which needs a tap. */}
+      <motion.button
+        style={{ opacity: rightOpacity }}
+        onClick={() => onDelete(a.id)}
+        tabIndex={-1}
+        aria-label="Delete"
+        className="absolute inset-y-0 right-0 flex w-full items-center justify-end rounded-2xl bg-[var(--focus)] pr-[32px] text-white"
+      >
+        <Trash2 size={20} strokeWidth={1.6} />
+      </motion.button>
+
+      <motion.div
+        style={{ x }}
+        drag="x"
+        dragDirectionLock
+        dragConstraints={{ left: -REVEAL, right: REVEAL }}
+        dragElastic={{ left: 0.15, right: 0.9 }}
+        dragMomentum={false}
+        onDragStart={() => {
+          dragged.current = true;
+        }}
+        onDragEnd={(_, info) => {
+          const dx = x.get();
+          setTimeout(() => (dragged.current = false), 50);
+          if (dx > 150 || (dx > 40 && info.velocity.x > 500)) return archive();
+          if (dx > 50) return settle(REVEAL);
+          if (dx < -50 || info.velocity.x < -500) return settle(-REVEAL);
+          settle(0);
+        }}
+        className="relative bg-bg"
+      >
+        <button
+          onClick={() => {
+            if (dragged.current) return;
+            if (x.get() !== 0) return settle(0);
+            onOpen(a.id);
+          }}
+          className="group flex w-full items-start gap-4 rounded-2xl px-3 py-5 text-left transition-colors duration-200 hover:bg-mark"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
+              <Favicon src={a.favicon} className="size-3.5 rounded-[3px]" />
+              <span className="truncate">{a.site}</span>
+              {playing ? <Bars /> : null}
+            </p>
+            <motion.h2 layoutId={`title-${a.id}`} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
+              {a.title}
+            </motion.h2>
+            <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
+              <span>
+                {a.minutes} min · {dateFmt.format(new Date(a.savedAt))}
+                {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
               </span>
-              {Math.round(progress * 100)}%
-            </span>
+              {finished ? (
+                <span>· Finished</span>
+              ) : progress > 0 ? (
+                <span className="flex items-center gap-1.5">
+                  <span className="relative h-[3px] w-10 overflow-hidden rounded-full bg-sunk">
+                    <span className="absolute inset-y-0 left-0 rounded-full bg-ink-3" style={{ width: `${Math.round(progress * 100)}%` }} />
+                  </span>
+                  {Math.round(progress * 100)}%
+                </span>
+              ) : null}
+            </p>
+          </div>
+          {a.image ? (
+            <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={a.image}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className="size-full object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.04]"
+              />
+            </motion.div>
           ) : null}
-        </p>
-      </div>
-      {a.image ? (
-        <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={a.image}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.04]"
-          />
-        </motion.div>
-      ) : null}
-    </button>
+        </button>
+      </motion.div>
+    </div>
   );
 }
 

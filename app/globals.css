@@ -7,6 +7,7 @@
   --bg: #f6f5f1;
   --surface: #ffffff;
   --sunk: #eeece7;
+  --seg: #ffffff;
   --ink: #171615;
   --ink-2: #5f5b55;
   --ink-3: #9a958e;
@@ -28,6 +29,7 @@
     --bg: #0f0f0e;
     --surface: #181817;
     --sunk: #1f1f1d;
+    --seg: #3a3936;
     --ink: #eeece7;
     --ink-2: #a8a49d;
     --ink-3: #6e6a64;

@@ -279,7 +279,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         const { [id]: _gone, ...rest } = s.articles;
         return { ...s, articles: rest };
       });
-      openArticle(null);
+      if (openIdRef.current === id) openArticle(null);
       cache.current.delete(id);
       if (!demo) await fetch(`/api/articles/${id}`, { method: "DELETE" });
     },
@@ -364,6 +364,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               onDismissNotice={() => setNotice("")}
               onSave={saveLink}
               onOpen={(id) => openArticle(id)}
+              onArchive={toggleArchive}
+              onDelete={removeArticle}
               demo={demo}
               playingId={player.status === "idle" ? null : (player.article?.id ?? null)}
             />
