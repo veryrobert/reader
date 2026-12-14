@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArchiveRestore, ArrowUp, Plus, Rss, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUp, Plus, Rss, Settings2, Trash2, X } from "lucide-react";
 import Favicon from "./Favicon";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -23,6 +23,7 @@ type Props = {
   onOpen: (id: string) => void;
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
+  onSettings: () => void;
   playingId: string | null;
   demo?: boolean;
 };
@@ -45,6 +46,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
     onOpen,
     onArchive,
     onDelete,
+    onSettings,
     playingId,
     demo = false,
   },
@@ -73,11 +75,20 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
       exit={{ opacity: 0, transition: { duration: 0.18 } }}
       className="mx-auto w-full max-w-[680px] px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8"
     >
-      <header className="flex items-baseline justify-between pt-6">
+      <header className="flex items-center justify-between pt-6">
         <h1 className="title-serif text-[34px] leading-none">Reader</h1>
-        {demo ? (
-          <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {demo ? (
+            <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
+          ) : null}
+          <button
+            onClick={onSettings}
+            aria-label="Settings"
+            className="-mr-2 grid size-10 place-items-center self-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+          >
+            <Settings2 size={19} strokeWidth={1.6} />
+          </button>
+        </div>
       </header>
 
       <form onSubmit={submit} className="mt-8">

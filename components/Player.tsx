@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, Loader2, Moon, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Check, Loader2, Moon, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import type { Article, VoiceSettings } from "@/lib/types";
 import type { Player as PlayerState } from "@/lib/usePlayer";
 import { SPEEDS } from "@/lib/voices";
@@ -12,7 +13,6 @@ type Props = {
   candidate: Article | null;
   startFor: (a: Article) => number;
   onSpeed: (speed: number) => void;
-  onVoice: () => void;
 };
 
 export default function Player({
@@ -21,7 +21,6 @@ export default function Player({
   candidate,
   startFor,
   onSpeed,
-  onVoice,
 }: Props) {
   const { status } = player;
   const active = player.article && status !== "idle" ? player.article : null;
@@ -32,6 +31,12 @@ export default function Player({
   const visible = showListen || showBar;
   const busy = status === "loading";
   const playing = status === "playing";
+
+  const [sleepMenu, setSleepMenu] = useState(false);
+  useEffect(() => {
+    if (!showBar) setSleepMenu(false);
+  }, [showBar]);
+  const sleepOn = player.sleep.kind !== "off";
 
   const cycleSpeed = () => {
     const i = SPEEDS.indexOf(settings.speed);
@@ -52,7 +57,7 @@ export default function Player({
             className="pointer-events-auto relative overflow-hidden rounded-full bg-pill text-pill-ink shadow-float"
           >
             {showListen && candidate ? (
-              <div className="flex items-center gap-1 p-1.5">
+              <div className="flex items-center p-1.5">
                 <button
                   onClick={() => player.listen(candidate, startFor(candidate))}
                   className="flex h-12 items-center gap-2.5 rounded-full pl-4 pr-5 text-[15px] font-medium transition-transform active:scale-[0.97]"
@@ -63,34 +68,25 @@ export default function Player({
                   Listen
                   <span className="font-normal text-pill-ink-2">{candidate.minutes} min</span>
                 </button>
-                <span className="h-6 w-px bg-pill-ink/15" />
-                <button
-                  onClick={onVoice}
-                  className="flex h-12 items-center gap-2 rounded-full px-4 text-[13px] text-pill-ink-2 transition-colors hover:text-pill-ink"
-                >
-                  <AudioLines size={16} strokeWidth={1.6} />
-                  {settings.voice}
-                </button>
               </div>
             ) : active ? (
-              <div className="flex items-center gap-1 p-1.5">
-                <button
-                  onClick={cycleSpeed}
-                  aria-label="Playback speed"
-                  className="h-12 w-12 rounded-full text-[13px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
-                >
-                  {settings.speed}×
-                </button>
-                <IconButton label="Back 30 seconds" onClick={() => player.back(30)}>
-                  <Back30 />
-                </IconButton>
-                <IconButton label="Previous paragraph" onClick={player.prev}>
-                  <SkipBack size={17} fill="currentColor" strokeWidth={1.6} />
-                </IconButton>
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center p-1.5">
+                <div className="flex items-center justify-end gap-0.5">
+                  <button
+                    onClick={cycleSpeed}
+                    aria-label="Playback speed"
+                    className="size-11 rounded-full text-[13px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
+                  >
+                    {settings.speed}×
+                  </button>
+                  <IconButton label="Back 30 seconds" onClick={() => player.back(30)}>
+                    <Back30 />
+                  </IconButton>
+                </div>
                 <button
                   onClick={player.toggle}
                   aria-label={playing || busy ? "Pause" : "Play"}
-                  className="mx-1 grid size-12 place-items-center rounded-full bg-pill-ink text-pill transition-transform duration-150 active:scale-95"
+                  className="mx-1.5 grid size-12 place-items-center rounded-full bg-pill-ink text-pill transition-transform duration-150 active:scale-95"
                 >
                   <motion.span
                     key={busy ? "busy" : playing ? "pause" : "play"}
@@ -108,17 +104,14 @@ export default function Player({
                     )}
                   </motion.span>
                 </button>
-                <IconButton label="Next paragraph" onClick={player.next}>
-                  <SkipForward size={17} fill="currentColor" strokeWidth={1.6} />
-                </IconButton>
-                <IconButton label="Voice and listening" onClick={onVoice}>
-                  <span className="relative">
-                    <AudioLines size={17} strokeWidth={1.6} />
-                    {player.sleep.kind !== "off" ? (
-                      <Moon size={9} fill="currentColor" strokeWidth={0} className="absolute -right-1.5 -top-1 text-pill-ink" />
-                    ) : null}
-                  </span>
-                </IconButton>
+                <div className="flex items-center justify-start gap-0.5">
+                  <IconButton label="Next paragraph" onClick={player.next}>
+                    <SkipForward size={17} fill="currentColor" strokeWidth={1.6} />
+                  </IconButton>
+                  <IconButton label="Sleep timer" onClick={() => setSleepMenu((v) => !v)} on={sleepOn}>
+                    <Moon size={17} strokeWidth={1.6} fill={sleepOn ? "currentColor" : "none"} />
+                  </IconButton>
+                </div>
 
                 <motion.span
                   className="absolute bottom-0 left-0 h-[2px] bg-pill-ink/50"
@@ -128,6 +121,46 @@ export default function Player({
               </div>
             ) : null}
           </motion.div>
+        ) : null}
+      </AnimatePresence>
+      <AnimatePresence>
+        {showBar && sleepMenu ? (
+          <>
+            <div key="sleep-scrim" className="pointer-events-auto fixed inset-0" onClick={() => setSleepMenu(false)} />
+            <motion.div
+              key="sleep-menu"
+              initial={{ opacity: 0, y: 8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
+              transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
+              className="pointer-events-auto absolute bottom-[calc(max(env(safe-area-inset-bottom),14px)+74px)] w-[220px] origin-bottom overflow-hidden rounded-2xl bg-pill p-1.5 text-pill-ink shadow-float"
+            >
+              <p className="px-3 pb-1 pt-2 text-[12px] text-pill-ink-2">
+                {player.sleep.kind === "time"
+                  ? `Sleep in ${Math.max(1, Math.ceil((player.sleep.until - Date.now()) / 60_000))} min`
+                  : player.sleep.kind === "end"
+                    ? "Stops after this article"
+                    : "Sleep timer"}
+              </p>
+              {SLEEP.map((o) => {
+                const on =
+                  player.sleep.kind === "time" ? player.sleep.minutes === o.value : player.sleep.kind === o.value;
+                return (
+                  <button
+                    key={o.label}
+                    onClick={() => {
+                      player.setSleep(o.value);
+                      setSleepMenu(false);
+                    }}
+                    className="flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] transition-colors hover:bg-pill-ink/10"
+                  >
+                    {o.label}
+                    {on ? <Check size={15} strokeWidth={2} /> : null}
+                  </button>
+                );
+              })}
+            </motion.div>
+          </>
         ) : null}
       </AnimatePresence>
       <AnimatePresence>
@@ -147,20 +180,32 @@ export default function Player({
   );
 }
 
+const SLEEP: { label: string; value: number | "end" | "off" }[] = [
+  { label: "Off", value: "off" },
+  { label: "15 minutes", value: 15 },
+  { label: "30 minutes", value: 30 },
+  { label: "60 minutes", value: 60 },
+  { label: "End of article", value: "end" },
+];
+
 function IconButton({
   label,
   onClick,
+  on = false,
   children,
 }: {
   label: string;
   onClick: () => void;
+  on?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
       aria-label={label}
-      className="grid size-11 place-items-center rounded-full text-pill-ink-2 transition-colors hover:text-pill-ink active:scale-95"
+      className={`grid size-11 place-items-center rounded-full transition-colors hover:text-pill-ink active:scale-95 ${
+        on ? "text-pill-ink" : "text-pill-ink-2"
+      }`}
     >
       {children}
     </button>

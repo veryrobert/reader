@@ -6,7 +6,6 @@ import { Loader2, Play } from "lucide-react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
-import type { SleepMode } from "@/lib/usePlayer";
 
 type Props = {
   open: boolean;
@@ -14,29 +13,13 @@ type Props = {
   onChange: (s: Partial<VoiceSettings>) => void;
   onClose: () => void;
   onPreview: (s: VoiceSettings) => Promise<void>;
-  sleep: SleepMode;
-  onSleep: (m: number | "end" | "off") => void;
   demo?: boolean;
 };
 
-const SLEEP_OPTIONS: { label: string; value: number | "end" | "off" }[] = [
-  { label: "Off", value: "off" },
-  { label: "15m", value: 15 },
-  { label: "30m", value: 30 },
-  { label: "60m", value: 60 },
-  { label: "End", value: "end" },
-];
 
-export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, sleep, onSleep, demo = false }: Props) {
+
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, demo = false }: Props) {
   const drag = useDragControls();
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!open || sleep.kind !== "time") return;
-    const id = setInterval(() => tick((n) => n + 1), 15_000);
-    return () => clearInterval(id);
-  }, [open, sleep]);
-  const sleepValue = sleep.kind === "time" ? sleep.minutes : sleep.kind;
-  const minutesLeft = sleep.kind === "time" ? Math.max(1, Math.ceil((sleep.until - Date.now()) / 60_000)) : 0;
   const [style, setStyle] = useState(settings.style);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +65,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
           <motion.div
             key="sheet"
             role="dialog"
-            aria-label="Listening"
+            aria-label="Settings"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
@@ -101,7 +84,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
               <div className="mt-4 flex items-center justify-between">
-                <h2 className="title-serif text-[26px] leading-none">Listening</h2>
+                <h2 className="title-serif text-[26px] leading-none">Settings</h2>
                 <button onClick={close} className="rounded-full px-3 py-1.5 text-[14px] text-ink-2 hover:text-ink">
                   Done
                 </button>
@@ -111,37 +94,8 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
 
             <div className="px-6">
               <section className="mt-2">
-                <div className="flex items-baseline justify-between px-1">
-                  <p className="text-[13px] text-ink-3">Sleep timer</p>
-                  <p className="text-[12.5px] tabular-nums text-ink-3">
-                    {sleep.kind === "time" ? `${minutesLeft} min left` : sleep.kind === "end" ? "Stops after this article" : ""}
-                  </p>
-                </div>
-                <div className="mt-2 grid grid-cols-5 rounded-full bg-sunk p-1">
-                  {SLEEP_OPTIONS.map((o) => {
-                    const on = sleepValue === o.value;
-                    return (
-                      <button
-                        key={o.label}
-                        onClick={() => onSleep(o.value)}
-                        className={`relative z-10 h-9 rounded-full text-[14px] transition-colors duration-200 ${
-                          on ? "text-ink" : "text-ink-3 hover:text-ink-2"
-                        }`}
-                      >
-                        {on ? (
-                          <motion.span
-                            layoutId="sleep-pill"
-                            className="absolute inset-0 -z-10 rounded-full bg-[var(--seg)] shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
-                            transition={{ type: "spring", bounce: 0.15, duration: 0.45 }}
-                          />
-                        ) : null}
-                        {o.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-5 flex items-center justify-between gap-4 px-1">
+                <p className="px-1 text-[13px] text-ink-3">Playback</p>
+                <div className="mt-3 flex items-center justify-between gap-4 px-1">
                   <p className="text-[15px]">Play the next article</p>
                   <button
                     role="switch"

@@ -366,6 +366,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               onOpen={(id) => openArticle(id)}
               onArchive={toggleArchive}
               onDelete={removeArticle}
+              onSettings={() => setSheet(true)}
               demo={demo}
               playingId={player.status === "idle" ? null : (player.article?.id ?? null)}
             />
@@ -379,7 +380,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         candidate={openId && open?.id === openId ? open : null}
         startFor={startFor}
         onSpeed={(speed) => updateSettings({ speed })}
-        onVoice={() => setSheet(true)}
       />
 
       <VoiceSheet
@@ -388,8 +388,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         onChange={updateSettings}
         onClose={() => setSheet(false)}
         onPreview={player.preview}
-        sleep={player.sleep}
-        onSleep={player.setSleep}
         demo={demo}
       />
     </MotionConfig>
