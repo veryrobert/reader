@@ -58,11 +58,6 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
           </span>
         )}
       </header>
-      {demo ? (
-        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-2">
-          A personal read-later app that reads articles aloud. These are sample articles: open one and press Listen. Nothing you do here is saved.
-        </p>
-      ) : null}
 
       <form onSubmit={submit} className="mt-8">
         <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line transition-shadow duration-200 focus-within:shadow-float">
