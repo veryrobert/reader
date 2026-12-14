@@ -83,6 +83,25 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   callbacks.current = { onPosition, onFinish };
   const timeline = useRef<number[]>([]);
   const starts = useRef<number[] | null>(null);
+  // Exact word timing from Speech-to-Text: off unless switched on, and remembered on this device.
+  const [exact, setExactState] = useState(false);
+  const exactOn = useRef(false);
+  const exactRun = useRef(-1);
+  useEffect(() => {
+    try {
+      const on = localStorage.getItem("reader:exact") === "1";
+      exactOn.current = on;
+      setExactState(on);
+    } catch {}
+  }, []);
+  const applyExact = useCallback((a: Article, i: number, s: VoiceSettings, token: number) => {
+    exactTimings(a.id, i, s).then((t) => {
+      if (t && token === run.current) {
+        exactRun.current = token;
+        starts.current = t;
+      }
+    });
+  }, []);
   const urls = useRef(new Map<string, Promise<string | null>>());
   const run = useRef(0);
   const previewing = useRef(false);
@@ -196,16 +215,10 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         setStatus("playing");
         // Time the words once playback has started, so it doesn't hold up the first sound.
         // Exact times from Speech-to-Text win; the estimate from the audio's pauses covers until they arrive.
-        let exact = false;
-        if (!demo)
-          exactTimings(a.id, i, s).then((t) => {
-            if (t && token === run.current) {
-              exact = true;
-              starts.current = t;
-            }
-          });
+        // Exact timing costs money per minute, so it only runs when switched on (the sync button in the speed reader).
+        if (!demo && exactOn.current) applyExact(a, i, s, token);
         alignWords(url, a.blocks[i].text).then((t) => {
-          if (token === run.current && !exact) starts.current = t;
+          if (token === run.current && exactRun.current !== token) starts.current = t;
         });
         // Generate the next two paragraphs while this one plays.
         const pos = order.indexOf(i);
@@ -215,7 +228,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
             urlFor(a, n, s)
               .then((u) => {
                 // Time the next paragraphs' words when the phone is idle, not at the paragraph change.
-                if (u) idle(() => (demo ? alignWords(u, a.blocks[n].text) : exactTimings(a.id, n, s)));
+                if (u) idle(() => (!demo && exactOn.current ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)));
               })
               .catch(() => {}),
           );
@@ -520,10 +533,24 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       if (n === undefined) return;
       const s = state.current.settings;
       urlFor(a, n, s)
-        .then((u) => (u ? exactTimings(a.id, n, s) : null))
+        .then((u) => (u ? (exactOn.current ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)) : null))
         .catch(() => {});
     },
     [urlFor, demo],
+  );
+
+  const setExact = useCallback(
+    (on: boolean) => {
+      exactOn.current = on;
+      setExactState(on);
+      try {
+        localStorage.setItem("reader:exact", on ? "1" : "0");
+      } catch {}
+      // Time the paragraph that's playing now, rather than waiting for the next one.
+      const a = state.current.article;
+      if (on && !demo && a && now.current.id === a.id) applyExact(a, now.current.index, state.current.settings, run.current);
+    },
+    [applyExact, demo],
   );
 
   const next = useCallback(() => step(1), [step]);
@@ -551,8 +578,10 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       back,
       preview,
       setArticle,
+      exact,
+      setExact,
     }),
-    [article, index, words, wordNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview],
+    [article, index, words, wordNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview, exact, setExact],
   );
 }
 

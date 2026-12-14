@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CaretDoubleLeft, CaretDoubleRight, Minus, Pause, Play, Plus, X } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretDoubleLeft, CaretDoubleRight, Minus, Pause, Play, Plus, X } from "@phosphor-icons/react";
 import type { Article } from "@/lib/types";
 import type { Player } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -193,9 +193,22 @@ export default function SpeedReader({
         >
           <X size={19} />
         </button>
-        <p className="pr-3 text-[12.5px] tabular-nums text-ink-3">
-          {live ? "Following the voice" : `${wpm} wpm · ${remaining} min left`}
-        </p>
+        <div className="flex items-center gap-1">
+          <p className="text-[12.5px] tabular-nums text-ink-3">
+            {live ? (player.exact ? "Synced to the voice" : "Following the voice") : `${wpm} wpm · ${remaining} min left`}
+          </p>
+          {/* Exact timing: each paragraph's audio is run through Speech-to-Text once, which costs per minute. */}
+          <button
+            onClick={() => player.setExact(!player.exact)}
+            aria-label={player.exact ? "Turn off exact word sync" : "Turn on exact word sync"}
+            aria-pressed={player.exact}
+            className={`grid size-10 place-items-center rounded-full transition-colors ${
+              player.exact ? "text-[var(--focus)]" : "text-ink-3 hover:bg-mark hover:text-ink"
+            }`}
+          >
+            <ArrowsClockwise size={19} weight={player.exact ? "bold" : "regular"} />
+          </button>
+        </div>
       </div>
 
       <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="relative flex flex-1 items-center justify-center outline-none">
