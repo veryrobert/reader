@@ -16,7 +16,7 @@ export default function PasswordField() {
         autoCorrect="off"
         spellCheck={false}
         placeholder="Password"
-        className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-ink-3"
+        className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
       />
       <button
         type="button"

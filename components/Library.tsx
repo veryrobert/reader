@@ -70,7 +70,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
             spellCheck={false}
             placeholder={demo ? "Saving links is off in the demo" : "Paste a link to save"}
             disabled={demo}
-            className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-ink-3"
+            className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
           />
           <motion.button
             type="submit"

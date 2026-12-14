@@ -180,7 +180,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                         onChange={(e) => setStyle(e.target.value)}
                         onBlur={() => style !== settings.style && onChange({ style })}
                         rows={3}
-                        className="mt-2 w-full resize-none rounded-2xl bg-sunk px-4 py-3 text-[14px] leading-relaxed outline-none ring-line focus:ring-1"
+                        className="mt-2 w-full resize-none rounded-2xl bg-sunk px-4 py-3 text-[16px] leading-relaxed sm:text-[14px] outline-none ring-line focus:ring-1"
                       />
                     </div>
                   </motion.div>
