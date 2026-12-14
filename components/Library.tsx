@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform, type Variants } from "motion/react";
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
@@ -104,12 +104,20 @@ const Library = memo(
   const left: Tab[] = demo ? ["queue"] : counts.archive ? ["queue", "archive"] : ["queue"];
   const right: Tab[] = demo ? (counts.archive ? ["archive"] : []) : ["feeds"];
 
+  // Tabs slide toward the side they sit on in the bar.
+  const order: Tab[] = ["queue", "archive", "feeds"];
+  const prevTab = useRef(tab);
+  const tabDirection = Math.sign(order.indexOf(tab) - order.indexOf(prevTab.current)) || 0;
+  useEffect(() => {
+    prevTab.current = tab;
+  }, [tab]);
+
   return (
     <motion.div
       ref={ref}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.18 } }}
+      animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.33, 0, 0.2, 1] } }}
+      exit={{ opacity: 0, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
       className="mx-auto w-full max-w-[680px] px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8"
     >
       <header className="flex items-center justify-between pt-6">
@@ -160,80 +168,91 @@ const Library = memo(
 
       <div className="mt-4" />
 
-      {tab === "feeds" ? (
-        <Feeds
-          feeds={feeds}
-          onFeeds={onFeeds}
-          articles={articles}
-          onSave={onSave}
-          onOpen={onOpen}
-          adding={addingFeed}
-          onAdding={setAddingFeed}
-        />
-      ) : (
-        <>
-          <ul className="mt-4">
-            <AnimatePresence initial={false}>
-              {saving && tab === "queue" ? (
-                <motion.li
-                  key="saving"
-                  layout
-                  layoutDependency={shown.length}
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="py-5"
-                >
-                  <p className="text-[12px] text-ink-3">{hostOf(saving)}</p>
-                  <div className="mt-2.5 h-[18px] w-3/4 animate-pulse rounded-full bg-sunk" />
-                  <div className="mt-2 h-[18px] w-1/2 animate-pulse rounded-full bg-sunk" />
-                </motion.li>
-              ) : null}
-
-              {shown.map((a, i) => (
-                <motion.li
-                  key={a.id}
-                  layout
-                  layoutDependency={shown.length}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 8) * 0.03 } }}
-                  exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                  className="border-t border-line first:border-t-0"
-                >
-                  <Row
-                    a={a}
-                    state={states[a.id]}
-                    playing={playingId === a.id}
-                    onOpen={onOpen}
-                    onArchive={onArchive}
-                    onDelete={onDelete}
-                    open={swiped === a.id}
-                    onSwipe={onSwipe}
-                  />
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
-
-          {!shown.length && !saving ? (
-            <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-3">
-              {tab === "archive"
-                ? "Finished articles move here."
-                : "Nothing to read. Tap + to add a link, send one from Safari with the share sheet, or follow a feed."}
-            </p>
-          ) : null}
-
-          {anyHighlights && !demo ? (
-            <a
-              href="/api/highlights"
-              download
-              className="mt-10 inline-block text-[13px] text-ink-3 underline decoration-ink/20 underline-offset-4 hover:text-ink-2"
-            >
-              Export all highlights as Markdown
-            </a>
-          ) : null}
-        </>
-      )}
+      <AnimatePresence mode="popLayout" initial={false} custom={tabDirection}>
+        <motion.div
+          key={tab}
+          custom={tabDirection}
+          variants={TAB_MOTION}
+          initial="enter"
+          animate="center"
+          exit="leave"
+        >
+        {tab === "feeds" ? (
+          <Feeds
+            feeds={feeds}
+            onFeeds={onFeeds}
+            articles={articles}
+            onSave={onSave}
+            onOpen={onOpen}
+            adding={addingFeed}
+            onAdding={setAddingFeed}
+          />
+        ) : (
+          <>
+            <ul className="mt-4">
+              <AnimatePresence initial={false}>
+                {saving && tab === "queue" ? (
+                  <motion.li
+                    key="saving"
+                    layout
+                    layoutDependency={shown.length}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="py-5"
+                  >
+                    <p className="text-[12px] text-ink-3">{hostOf(saving)}</p>
+                    <div className="mt-2.5 h-[18px] w-3/4 animate-pulse rounded-full bg-sunk" />
+                    <div className="mt-2 h-[18px] w-1/2 animate-pulse rounded-full bg-sunk" />
+                  </motion.li>
+                ) : null}
+  
+                {shown.map((a, i) => (
+                  <motion.li
+                    key={a.id}
+                    layout
+                    layoutDependency={shown.length}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 8) * 0.03 } }}
+                    exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                    className="border-t border-line first:border-t-0"
+                  >
+                    <Row
+                      a={a}
+                      state={states[a.id]}
+                      playing={playingId === a.id}
+                      onOpen={onOpen}
+                      onArchive={onArchive}
+                      onDelete={onDelete}
+                      open={swiped === a.id}
+                      onSwipe={onSwipe}
+                    />
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+  
+            {!shown.length && !saving ? (
+              <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-3">
+                {tab === "archive"
+                  ? "Finished articles move here."
+                  : "Nothing to read. Tap + to add a link, send one from Safari with the share sheet, or follow a feed."}
+              </p>
+            ) : null}
+  
+            {anyHighlights && !demo ? (
+              <a
+                href="/api/highlights"
+                download
+                className="mt-10 inline-block text-[13px] text-ink-3 underline decoration-ink/20 underline-offset-4 hover:text-ink-2"
+              >
+                Export all highlights as Markdown
+              </a>
+            ) : null}
+          </>
+        )}
+        </motion.div>
+      </AnimatePresence>
 
       <nav
         aria-label="Library sections"
@@ -485,6 +504,16 @@ const Row = memo(function Row({
     </div>
   );
 });
+
+const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
+const EASE_OUT: [number, number, number, number] = [0.4, 0, 1, 1];
+
+/** Moving between tabs, or into and out of a feed: a short slide toward the side you're going. */
+const TAB_MOTION: Variants = {
+  enter: (d: number) => ({ opacity: 0, x: d * 28 }),
+  center: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE } },
+  leave: (d: number) => ({ opacity: 0, x: d * -20, transition: { duration: 0.18, ease: EASE_OUT } }),
+};
 
 const looksLikeAddress = (v: string) => /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(v.trim());
 
@@ -758,13 +787,23 @@ function Feeds({
   };
 
   const feed = feeds.find((f) => f.url === only);
+  // Into a feed slides in from the right; back to the list from the left.
+  const wasOpen = useRef(Boolean(only));
+  const from = feed ? (wasOpen.current ? 0 : 1) : wasOpen.current ? -1 : 0;
+  useEffect(() => {
+    wasOpen.current = Boolean(feed);
+  });
+  const slideIn = {
+    initial: from ? { opacity: 0, x: from * 28 } : false,
+    animate: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE } },
+  } as const;
   const colours = coverPairs(feeds.map((f) => f.url));
 
   // One feed, opened: its posts, each one tap from your queue.
   if (feed) {
     const posts = (items ?? []).filter((it) => it.feed === feed.url);
     return (
-      <div className="mt-1">
+      <motion.div key={feed.url} {...slideIn} className="mt-1">
         <button
           onClick={() => setOnly(null)}
           className="-ml-1.5 flex items-center gap-0.5 rounded-full py-2 pl-1 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
@@ -839,13 +878,13 @@ function Feeds({
         >
           Remove this feed
         </button>
-      </div>
+      </motion.div>
     );
   }
 
   // Your feeds, each one a way in.
   return (
-    <div className="mt-4">
+    <motion.div key="feed-list" {...slideIn} className="mt-4">
       <ul>
         {feeds.map((f) => {
           const posts = (items ?? []).filter((it) => it.feed === f.url);
@@ -917,7 +956,7 @@ function Feeds({
         </form>
         <FeedSearch query={looksLikeAddress(value) ? "" : value} following={feeds} onFollow={follow} />
       </Sheet>
-    </div>
+    </motion.div>
   );
 }
 

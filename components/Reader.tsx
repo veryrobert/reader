@@ -238,9 +238,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, []);
   const live = useRef({ article, player });
   live.current = { article, player };
+  // Double-tap a paragraph to listen from there; a single tap only brings the bars back.
+  const lastTap = useRef({ i: -1, at: 0 });
   const tapBlock = useCallback((i: number) => {
-    // A tap that ends a text selection or a swipe shouldn't start playback.
     if (!window.getSelection()?.isCollapsed || swiping.current) return;
+    const now = Date.now();
+    const double = lastTap.current.i === i && now - lastTap.current.at < 400;
+    lastTap.current = double ? { i: -1, at: 0 } : { i, at: now };
+    if (!double) return;
     const { article: a, player: p } = live.current;
     if (a) p.listen(a, i);
   }, []);
@@ -454,7 +459,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           ref={bodyRef}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.18, duration: 0.6 } }}
-          className="prose-read mt-10 leading-[1.68]"
+          className="prose-read mt-10 touch-manipulation leading-[1.68]"
         >
           {article ? (
             article.blocks.map((b, i) =>
