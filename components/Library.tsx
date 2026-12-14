@@ -2,8 +2,9 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArrowUp, SlidersHorizontal, Plus, RssSimple, Trash, Tray, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, SlidersHorizontal, Plus, Queue, RssSimple, ClipboardText, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
+import Sheet from "./Sheet";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
 export type Tab = "queue" | "archive" | "feeds";
@@ -57,17 +58,47 @@ const Library = memo(
   const [swiped, setSwiped] = useState<string | null>(null);
   const onSwipe = useCallback((id: string, open: boolean) => setSwiped(open ? id : null), []);
 
+  const [adding, setAdding] = useState(false);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const url = value.trim();
     if (!url || saving) return;
+    setAdding(false);
+    if (tab !== "queue") onTab("queue");
     if (await onSave(url)) setValue("");
   };
+
+  const pasteClipboard = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      const url = text.match(/https?:\/\/\S+/)?.[0];
+      if (!url) return setValue(text);
+      setValue("");
+      setAdding(false);
+      if (tab !== "queue") onTab("queue");
+      await onSave(url);
+    } catch {}
+  };
+
+  const tabButton = (t: Tab) => (
+    <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}>
+      {t === "queue" ? (
+        <Queue size={23} weight={tab === t ? "fill" : "regular"} />
+      ) : t === "archive" ? (
+        <Archive size={23} weight={tab === t ? "fill" : "regular"} />
+      ) : (
+        <RssSimple size={22} weight={tab === t ? "bold" : "regular"} />
+      )}
+    </TabButton>
+  );
 
   const pasteable = /^https?:\/\//.test(value.trim());
   const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
-  const tabs: Tab[] = ["queue", ...(counts.archive ? (["archive"] as const) : []), ...(demo ? [] : (["feeds"] as const))];
+  // Tabs either side of the add button.
+  const left: Tab[] = demo ? ["queue"] : counts.archive ? ["queue", "archive"] : ["queue"];
+  const right: Tab[] = demo ? (counts.archive ? ["archive"] : []) : ["feeds"];
 
   return (
     <motion.div
@@ -103,38 +134,6 @@ const Library = memo(
           </button>
         </div>
       </header>
-
-      {tab === "queue" ? (
-      <form onSubmit={submit} className="mt-8">
-        <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line transition-shadow duration-200 focus-within:shadow-float">
-          <input
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={demo ? "Saving links is off in the demo" : "Paste a link to save"}
-            disabled={demo}
-            className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
-          />
-          <motion.button
-            type="submit"
-            aria-label="Save"
-            disabled={!pasteable || Boolean(saving)}
-            animate={{ scale: pasteable ? 1 : 0.85, opacity: pasteable ? 1 : 0.25 }}
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-pill text-pill-ink disabled:cursor-default"
-          >
-            <ArrowUp size={18} />
-          </motion.button>
-        </div>
-      </form>
-      ) : null}
-      {demo && tab === "queue" ? (
-        <p className="mt-3 px-5 text-[13px] leading-snug text-ink-3">
-          The live app reads with Google’s Chirp 3 HD and Gemini voices. The demo plays recordings of a few of them, and your browser’s voice for the rest.
-        </p>
-      ) : null}
 
       <AnimatePresence initial={false}>
         {notice ? (
@@ -208,7 +207,7 @@ const Library = memo(
             <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-3">
               {tab === "archive"
                 ? "Finished articles move here."
-                : "Nothing to read. Paste a link above, send one from Safari with the share sheet, or add a feed."}
+                : "Nothing to read. Tap + to add a link, send one from Safari with the share sheet, or follow a feed."}
             </p>
           ) : null}
 
@@ -228,20 +227,65 @@ const Library = memo(
         aria-label="Library sections"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
-        <div className="mx-auto flex h-[52px] max-w-[520px] items-stretch justify-around px-2">
-          {tabs.map((t) => (
-            <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}>
-              {t === "queue" ? (
-                <Tray size={23} weight={tab === t ? "fill" : "regular"} />
-              ) : t === "archive" ? (
-                <Archive size={23} weight={tab === t ? "fill" : "regular"} />
-              ) : (
-                <RssSimple size={22} weight={tab === t ? "bold" : "regular"} />
-              )}
-            </TabButton>
-          ))}
+        <div className="mx-auto grid h-[52px] max-w-[520px] grid-cols-[1fr_auto_1fr] items-stretch px-2">
+          <div className="flex items-stretch justify-around">{left.map(tabButton)}</div>
+          <div className="grid place-items-center px-3">
+            <button
+              onClick={() => setAdding(true)}
+              aria-label="Add an article"
+              className="grid size-11 place-items-center rounded-full bg-pill text-pill-ink shadow-float transition-transform duration-150 active:scale-95"
+            >
+              <Plus size={20} weight="bold" />
+            </button>
+          </div>
+          <div className="flex items-stretch justify-around">{right.map(tabButton)}</div>
         </div>
       </nav>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add">
+        <form onSubmit={submit} className="mt-2">
+          <div className="flex items-center gap-2 rounded-full bg-sunk p-1.5 pl-5">
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={demo ? "Saving links is off in the demo" : "Paste a link"}
+              disabled={demo}
+              className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
+            />
+            <motion.button
+              type="submit"
+              aria-label="Save"
+              disabled={!pasteable || Boolean(saving)}
+              animate={{ scale: pasteable ? 1 : 0.85, opacity: pasteable ? 1 : 0.25 }}
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-pill text-pill-ink disabled:cursor-default"
+            >
+              <ArrowUp size={18} weight="bold" />
+            </motion.button>
+          </div>
+        </form>
+        {demo ? (
+          <p className="mt-3 px-1 text-[13px] leading-snug text-ink-3">
+            The live app reads with Google’s Chirp 3 HD and Gemini voices. The demo plays recordings of a few of them, and your browser’s voice for the rest.
+          </p>
+        ) : (
+          <>
+            <button
+              onClick={pasteClipboard}
+              className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] text-ink-2 ring-1 ring-line hover:text-ink"
+            >
+              <ClipboardText size={17} />
+              Paste from clipboard
+            </button>
+            <p className="mt-4 px-1 pb-2 text-[13px] leading-snug text-ink-3">
+              In Safari you can also use Share, then Save to Reader.
+            </p>
+          </>
+        )}
+      </Sheet>
     </motion.div>
   );
   }),
@@ -367,7 +411,7 @@ const Row = memo(function Row({
               <span className="truncate">{a.site}</span>
               {playing ? <Bars /> : null}
             </p>
-            <motion.h2 layoutId={`title-${a.id}`} layoutDependency={a.id} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
+            <motion.h2 layoutId={`title-${a.id}`} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
               {a.title}
             </motion.h2>
             <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
@@ -388,7 +432,7 @@ const Row = memo(function Row({
             </p>
           </div>
           {a.image ? (
-            <motion.div layoutId={`image-${a.id}`} layoutDependency={a.id} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+            <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={a.image}

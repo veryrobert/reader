@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { CaretDoubleLeft, CaretDoubleRight, Minus, Pause, Play, Plus, X } from "@phosphor-icons/react";
 import type { Article } from "@/lib/types";
@@ -59,6 +59,7 @@ export default function SpeedReader({
 
   const [pos, setPos] = useState(() => Math.max(0, words.findIndex((w) => w.block >= startBlock)));
   const [running, setRunning] = useState(false);
+  const started = useRef(0);
   const [wpm, setWpm] = useState(() => {
     try {
       return Number(localStorage.getItem(WPM_KEY)) || 350;
@@ -96,9 +97,16 @@ export default function SpeedReader({
       setRunning(false);
       return;
     }
-    const t = setTimeout(() => setPos((p) => p + 1), (60_000 / wpm) * weight(words[pos]));
+    // Ease in over the first few words after starting, then hold the chosen pace.
+    const ramp = started.current < 4 ? 1.6 - started.current * 0.15 : 1;
+    started.current++;
+    const t = setTimeout(() => setPos((p) => p + 1), (60_000 / wpm) * weight(words[pos]) * ramp);
     return () => clearTimeout(t);
   }, [running, live, pos, wpm, words]);
+
+  useEffect(() => {
+    if (running) started.current = 0;
+  }, [running]);
 
   useEffect(() => {
     try {
@@ -153,6 +161,20 @@ export default function SpeedReader({
 
   const word = words[pos]?.text ?? "";
   const f = focusIndex(word);
+
+  // Shift each word so the middle of its marked letter lands exactly on the tick.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const wordRef = useRef<HTMLParagraphElement>(null);
+  const leadRef = useRef<HTMLSpanElement>(null);
+  const focusRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const el = wordRef.current;
+    if (!frame || !el || !leadRef.current || !focusRef.current) return;
+    const anchor = frame.clientWidth * 0.38;
+    const x = anchor - leadRef.current.offsetWidth - focusRef.current.offsetWidth / 2;
+    el.style.transform = `translateX(${x}px)`;
+  });
   const remaining = Math.max(0, Math.ceil((words.length - pos) / wpm));
 
   return (
@@ -177,11 +199,28 @@ export default function SpeedReader({
       </div>
 
       <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="relative flex flex-1 items-center justify-center outline-none">
-        <p aria-live="off" className="title-serif whitespace-pre px-6 text-center text-[44px] leading-none sm:text-[60px]">
-          {word.slice(0, f)}
-          <span className="text-[var(--focus)]">{word[f] ?? ""}</span>
-          {word.slice(f + 1)}
-        </p>
+        {/* The frame: the marked letter of every word sits at the same point, a little left of centre,
+            so the eye never moves. Lines above and below, with a tick at that point. */}
+        <div className="relative w-full max-w-[420px] px-6">
+          <div className="relative border-y border-line py-7">
+            <span className="absolute left-[38%] top-0 h-3 w-px bg-ink/30" />
+            <span className="absolute bottom-0 left-[38%] h-3 w-px bg-ink/30" />
+            <div ref={frameRef} className="relative h-[44px] overflow-visible">
+              <p
+                ref={wordRef}
+                aria-live="off"
+                className="title-serif absolute left-0 top-0 whitespace-pre leading-none will-change-transform"
+                style={{ fontSize: word.length > 14 ? `${Math.max(26, 44 * (14 / word.length))}px` : "44px" }}
+              >
+                <span ref={leadRef}>{word.slice(0, f)}</span>
+                <span ref={focusRef} className="text-[var(--focus)]">
+                  {word[f] ?? ""}
+                </span>
+                <span>{word.slice(f + 1)}</span>
+              </p>
+            </div>
+          </div>
+        </div>
         {!playing && pos === 0 ? (
           <span className="absolute bottom-10 text-[13px] text-ink-3">Tap to start</span>
         ) : null}

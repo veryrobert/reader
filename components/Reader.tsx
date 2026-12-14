@@ -321,7 +321,6 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </p>
           <motion.h1
             layoutId={`title-${info.id}`}
-            layoutDependency={info.id}
             className="title-serif mt-3 text-[34px] leading-[1.1] sm:text-[44px]"
           >
             {info.title}
@@ -338,7 +337,6 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         {info.image ? (
           <motion.div
             layoutId={`image-${info.id}`}
-            layoutDependency={info.id}
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
