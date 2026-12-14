@@ -167,3 +167,29 @@
     }
   }
 }
+
+/* Opening: the phone's launch screen is pure black (or white), so the loader starts there
+   and eases into the app's own background before the bars appear. Plain CSS, so it runs before the app loads. */
+.loader-backdrop {
+  background: var(--bg);
+  animation: loader-in 0.9s cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+@keyframes loader-in {
+  from {
+    background: var(--launch);
+  }
+  to {
+    background: var(--bg);
+  }
+}
+:root {
+  --launch: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="sepia"]) {
+    --launch: #000000;
+  }
+}
+:root[data-theme="dark"] {
+  --launch: #000000;
+}

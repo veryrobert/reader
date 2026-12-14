@@ -23,7 +23,7 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 - **Reading settings.** Theme (Auto, Light, Sepia, Dark), text size and serif or sans, kept on each device. In Settings, or More → Text and theme in an article.
 - **Layout.** The library has a tab bar with a + in the middle for adding a link (typed, or pasted from the clipboard), Queue and Archive (only once something is archived) to its left and Feeds to its right. Settings is the sliders button at the top right. An article has a toolbar: Listen, Speed read, Share and Archive, with offline, the original link and delete under More.
 - **Links.** Links in an article stay tappable and open in the browser. Articles saved before this get their links by reading the original once more (`/api/articles/[id]/links`), keeping only paragraphs whose text hasn't changed.
-- **Opening.** iPhone launch screens (`/splash`) and an inline page colour match the app's background, so it opens without a flash.
+- **Opening.** The iPhone launch screen (`/splash`) and the first paint are pure black (or white); the loader sits first in the page and eases from that into the app's background before the bars appear.
 - **Lock screen.** Play, pause, next and previous paragraph, and back 30 seconds, through the Media Session API.
 
 ## Demo

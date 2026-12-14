@@ -34,7 +34,9 @@ const SCREENS = [
 ];
 
 // The page colour before the stylesheet arrives, so nothing flashes on open.
-const FIRST_PAINT = `html,body{background:#f6f5f1}@media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=sepia]),html:not([data-theme=light]):not([data-theme=sepia]) body{background:#0f0f0e}}html[data-theme=dark],html[data-theme=dark] body{background:#0f0f0e}html[data-theme=sepia],html[data-theme=sepia] body{background:#f3ebdb}`;
+// Pure black or white, the same as the iPhone launch screen; the loader then eases into the app's colour.
+// :where() keeps these weaker than the stylesheet, which takes over once it has loaded.
+const FIRST_PAINT = `:where(html){background:#fff}@media (prefers-color-scheme:dark){:where(html:not([data-theme=light]):not([data-theme=sepia])){background:#000}}:where(html[data-theme=dark]){background:#000}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

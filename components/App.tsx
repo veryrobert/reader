@@ -365,6 +365,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
+      {/* First in the page, so it covers everything from the very first paint. */}
+      <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
       <LayoutGroup>
         <AnimatePresence mode="popLayout" initial={false}>
           {openId ? (
@@ -426,7 +428,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         onDisplay={changeDisplay}
         demo={demo}
       />
-      <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
     </MotionConfig>
   );
 }

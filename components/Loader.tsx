@@ -12,7 +12,7 @@ export default function Loader() {
       key="loader"
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }}
-      className="pointer-events-none fixed inset-0 z-[60] grid place-items-center bg-bg"
+      className="loader-backdrop pointer-events-none fixed inset-0 z-[60] grid place-items-center"
       aria-hidden
     >
       <div className="flex h-8 items-center gap-[5px]">
