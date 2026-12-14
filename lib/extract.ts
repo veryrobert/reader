@@ -1,7 +1,7 @@
 import "server-only";
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
-import type { Article, Block } from "./types";
+import type { Article, Block, Link } from "./types";
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
@@ -66,11 +66,20 @@ function toBlocks(html: string, baseUrl: string): Block[] {
   const blocks: Block[] = [];
   const seenImages = new Set<string>();
 
-  const pushText = (type: Block["type"], raw: string, level?: number) => {
-    const text = clean(raw);
+  const pushText = (type: Block["type"], source: string | Element, level?: number) => {
+    const text = clean(typeof source === "string" ? source : (source.textContent ?? ""));
     if (!text) return;
+    const links = typeof source === "string" ? [] : linksIn(source, text, baseUrl);
+    let from = 0;
     for (const part of type === "pre" ? [text] : splitLong(text)) {
-      blocks.push(level ? { type, text: part, level } : { type, text: part });
+      const at = text.indexOf(part, from);
+      from = at + part.length;
+      const own = links
+        .filter((l) => l.start >= at && l.end <= at + part.length)
+        .map((l) => ({ ...l, start: l.start - at, end: l.end - at }));
+      const block: Block = level ? { type, text: part, level } : { type, text: part };
+      if (own.length) block.links = own;
+      blocks.push(block);
     }
   };
 
@@ -91,31 +100,63 @@ function toBlocks(html: string, baseUrl: string): Block[] {
   const walk = (node: Element) => {
     for (const el of Array.from(node.children)) {
       const tag = el.tagName.toLowerCase();
-      if (/^h[1-6]$/.test(tag)) pushText("h", el.textContent ?? "", Number(tag[1]));
+      if (/^h[1-6]$/.test(tag)) pushText("h", el, Number(tag[1]));
       else if (tag === "p") {
         el.querySelectorAll("img").forEach(pushImage);
-        pushText("p", el.textContent ?? "");
+        pushText("p", el);
       } else if (tag === "blockquote") {
         const inner = el.querySelectorAll("p");
-        if (inner.length) inner.forEach((p) => pushText("quote", p.textContent ?? ""));
-        else pushText("quote", el.textContent ?? "");
+        if (inner.length) inner.forEach((p) => pushText("quote", p as unknown as Element));
+        else pushText("quote", el);
       } else if (tag === "ul" || tag === "ol") {
-        el.querySelectorAll(":scope > li").forEach((li) => pushText("li", li.textContent ?? ""));
+        el.querySelectorAll(":scope > li").forEach((li) => pushText("li", li as unknown as Element));
       } else if (tag === "pre") pushText("pre", el.textContent ?? "");
       else if (tag === "img") pushImage(el);
       else if (tag === "figure" || tag === "picture") {
         el.querySelectorAll("img").forEach(pushImage);
         const cap = el.querySelector("figcaption");
-        if (cap) pushText("p", cap.textContent ?? "");
+        if (cap) pushText("p", cap as unknown as Element);
       } else if (["script", "style", "nav", "footer", "aside", "form", "button"].includes(tag)) {
         continue;
       } else if (el.children.length) walk(el);
-      else pushText("p", el.textContent ?? "");
+      else pushText("p", el);
     }
   };
 
   walk(document.body as unknown as Element);
   return blocks;
+}
+
+/** Where each link sits in the element's cleaned text. */
+function linksIn(el: Element, text: string, base: string): Link[] {
+  const out: Link[] = [];
+  let from = 0;
+  el.querySelectorAll("a[href]").forEach((a) => {
+    const label = clean(a.textContent ?? "");
+    const raw = a.getAttribute("href") ?? "";
+    if (!label || raw.startsWith("#") || raw.startsWith("javascript:")) return;
+    const href = absolute(raw, base);
+    if (!href || !/^https?:|^mailto:/.test(href)) return;
+    const at = text.indexOf(label, from);
+    if (at < 0) return;
+    out.push({ start: at, end: at + label.length, href });
+    from = at + label.length;
+  });
+  return out;
+}
+
+/** Links for an article saved before links were kept: the page is read again, and links are only
+ *  taken where the paragraph's text is unchanged, so positions and highlights still line up. */
+export async function linksFor(article: Article): Promise<Record<number, Link[]>> {
+  const fresh = await extract(article.url);
+  const out: Record<number, Link[]> = {};
+  const byText = new Map<string, Link[]>();
+  fresh.blocks.forEach((b) => b.links?.length && !byText.has(b.text) && byText.set(b.text, b.links));
+  article.blocks.forEach((b, i) => {
+    const links = byText.get(b.text);
+    if (links) out[i] = links;
+  });
+  return out;
 }
 
 function absolute(value: string | undefined, base: string) {

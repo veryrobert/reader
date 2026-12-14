@@ -6,7 +6,7 @@ import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimpl
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import SpeedReader from "./SpeedReader";
-import type { Article, ArticleMeta, ArticleState, Block, Highlight } from "@/lib/types";
+import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 import { highlightsMarkdown } from "@/lib/highlights";
@@ -33,6 +33,7 @@ type Range = { start: number; end: number; id: string; note?: string; color?: st
 
 const COLOR_KEY = "reader:hl-color";
 const NO_RANGES: Range[] = [];
+const NO_LINKS: Link[] = [];
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -151,6 +152,21 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     }
     return map;
   }, [highlights]);
+  // Articles saved before links were kept get them from the server, once per article.
+  const [fetchedLinks, setFetchedLinks] = useState<Record<number, Link[]>>({});
+  useEffect(() => {
+    setFetchedLinks({});
+    if (!article || demo || article.blocks.some((b) => b.links)) return;
+    let gone = false;
+    fetch(`/api/articles/${article.id}/links`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { links?: Record<number, Link[]> } | null) => !gone && j?.links && setFetchedLinks(j.links))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [article, demo]);
+
   const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
     blockRefs.current[i] = el;
   }, []);
@@ -361,6 +377,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   state={active < 0 ? "rest" : i === active ? "active" : "dim"}
                   words={i === active ? player.words : undefined}
                   ranges={rangesByBlock.get(i) ?? NO_RANGES}
+                  links={b.links ?? fetchedLinks[i]}
                   onHighlightTap={setEditing}
                   onTap={b.type === "img" ? undefined : tapBlock}
                 />
@@ -567,6 +584,7 @@ type BlockProps = {
   state: "rest" | "active" | "dim";
   words?: WordStore;
   ranges: Range[];
+  links?: Link[];
   registerRef: (i: number, el: HTMLElement | null) => void;
   onHighlightTap?: (id: string) => void;
   onTap?: (i: number) => void;
@@ -577,16 +595,24 @@ function Words({
   text,
   word,
   ranges,
+  links = NO_LINKS,
   onHighlightTap,
 }: {
   text: string;
   word: number;
   ranges: Range[];
+  links?: Link[];
   onHighlightTap?: (id: string) => void;
 }) {
   const tokens = useMemo(() => tokenize(text), [text]);
-  if (word < 0 && !ranges.length) return <>{text}</>;
+  if (word < 0 && !ranges.length && !links.length) return <>{text}</>;
   const rangeAt = (start: number, len: number) => ranges.find((r) => start < r.end && start + len > r.start);
+  const linkAt = (start: number, len: number) => links.find((l) => start < l.end && start + len > l.start);
+  const open = (href: string) => (e: React.MouseEvent) => {
+    if (!window.getSelection()?.isCollapsed) return;
+    e.stopPropagation(); // a link tap shouldn't start the voice
+    window.open(href, "_blank", "noopener");
+  };
   return (
     <>
       {tokens.map((t, k) => {
@@ -598,8 +624,15 @@ function Words({
           const a = prev && rangeAt(prev.start, prev.text.length);
           const b = next && rangeAt(next.start, next.text.length);
           r = a && b && a.id === b.id ? a : undefined;
-          return r ? (
-            <span key={k} style={{ background: hlWash(r.color) }}>
+          const gapLink = prev && next && linkAt(prev.start, prev.text.length) === linkAt(next.start, next.text.length)
+            ? linkAt(prev.start, prev.text.length)
+            : undefined;
+          return r || gapLink ? (
+            <span
+              key={k}
+              style={r ? { background: hlWash(r.color) } : undefined}
+              className={gapLink ? "underline decoration-ink/30 decoration-1 underline-offset-[5px]" : ""}
+            >
               {t.text}
             </span>
           ) : (
@@ -607,9 +640,11 @@ function Words({
           );
         }
         const spoken = t.word === word;
+        const link = linkAt(t.start, t.text.length);
         return (
           <span
             key={k}
+            role={link && !r ? "link" : undefined}
             onClick={
               r
                 ? (e) => {
@@ -617,12 +652,20 @@ function Words({
                     e.stopPropagation();
                     onHighlightTap?.(r!.id);
                   }
-                : undefined
+                : link
+                  ? open(link.href)
+                  : undefined
             }
             style={r && !spoken ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
-            className={`${r ? "cursor-pointer" : ""} ${
+            className={`${r || link ? "cursor-pointer" : ""} ${
               spoken ? "rounded-[5px] bg-mark-word" : ""
-            } ${r?.note ? "underline decoration-2 underline-offset-[5px]" : ""}`}
+            } ${
+              r?.note
+                ? "underline decoration-2 underline-offset-[5px]"
+                : link
+                  ? "underline decoration-ink/30 decoration-1 underline-offset-[5px]"
+                  : ""
+            }`}
           >
             {t.text}
           </span>
@@ -633,7 +676,16 @@ function Words({
 }
 
 /** The paragraph being read: the only part of the page that redraws as each word is spoken. */
-function LiveWords({ store, ...rest }: { store: WordStore; text: string; ranges: Range[]; onHighlightTap?: (id: string) => void }) {
+function LiveWords({
+  store,
+  ...rest
+}: {
+  store: WordStore;
+  text: string;
+  ranges: Range[];
+  links?: Link[];
+  onHighlightTap?: (id: string) => void;
+}) {
   const word = useSpokenWord(store);
   return <Words word={word} {...rest} />;
 }
@@ -644,6 +696,7 @@ const BlockView = memo(function BlockView({
   state,
   words,
   ranges,
+  links = NO_LINKS,
   registerRef,
   onHighlightTap,
   onTap: tapAt,
@@ -652,9 +705,9 @@ const BlockView = memo(function BlockView({
   const onTap = tapAt ? () => tapAt(index) : undefined;
   const content =
     state === "active" && words ? (
-      <LiveWords store={words} text={block.text} ranges={ranges} onHighlightTap={onHighlightTap} />
+      <LiveWords store={words} text={block.text} ranges={ranges} links={links} onHighlightTap={onHighlightTap} />
     ) : (
-      <Words text={block.text} word={-1} ranges={ranges} onHighlightTap={onHighlightTap} />
+      <Words text={block.text} word={-1} ranges={ranges} links={links} onHighlightTap={onHighlightTap} />
     );
   // Plain colour changes, no transitions: a fade on every paragraph at once is costly on iPhone.
   const tone = state === "dim" ? "text-ink-3" : "";

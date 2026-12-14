@@ -1,11 +1,14 @@
 export type BlockType = "p" | "h" | "quote" | "li" | "img" | "pre";
 
+export type Link = { start: number; end: number; href: string };
+
 export type Block = {
   type: BlockType;
   text: string;
   level?: number;
   src?: string;
   alt?: string;
+  links?: Link[]; // character ranges of `text` that were links in the original
 };
 
 export type ArticleMeta = {
