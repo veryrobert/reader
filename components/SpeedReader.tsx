@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { motion } from "motion/react";
 import { ArrowsClockwise, CaretDoubleLeft, CaretDoubleRight, Minus, Pause, Play, Plus, X } from "@phosphor-icons/react";
 import type { Article } from "@/lib/types";
-import type { Player } from "@/lib/usePlayer";
+import { localPosition, speedPosition, storeSpeedPosition, type Player } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 
 type Word = { text: string; block: number; w: number; last: boolean };
@@ -36,11 +36,13 @@ function weight(w: Word) {
 export default function SpeedReader({
   article,
   startBlock,
+  resume = false,
   player,
   onClose,
 }: {
   article: Article;
   startBlock: number;
+  resume?: boolean;
   player: Player;
   onClose: (block: number) => void;
 }) {
@@ -57,7 +59,16 @@ export default function SpeedReader({
   const live = player.article?.id === article.id && player.status !== "idle";
   const voicePlaying = live && (player.status === "playing" || player.status === "loading");
 
-  const [pos, setPos] = useState(() => Math.max(0, words.findIndex((w) => w.block >= startBlock)));
+  // Pick up where the speed reader was left, unless the voice or the page has moved on since.
+  const [pos, setPos] = useState(() => {
+    const fromBlock = Math.max(0, words.findIndex((w) => w.block >= startBlock));
+    if (resume) {
+      const saved = speedPosition(article.id);
+      // Closing the speed reader also saves a paragraph position a moment later, so allow a little slack.
+      if (saved.word >= 0 && saved.word < words.length && saved.at + 2000 >= localPosition(article.id).at) return saved.word;
+    }
+    return fromBlock;
+  });
   const [running, setRunning] = useState(false);
   const started = useRef(0);
   const [wpm, setWpm] = useState(() => {
@@ -134,7 +145,10 @@ export default function SpeedReader({
     setPos(i);
   }, [pos, words, live, player, article]);
 
-  const close = useCallback(() => onClose(words[pos]?.block ?? startBlock), [onClose, words, pos, startBlock]);
+  const close = useCallback(() => {
+    storeSpeedPosition(article.id, pos);
+    onClose(words[pos]?.block ?? startBlock);
+  }, [onClose, words, pos, startBlock, article.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

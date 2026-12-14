@@ -2,7 +2,7 @@
 
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
+import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import CoverArt, { usesCoverArt } from "./CoverArt";
@@ -27,6 +27,8 @@ type Props = {
   onDownload: (a: Article) => void;
   startFor: (a: Article) => number;
   onSettings: () => void;
+  onPosition: (id: string, block: number) => void;
+  onSwipe: (direction: 1 | -1) => void;
   demo?: boolean;
 };
 
@@ -35,6 +37,17 @@ type Range = { start: number; end: number; id: string; note?: string; color?: st
 const COLOR_KEY = "reader:hl-color";
 const NO_RANGES: Range[] = [];
 const NO_LINKS: Link[] = [];
+
+let swipeDirection = 0;
+/** Set just before swiping to another article, so it slides in from that side. */
+export function setSwipeDirection(d: 1 | -1) {
+  swipeDirection = d;
+}
+function takeSwipeDirection() {
+  const d = swipeDirection;
+  swipeDirection = 0;
+  return d;
+}
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,6 +68,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     onDownload,
     startFor,
     onSettings,
+    onPosition,
+    onSwipe,
     demo = false,
   },
   ref,
@@ -69,7 +84,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [editing, setEditing] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [speed, setSpeed] = useState<number | null>(null);
+  const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(null);
+  const swiping = useRef(false);
+  // Which side this article came in from, when reached by swiping.
+  const [enterFrom] = useState(() => takeSwipeDirection());
   const [menu, setMenu] = useState(false);
   const [shared, setShared] = useState(false);
   const [lastColor, setLastColor] = useState<HlColor>("yellow");
@@ -81,10 +99,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, []);
 
   const openSpeed = () => {
-    if (active >= 0) return setSpeed(active);
-    // Start from the first paragraph on screen.
+    if (active >= 0) return setSpeed({ block: active, resume: false });
+    // Otherwise where the speed reader was left, or failing that the first paragraph on screen.
     const i = blockRefs.current.findIndex((el) => el && el.getBoundingClientRect().bottom > 80);
-    setSpeed(Math.max(0, i));
+    setSpeed({ block: Math.max(0, i), resume: true });
   };
   const highlights = articleState?.highlights ?? [];
   const archived = Boolean(articleState?.archived);
@@ -174,8 +192,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const live = useRef({ article, player });
   live.current = { article, player };
   const tapBlock = useCallback((i: number) => {
-    // A tap that ends a text selection shouldn't start playback.
-    if (!window.getSelection()?.isCollapsed) return;
+    // A tap that ends a text selection or a swipe shouldn't start playback.
+    if (!window.getSelection()?.isCollapsed || swiping.current) return;
     const { article: a, player: p } = live.current;
     if (a) p.listen(a, i);
   }, []);
@@ -331,10 +349,29 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : null}
       </AnimatePresence>
 
-      <article className="mx-auto max-w-[680px] px-6 sm:px-8">
+      <motion.article
+        className="mx-auto max-w-[680px] px-6 sm:px-8"
+        // Swipe sideways for the next or previous article.
+        drag={selection || speed ? false : "x"}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.32}
+        dragSnapToOrigin
+        dragMomentum={false}
+        onDragStart={() => {
+          swiping.current = true;
+        }}
+        onDragEnd={(_, info) => {
+          setTimeout(() => (swiping.current = false), 80);
+          if (info.offset.x < -90 || (info.offset.x < -30 && info.velocity.x < -600)) onSwipe(1);
+          else if (info.offset.x > 90 || (info.offset.x > 30 && info.velocity.x > 600)) onSwipe(-1);
+        }}
+        initial={{ x: enterFrom * 48, opacity: enterFrom ? 0 : 1 }}
+        animate={{ x: 0, opacity: 1, transition: { type: "spring", bounce: 0, duration: 0.45 } }}
+      >
         <header className="pt-8">
           <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
-            <Favicon src={info.favicon} className="size-4 rounded-[3px]" />
+            {usesCoverArt(info) ? <FilePdf size={16} weight="fill" className="shrink-0" /> : <Favicon src={info.favicon} className="size-4 rounded-[3px]" />}
             {info.site}
           </p>
           <motion.h1
@@ -393,7 +430,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <Skeleton />
           )}
         </motion.div>
-      </article>
+      </motion.article>
 
       <AnimatePresence>
         {selection ? (
@@ -457,10 +494,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           <SpeedReader
             key="speed"
             article={article}
-            startBlock={speed}
+            startBlock={speed.block}
+            resume={speed.resume}
             player={player}
             onClose={(block) => {
               setSpeed(null);
+              // Listening picks up from where the speed reader stopped.
+              if (!liveThis && article) onPosition(article.id, block);
               lastScroll.current = 0;
               requestAnimationFrame(() => blockRefs.current[block]?.scrollIntoView({ block: "center" }));
             }}

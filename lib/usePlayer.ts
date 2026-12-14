@@ -24,10 +24,28 @@ export function localPosition(id: string): { index: number; at: number } {
 
 export const savedPosition = (id: string) => localPosition(id).index;
 
-function storePosition(id: string, index: number) {
+export function storePosition(id: string, index: number) {
   try {
     if (index < 0) localStorage.removeItem(posKey(id));
     else localStorage.setItem(posKey(id), `${index}|${Date.now()}`);
+  } catch {}
+}
+
+const speedKey = (id: string) => `reader:speed:${id}`;
+
+/** The speed reader's own place in an article: the word, and when it was left there. */
+export function speedPosition(id: string): { word: number; at: number } {
+  try {
+    const [w, t] = (localStorage.getItem(speedKey(id)) ?? "").split("|");
+    return w ? { word: Number(w), at: Number(t) || 0 } : { word: -1, at: 0 };
+  } catch {
+    return { word: -1, at: 0 };
+  }
+}
+
+export function storeSpeedPosition(id: string, word: number) {
+  try {
+    localStorage.setItem(speedKey(id), `${word}|${Date.now()}`);
   } catch {}
 }
 

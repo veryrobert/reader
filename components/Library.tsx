@@ -428,7 +428,7 @@ const Row = memo(function Row({
         >
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
-              <Favicon src={a.favicon} className="size-3.5 rounded-[3px]" />
+              {usesCoverArt(a) ? <FilePdf size={14} weight="fill" className="shrink-0" /> : <Favicon src={a.favicon} className="size-3.5 rounded-[3px]" />}
               <span className="truncate">{a.site}</span>
               {playing ? <Bars /> : null}
             </p>

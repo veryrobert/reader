@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
 import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSettings } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "@/lib/voices";
-import { localPosition, spokenIndices, usePlayer } from "@/lib/usePlayer";
+import { localPosition, spokenIndices, storePosition, usePlayer } from "@/lib/usePlayer";
 import { DEMO_ARTICLES } from "@/lib/demo";
 import { downloadArticle, isDownloaded, registerOffline } from "@/lib/offline";
 import Library, { type Tab } from "./Library";
-import Reader from "./Reader";
+import Reader, { setSwipeDirection } from "./Reader";
 import Player from "./Player";
 import VoiceSheet from "./VoiceSheet";
 import Loader from "./Loader";
@@ -391,6 +391,34 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const clearNotice = useCallback(() => setNotice(""), []);
   const openSheet = useCallback(() => setSheet(true), []);
 
+  /** Remember a place in an article chosen outside the player (the speed reader), here and on the server. */
+  const rememberPosition = useCallback(
+    (id: string, block: number) => {
+      storePosition(id, block);
+      const a = cache.current.get(id);
+      const progress = a ? block / Math.max(1, a.blocks.length - 1) : 0;
+      const prev = stateRef.current.articles[id]?.progress ?? 0;
+      updateArticle(id, { pos: block, progress: Math.max(prev, progress) }, { soon: true });
+    },
+    [updateArticle],
+  );
+
+  /** The next or previous article in the same list (queue or archive) as the one open. */
+  const swipeArticle = useCallback(
+    (direction: 1 | -1) => {
+      if (!openId) return;
+      const archived = Boolean(stateRef.current.articles[openId]?.archived);
+      const list = articles.filter((a) => Boolean(stateRef.current.articles[a.id]?.archived) === archived);
+      const i = list.findIndex((a) => a.id === openId);
+      const next = list[i + direction];
+      if (!next) return;
+      setSwipeDirection(direction);
+      window.history.replaceState({ a: next.id }, "", `${base}?a=${next.id}`);
+      openArticle(next.id, false);
+    },
+    [openId, articles, base, openArticle],
+  );
+
   // Archive only shows once something is in it.
   useEffect(() => {
     if (tab === "archive" && counts.archive === 0) setTab("queue");
@@ -417,7 +445,9 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               downloaded={Boolean(downloaded[openId])}
               onDownload={startDownload}
               startFor={startFor}
-              onSettings={() => setSheet(true)}
+              onSettings={openSheet}
+              onPosition={rememberPosition}
+              onSwipe={swipeArticle}
               demo={demo}
             />
           ) : (
