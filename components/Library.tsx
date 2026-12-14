@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArrowUp, GearSix, Plus, RssSimple, Trash, Tray, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, SlidersHorizontal, Plus, RssSimple, Trash, Tray, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -88,9 +88,18 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
             {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : "Feeds"}
           </motion.h1>
         </AnimatePresence>
-        {demo ? (
-          <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {demo ? (
+            <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
+          ) : null}
+          <button
+            onClick={onSettings}
+            aria-label="Settings"
+            className="-mr-2 grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+          >
+            <SlidersHorizontal size={21} />
+          </button>
+        </div>
       </header>
 
       {tab === "queue" ? (
@@ -227,9 +236,6 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
               )}
             </TabButton>
           ))}
-          <TabButton on={false} onClick={onSettings} label="Settings">
-            <GearSix size={23} />
-          </TabButton>
         </div>
       </nav>
     </motion.div>

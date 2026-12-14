@@ -21,7 +21,7 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 - **Offline.** More → Save for offline in the reader saves the article and all of its audio to the phone. Audio for the voice you have selected is generated first if it doesn't exist yet. The app shell is cached too, so a downloaded article opens and plays with no signal.
 - **Feeds.** Add a blog or news site under Feeds. Reader finds its RSS or Atom feed and lists the latest posts. Tapping one saves it and opens it.
 - **Reading settings.** Theme (Auto, Light, Sepia, Dark), text size and serif or sans, kept on each device. In Settings, or More → Text and theme in an article.
-- **Layout.** The library has a tab bar: Queue, Archive (only once something is archived), Feeds and Settings. An article has a toolbar: Listen, Speed read, Share and Archive, with offline, the original link and delete under More.
+- **Layout.** The library has a tab bar: Queue, Archive (only once something is archived) and Feeds. Settings is the sliders button at the top right. An article has a toolbar: Listen, Speed read, Share and Archive, with offline, the original link and delete under More.
 - **Lock screen.** Play, pause, next and previous paragraph, and back 30 seconds, through the Media Session API.
 
 ## Demo
