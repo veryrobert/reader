@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Archive, ArrowUp, SlidersHorizontal, Plus, RssSimple, Trash, Tray, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
@@ -30,7 +30,8 @@ type Props = {
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 
-const Library = forwardRef<HTMLDivElement, Props>(function Library(
+const Library = memo(
+  forwardRef<HTMLDivElement, Props>(function Library(
   {
     tab,
     onTab,
@@ -54,6 +55,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
 ) {
   const [value, setValue] = useState("");
   const [swiped, setSwiped] = useState<string | null>(null);
+  const onSwipe = useCallback((id: string, open: boolean) => setSwiped(open ? id : null), []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,6 +167,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
                 <motion.li
                   key="saving"
                   layout
+                  layoutDependency={shown.length}
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
@@ -180,6 +183,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
                 <motion.li
                   key={a.id}
                   layout
+                  layoutDependency={shown.length}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 8) * 0.03 } }}
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
@@ -193,7 +197,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
                     onArchive={onArchive}
                     onDelete={onDelete}
                     open={swiped === a.id}
-                    onSwipe={(o) => setSwiped(o ? a.id : null)}
+                    onSwipe={onSwipe}
                   />
                 </motion.li>
               ))}
@@ -222,7 +226,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
 
       <nav
         aria-label="Library sections"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-stretch justify-around px-2">
           {tabs.map((t) => (
@@ -240,7 +244,8 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
       </nav>
     </motion.div>
   );
-});
+  }),
+);
 
 function TabButton({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
   return (
@@ -260,7 +265,7 @@ function TabButton({ on, onClick, label, children }: { on: boolean; onClick: () 
 
 const REVEAL = 84;
 
-function Row({
+const Row = memo(function Row({
   a,
   state,
   playing,
@@ -277,7 +282,7 @@ function Row({
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
   open: boolean;
-  onSwipe: (open: boolean) => void;
+  onSwipe: (id: string, open: boolean) => void;
 }) {
   const progress = state?.progress ?? 0;
   const finished = Boolean(state?.finishedAt);
@@ -297,12 +302,12 @@ function Row({
 
   const settle = (to: number) => {
     animate(x, to, spring);
-    onSwipe(to !== 0);
+    onSwipe(a.id, to !== 0);
   };
 
   const archive = () => {
     animate(x, window.innerWidth, { ...spring, duration: 0.3 }).then(() => onArchive(a.id));
-    onSwipe(false);
+    onSwipe(a.id, false);
   };
 
   return (
@@ -362,7 +367,7 @@ function Row({
               <span className="truncate">{a.site}</span>
               {playing ? <Bars /> : null}
             </p>
-            <motion.h2 layoutId={`title-${a.id}`} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
+            <motion.h2 layoutId={`title-${a.id}`} layoutDependency={a.id} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
               {a.title}
             </motion.h2>
             <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
@@ -383,14 +388,17 @@ function Row({
             </p>
           </div>
           {a.image ? (
-            <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+            <motion.div layoutId={`image-${a.id}`} layoutDependency={a.id} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={a.image}
                 alt=""
                 loading="lazy"
                 draggable={false}
-                className="size-full object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.04]"
+                width={76}
+                height={76}
+                decoding="async"
+                className="size-full object-cover transition-transform duration-500 ease-out-soft [@media(hover:hover)]:group-hover:scale-[1.04]"
               />
             </motion.div>
           ) : null}
@@ -398,7 +406,9 @@ function Row({
       </motion.div>
     </div>
   );
-}
+});
+
+const feedCache: { items: FeedItem[] | null; errors: string[] } = { items: null, errors: [] };
 
 function Feeds({
   feeds,
@@ -413,8 +423,9 @@ function Feeds({
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
 }) {
-  const [items, setItems] = useState<FeedItem[] | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  // Last list shown, kept between visits so the tab opens at once while it refreshes.
+  const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
+  const [errors, setErrors] = useState<string[]>(feedCache.errors);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -425,6 +436,8 @@ function Feeds({
     fetch("/api/feeds")
       .then((r) => r.json())
       .then((d: { items: FeedItem[]; errors: string[]; feeds: Feed[] }) => {
+        feedCache.items = d.items;
+        feedCache.errors = d.errors;
         setItems(d.items);
         setErrors(d.errors);
         onFeeds(d.feeds);
@@ -596,7 +609,8 @@ export function Bars({ className = "" }: { className?: string }) {
         <motion.span
           key={i}
           className="w-[2px] rounded-full bg-current"
-          animate={{ height: ["30%", "100%", "45%", "80%", "30%"] }}
+          style={{ height: "100%", originY: 1 }}
+          animate={{ scaleY: [0.3, 1, 0.45, 0.8, 0.3] }}
           transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.18, ease: "easeInOut" }}
         />
       ))}

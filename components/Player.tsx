@@ -45,7 +45,6 @@ export default function Player({
         {visible ? (
           <motion.div
             key="bar"
-            layout
             initial={{ y: 24, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
@@ -97,8 +96,9 @@ export default function Player({
                 </div>
 
                 <motion.span
-                  className="absolute bottom-0 left-0 h-[2px] bg-pill-ink/50"
-                  animate={{ width: `${player.progress * 100}%` }}
+                  className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-pill-ink/50"
+                  initial={false}
+                  animate={{ scaleX: player.progress }}
                   transition={{ type: "spring", bounce: 0, duration: 0.8 }}
                 />
               </div>

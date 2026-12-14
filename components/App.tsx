@@ -31,7 +31,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const [tab, setTab] = useState<Tab>("queue");
   const [booting, setBooting] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 950);
+    const t = setTimeout(() => setBooting(false), 700);
     return () => clearTimeout(t);
   }, []);
   const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
@@ -64,9 +64,11 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const lastSync = useRef(new Map<string, number>());
   const pending = useRef(new Map<string, Partial<ArticleState>>());
 
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const flush = useCallback(
     (id: string) => {
       const patch = pending.current.get(id);
+      clearTimeout(timers.current.get(id));
       if (!patch || demo) return;
       pending.current.delete(id);
       lastSync.current.set(id, Date.now());
@@ -88,8 +90,11 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         articles: { ...s.articles, [id]: { ...s.articles[id], ...patch, updatedAt: new Date().toISOString() } },
       }));
       pending.current.set(id, { ...pending.current.get(id), ...patch });
+      // Gather quick changes (several highlights, archive) into one write; positions wait longer.
       const since = Date.now() - (lastSync.current.get(id) ?? 0);
-      if (!soon || since > 45_000) flush(id);
+      clearTimeout(timers.current.get(id));
+      if (soon && since > 45_000) return flush(id);
+      timers.current.set(id, setTimeout(() => flush(id), soon ? 45_000 - Math.min(since, 45_000) : 1200));
     },
     [flush],
   );
@@ -106,8 +111,10 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   // Pick up changes made on another device when you come back to the app.
   useEffect(() => {
     if (demo) return;
+    let last = Date.now();
     const refresh = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || Date.now() - last < 30_000) return;
+      last = Date.now();
       fetch("/api/state")
         .then((r) => (r.ok ? r.json() : null))
         .then((s: UserState | null) => s && setState((cur) => mergeState(cur, s)))
@@ -218,10 +225,15 @@ export default function App({ initialArticles, initialState = emptyState, demo =
       window.scrollTo({ top: 0 });
       setOpen(cache.current.get(id) ?? null);
       loadArticle(id)
-        .then((a) => setOpen((cur) => (cur?.id === a.id ? cur : a)))
+        .then((a) => {
+          setOpen((cur) => (cur?.id === a.id ? cur : a));
+          // Have the first paragraph's audio ready by the time Listen is tapped.
+          if (player.article?.id !== a.id) player.prefetch(a, startFor(a));
+        })
         .catch(() => setNotice("Couldn't open that article."));
     },
-    [loadArticle, base],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadArticle, base, player.prefetch, startFor],
   );
 
   follow.current = (from, to) => {
@@ -342,6 +354,10 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     return { queue: articles.length - archived, archive: archived, feeds: state.feeds.length };
   }, [articles, state]);
 
+  const setFeeds = useCallback((feeds: UserState["feeds"]) => setState((s) => ({ ...s, feeds })), []);
+  const clearNotice = useCallback(() => setNotice(""), []);
+  const openSheet = useCallback(() => setSheet(true), []);
+
   // Archive only shows once something is in it.
   useEffect(() => {
     if (tab === "archive" && counts.archive === 0) setTab("queue");
@@ -378,15 +394,15 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               articles={articles}
               states={state.articles}
               feeds={state.feeds}
-              onFeeds={(feeds) => setState((s) => ({ ...s, feeds }))}
+              onFeeds={setFeeds}
               saving={saving}
               notice={notice}
-              onDismissNotice={() => setNotice("")}
+              onDismissNotice={clearNotice}
               onSave={saveLink}
-              onOpen={(id) => openArticle(id)}
+              onOpen={openArticle}
               onArchive={toggleArchive}
               onDelete={removeArticle}
-              onSettings={() => setSheet(true)}
+              onSettings={openSheet}
               demo={demo}
               playingId={player.status === "idle" ? null : (player.article?.id ?? null)}
             />

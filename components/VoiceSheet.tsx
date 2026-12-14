@@ -68,7 +68,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 bg-black/30"
           />
           <motion.div
             key="sheet"
@@ -88,7 +88,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
           >
             <div
               onPointerDown={(e) => drag.start(e)}
-              className="sticky top-0 z-10 touch-none bg-surface/90 px-6 pb-3 pt-3 backdrop-blur-xl"
+              className="sticky top-0 z-10 touch-none bg-surface px-6 pb-3 pt-3"
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
               <div className="mt-4 flex items-center justify-between">

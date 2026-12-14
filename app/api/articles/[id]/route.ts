@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: Ctx) {
   const { id } = await params;
   const article = await getArticle(id);
   if (!article) return Response.json({ error: "Not found" }, { status: 404 });
-  return Response.json(article);
+  return Response.json(article, { headers: { "cache-control": "private, max-age=31536000, immutable" } });
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {

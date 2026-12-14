@@ -1,5 +1,5 @@
 // Reader's service worker: keeps the app, saved articles and their audio available offline.
-const SHELL = "reader-shell-v1";
+const SHELL = "reader-shell-v1"; // bump the names to clear old copies
 const DATA = "reader-data-v1";
 const AUDIO = "reader-audio-v1";
 
@@ -20,8 +20,9 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icon" || url.pathname === "/silence.mp3") {
     return event.respondWith(cacheFirst(req, SHELL));
   }
+  // An article's text and a paragraph's audio address never change once made, so keep them.
   if (url.pathname.startsWith("/api/tts") || url.pathname.startsWith("/api/articles/")) {
-    return event.respondWith(networkFirst(req, DATA, url.pathname.startsWith("/api/articles/")));
+    return event.respondWith(cacheFirst(req, DATA));
   }
   if (req.mode === "navigate" && !url.pathname.startsWith("/login")) {
     return event.respondWith(page(req));
@@ -48,16 +49,16 @@ async function networkFirst(req, name, store) {
   }
 }
 
+// The page comes from the network, but if that takes more than a moment, the saved copy opens instead.
 async function page(req) {
-  try {
-    const res = await fetch(req);
+  const network = fetch(req).then(async (res) => {
     if (res.ok && !res.redirected) (await caches.open(SHELL)).put("/", res.clone());
     return res;
-  } catch (err) {
-    const hit = (await caches.match(req)) || (await caches.match("/"));
-    if (hit) return hit;
-    throw err;
-  }
+  });
+  const saved = (await caches.match(req)) || (await caches.match("/"));
+  if (!saved) return network;
+  const slow = new Promise((resolve) => setTimeout(() => resolve(saved), 1500));
+  return Promise.race([network.catch(() => saved), slow]);
 }
 
 // Saved audio, with byte ranges: Safari asks for audio in pieces.

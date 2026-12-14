@@ -67,12 +67,27 @@ export default function SpeedReader({
     }
   });
 
-  // While the voice is reading this article, follow it word for word.
+  // While the voice is reading this article, follow it word for word, reading the audio clock every frame.
+  const lookup = useMemo(() => new Map(words.map((w, i) => [`${w.block}:${w.w}`, i])), [words]);
+  const wordNow = player.wordNow;
   useEffect(() => {
-    if (!live || player.word < 0) return;
-    const i = words.findIndex((w) => w.block === player.index && w.w === player.word);
-    if (i >= 0) setPos(i);
-  }, [live, player.index, player.word, words]);
+    if (!live) return;
+    let frame = 0;
+    let last = -1;
+    const tick = () => {
+      const n = wordNow();
+      if (n && n.id === article.id && n.word >= 0) {
+        const i = lookup.get(`${n.index}:${n.word}`);
+        if (i !== undefined && i !== last) {
+          last = i;
+          setPos(i);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [live, wordNow, lookup, article.id]);
 
   // Otherwise run on its own clock.
   useEffect(() => {

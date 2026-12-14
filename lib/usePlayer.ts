@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
 import { SAMPLE_TEXT } from "./voices";
@@ -71,7 +71,10 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   const [index, setIndex] = useState(-1);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const [word, setWord] = useState(-1);
+  // The spoken word changes several times a second, so it lives outside React state:
+  // only the paragraph being read subscribes to it, and the rest of the app stays still.
+  const words = useRef(createWordStore()).current;
+  const setWord = words.set;
   const durations = useRef(new Map<string, number>());
   const [sleep, setSleepState] = useState<SleepMode>({ kind: "off" });
   const sleepRef = useRef<SleepMode>(sleep);
@@ -87,6 +90,8 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   const stepRef = useRef<(dir: 1 | -1) => void>(() => {});
   const state = useRef({ article, index, settings });
   state.current = { article, index, settings };
+  // What's playing right now, set the moment it changes rather than on the next render.
+  const now = useRef({ id: "", index: -1 });
 
   useEffect(() => {
     const audio = new Audio();
@@ -146,6 +151,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       setArticle(a);
       setIndex(i);
       setWord(-1);
+      now.current = { id: a.id, index: i };
       timeline.current = wordTimeline(a.blocks[i].text);
       starts.current = null;
       setError("");
@@ -173,9 +179,6 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
           setStatus("playing");
           return;
         }
-        alignWords(url, a.blocks[i].text).then((t) => {
-          if (token === run.current) starts.current = t;
-        });
         audio.src = url;
         audio.defaultPlaybackRate = s.speed;
         audio.playbackRate = s.speed;
@@ -191,11 +194,22 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         await audio.play();
         if (token !== run.current) return;
         setStatus("playing");
+        // Time the words once playback has started, so it doesn't hold up the first sound.
+        alignWords(url, a.blocks[i].text).then((t) => {
+          if (token === run.current) starts.current = t;
+        });
         // Generate the next two paragraphs while this one plays.
         const pos = order.indexOf(i);
         order
           .slice(pos + 1, pos + 3)
-          .forEach((n) => urlFor(a, n, s).then((u) => (u ? alignWords(u, a.blocks[n].text) : null)).catch(() => {}));
+          .forEach((n) =>
+            urlFor(a, n, s)
+              .then((u) => {
+                // Time the next paragraphs' words when the phone is idle, not at the paragraph change.
+                if (u) idle(() => alignWords(u, a.blocks[n].text));
+              })
+              .catch(() => {}),
+          );
       } catch (err) {
         if (token !== run.current) return;
         setStatus("error");
@@ -473,25 +487,90 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     return { current: Math.max(0, order.indexOf(index)) + 1, total: order.length };
   }, [article, index]);
 
-  return {
-    article,
-    index,
-    word,
-    sleep,
-    setSleep,
-    status,
-    error,
-    progress,
-    position,
-    listen,
-    toggle,
-    pause,
-    next: () => step(1),
-    prev: () => step(-1),
-    back,
-    preview,
-    setArticle,
-  };
+  /** The word being spoken this instant, read straight from the audio, for views that redraw every frame. */
+  const wordNow = useCallback((): { id: string; index: number; word: number } | null => {
+    const audio = audioRef.current;
+    const { id, index: i } = now.current;
+    if (!id || i < 0) return null;
+    if (speaking.current) return { id, index: i, word: words.get() };
+    if (!audio || previewing.current || !(audio.duration > 0)) return null;
+    const t = audio.currentTime + 0.04 * audio.playbackRate;
+    const w = starts.current ? wordAtTime(starts.current, t) : wordAt(timeline.current, t / audio.duration);
+    return { id, index: i, word: w };
+  }, []);
+
+  /** Get a paragraph's audio ready before Listen is tapped. */
+  const prefetch = useCallback(
+    (a: Article, i: number) => {
+      if (demo) return;
+      const order = spokenIndices(a);
+      const n = order.includes(i) ? i : order.find((x) => x > i);
+      if (n === undefined) return;
+      urlFor(a, n, state.current.settings)
+        .then((u) => (u ? alignWords(u, a.blocks[n].text) : null))
+        .catch(() => {});
+    },
+    [urlFor, demo],
+  );
+
+  const next = useCallback(() => step(1), [step]);
+  const prev = useCallback(() => step(-1), [step]);
+
+  // One object that only changes when something in it does, so views given the player can skip redraws.
+  return useMemo(
+    () => ({
+      article,
+      index,
+      words,
+      wordNow,
+      prefetch,
+      sleep,
+      setSleep,
+      status,
+      error,
+      progress,
+      position,
+      listen,
+      toggle,
+      pause,
+      next,
+      prev,
+      back,
+      preview,
+      setArticle,
+    }),
+    [article, index, words, wordNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview],
+  );
 }
 
 export type Player = ReturnType<typeof usePlayer>;
+
+function idle(fn: () => void) {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void };
+  if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: 3000 });
+  else setTimeout(fn, 400);
+}
+
+export type WordStore = ReturnType<typeof createWordStore>;
+
+function createWordStore() {
+  let value = -1;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (w: number) => {
+      if (w === value) return;
+      value = w;
+      listeners.forEach((l) => l());
+    },
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+}
+
+/** The word being spoken, for the one component that shows it. */
+export function useSpokenWord(store: WordStore) {
+  return useSyncExternalStore(store.subscribe, store.get, () => -1);
+}

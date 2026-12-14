@@ -10,10 +10,19 @@ export async function saveArticle(article: Article) {
   await save(`meta/${article.id}.json`, JSON.stringify(meta), "application/json");
 }
 
+// Articles never change once saved, so a warm server keeps the last few in memory.
+const recent = new Map<string, Article>();
+
 export async function getArticle(id: string): Promise<Article | null> {
   if (!validId(id)) return null;
+  const hit = recent.get(id);
+  if (hit) return hit;
   const raw = await readText(`articles/${id}.json`);
-  return raw ? (JSON.parse(raw) as Article) : null;
+  if (!raw) return null;
+  const article = JSON.parse(raw) as Article;
+  recent.set(id, article);
+  if (recent.size > 40) recent.delete(recent.keys().next().value!);
+  return article;
 }
 
 export async function listArticles(): Promise<ArticleMeta[]> {
@@ -36,6 +45,7 @@ export async function listArticles(): Promise<ArticleMeta[]> {
 }
 
 export async function deleteArticle(id: string) {
+  recent.delete(id);
   if (!validId(id)) return;
   await Promise.all([
     remove(`articles/${id}.json`),

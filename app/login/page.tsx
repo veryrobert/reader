@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import PasswordField from "@/components/PasswordField";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function Login({
             aria-label="Sign in"
             className="grid size-10 place-items-center rounded-full bg-pill text-pill-ink transition-transform duration-150 active:scale-95"
           >
-            <ArrowRight size={18} strokeWidth={1.75} />
+            <ArrowRight size={18} />
           </button>
         </div>
         {error ? <p className="mt-4 pl-5 text-[14px] text-ink-2">That password didn’t match.</p> : null}

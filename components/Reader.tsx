@@ -1,13 +1,13 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import SpeedReader from "./SpeedReader";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight } from "@/lib/types";
-import type { Player } from "@/lib/usePlayer";
+import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 import { highlightsMarkdown } from "@/lib/highlights";
 import { HL_ORDER, hlEdge, hlWash, type HlColor } from "@/lib/colors";
@@ -32,6 +32,7 @@ type Props = {
 type Range = { start: number; end: number; id: string; note?: string; color?: string };
 
 const COLOR_KEY = "reader:hl-color";
+const NO_RANGES: Range[] = [];
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -59,6 +60,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const info = article ?? meta;
   const [confirm, setConfirm] = useState(false);
   const lastScroll = useRef(0);
+  const following = useRef(0);
   const blockRefs = useRef<(HTMLElement | null)[]>([]);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [selection, setSelection] = useState<{ x: number; y: number } | null>(null);
@@ -139,17 +141,45 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
   const editingHighlight = highlights.find((h) => h.id === editing);
 
+  // Stable pieces for the paragraphs, so a paragraph only redraws when something about it changes.
+  const rangesByBlock = useMemo(() => {
+    const map = new Map<number, Range[]>();
+    for (const h of highlights) {
+      const list = map.get(h.block) ?? [];
+      list.push({ start: h.start, end: h.end, id: h.id, note: h.note, color: h.color });
+      map.set(h.block, list);
+    }
+    return map;
+  }, [highlights]);
+  const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
+    blockRefs.current[i] = el;
+  }, []);
+  const live = useRef({ article, player });
+  live.current = { article, player };
+  const tapBlock = useCallback((i: number) => {
+    // A tap that ends a text selection shouldn't start playback.
+    if (!window.getSelection()?.isCollapsed) return;
+    const { article: a, player: p } = live.current;
+    if (a) p.listen(a, i);
+  }, []);
+
   const isLive = Boolean(article && player.article?.id === article.id && player.status !== "idle");
   const active = isLive ? player.index : -1;
 
   // Follow along unless you've scrolled in the last few seconds.
   useEffect(() => {
     const onScroll = () => (lastScroll.current = Date.now());
+    // Momentum scrolling after the finger lifts only shows up as scroll events; skip the ones we caused.
+    const onAnyScroll = () => {
+      if (Date.now() - following.current > 900) lastScroll.current = Date.now();
+    };
     window.addEventListener("wheel", onScroll, { passive: true });
     window.addEventListener("touchmove", onScroll, { passive: true });
+    window.addEventListener("scroll", onAnyScroll, { passive: true });
     return () => {
       window.removeEventListener("wheel", onScroll);
       window.removeEventListener("touchmove", onScroll);
+      window.removeEventListener("scroll", onAnyScroll);
     };
   }, []);
 
@@ -159,6 +189,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (r.top < 90 || r.bottom > window.innerHeight - 160) {
+      following.current = Date.now();
       el.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   }, [active]);
@@ -200,7 +231,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       exit={{ opacity: 0, transition: { duration: 0.18 } }}
       className="pb-48"
     >
-      <nav className="sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <nav className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
           <button
             onClick={onBack}
@@ -290,6 +321,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </p>
           <motion.h1
             layoutId={`title-${info.id}`}
+            layoutDependency={info.id}
             className="title-serif mt-3 text-[34px] leading-[1.1] sm:text-[44px]"
           >
             {info.title}
@@ -306,10 +338,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         {info.image ? (
           <motion.div
             layoutId={`image-${info.id}`}
+            layoutDependency={info.id}
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={info.image} alt="" className="size-full object-cover" />
+            <img src={info.image} alt="" decoding="async" className="size-full object-cover" />
           </motion.div>
         ) : null}
 
@@ -324,25 +357,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               b.type === "img" && b.src === info.image ? null : (
                 <BlockView
                   key={i}
+                  index={i}
                   block={b}
-                  ref={(el) => {
-                    blockRefs.current[i] = el;
-                  }}
+                  registerRef={registerBlock}
                   state={active < 0 ? "rest" : i === active ? "active" : "dim"}
-                  word={i === active ? player.word : -1}
-                  ranges={highlights
-                    .filter((h) => h.block === i)
-                    .map((h) => ({ start: h.start, end: h.end, id: h.id, note: h.note, color: h.color }))}
+                  words={i === active ? player.words : undefined}
+                  ranges={rangesByBlock.get(i) ?? NO_RANGES}
                   onHighlightTap={setEditing}
-                  onTap={
-                    b.type === "img"
-                      ? undefined
-                      : () => {
-                          // A tap that ends a text selection shouldn't start playback.
-                          if (!window.getSelection()?.isCollapsed) return;
-                          player.listen(article, i);
-                        }
-                  }
+                  onTap={b.type === "img" ? undefined : tapBlock}
                 />
               ),
             )
@@ -384,7 +406,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <nav
         aria-label="Article"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
           <ToolButton
@@ -542,12 +564,14 @@ function NoteEditor({
 }
 
 type BlockProps = {
+  index: number;
   block: Block;
   state: "rest" | "active" | "dim";
-  word?: number;
-  ranges?: Range[];
+  words?: WordStore;
+  ranges: Range[];
+  registerRef: (i: number, el: HTMLElement | null) => void;
   onHighlightTap?: (id: string) => void;
-  onTap?: () => void;
+  onTap?: (i: number) => void;
 };
 
 /** The paragraph's text, with highlights and the word being spoken marked. */
@@ -562,8 +586,8 @@ function Words({
   ranges: Range[];
   onHighlightTap?: (id: string) => void;
 }) {
+  const tokens = useMemo(() => tokenize(text), [text]);
   if (word < 0 && !ranges.length) return <>{text}</>;
-  const tokens = tokenize(text);
   const rangeAt = (start: number, len: number) => ranges.find((r) => start < r.end && start + len > r.start);
   return (
     <>
@@ -598,7 +622,7 @@ function Words({
                 : undefined
             }
             style={r && !spoken ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
-            className={`transition-colors duration-150 ${r ? "cursor-pointer" : ""} ${
+            className={`${r ? "cursor-pointer" : ""} ${
               spoken ? "rounded-[5px] bg-mark-word" : ""
             } ${r?.note ? "underline decoration-2 underline-offset-[5px]" : ""}`}
           >
@@ -610,25 +634,43 @@ function Words({
   );
 }
 
-const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
-  { block, state, word = -1, ranges = [], onHighlightTap, onTap },
-  ref,
-) {
-  const content = (
-    <Words text={block.text} word={state === "active" ? word : -1} ranges={ranges} onHighlightTap={onHighlightTap} />
-  );
-  const tone = state === "dim" ? "opacity-[0.42]" : "opacity-100";
-  const common = `relative transition-[opacity,background-color] duration-500 ease-out-soft ${tone} ${
-    onTap ? "cursor-pointer" : ""
-  }`;
-  const mark = state === "active" ? "before:opacity-100" : "before:opacity-0";
-  const markClass = `before:pointer-events-none before:absolute before:-inset-x-4 before:-inset-y-1.5 before:rounded-xl before:bg-mark before:transition-opacity before:duration-500 ${mark}`;
+/** The paragraph being read: the only part of the page that redraws as each word is spoken. */
+function LiveWords({ store, ...rest }: { store: WordStore; text: string; ranges: Range[]; onHighlightTap?: (id: string) => void }) {
+  const word = useSpokenWord(store);
+  return <Words word={word} {...rest} />;
+}
+
+const BlockView = memo(function BlockView({
+  index,
+  block,
+  state,
+  words,
+  ranges,
+  registerRef,
+  onHighlightTap,
+  onTap: tapAt,
+}: BlockProps) {
+  const ref = useCallback((el: HTMLElement | null) => registerRef(index, el), [registerRef, index]);
+  const onTap = tapAt ? () => tapAt(index) : undefined;
+  const content =
+    state === "active" && words ? (
+      <LiveWords store={words} text={block.text} ranges={ranges} onHighlightTap={onHighlightTap} />
+    ) : (
+      <Words text={block.text} word={-1} ranges={ranges} onHighlightTap={onHighlightTap} />
+    );
+  // Plain colour changes, no transitions: a fade on every paragraph at once is costly on iPhone.
+  const tone = state === "dim" ? "text-ink-3" : "";
+  const common = `relative ${tone} ${onTap ? "cursor-pointer" : ""}`;
+  const markClass =
+    state === "active"
+      ? "before:pointer-events-none before:absolute before:-inset-x-4 before:-inset-y-1.5 before:rounded-xl before:bg-mark"
+      : "";
 
   switch (block.type) {
     case "h":
       return (
         <h2
-          ref={ref as React.Ref<HTMLHeadingElement>}
+          ref={ref}
           onClick={onTap}
           className={`${common} ${markClass} title-serif mb-4 mt-12 text-[1.35em] leading-[1.2]`}
         >
@@ -638,7 +680,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
     case "quote":
       return (
         <blockquote
-          ref={ref as React.Ref<HTMLQuoteElement>}
+          ref={ref}
           onClick={onTap}
           className={`${common} ${markClass} my-7 border-l border-ink/20 pl-5 italic text-ink-2`}
         >
@@ -648,7 +690,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
     case "li":
       return (
         <p
-          ref={ref as React.Ref<HTMLParagraphElement>}
+          ref={ref}
           onClick={onTap}
           className={`${common} ${markClass} mb-3 pl-6 after:absolute after:left-1 after:top-[0.78em] after:size-[5px] after:rounded-full after:bg-ink-3`}
         >
@@ -658,7 +700,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
     case "pre":
       return (
         <pre
-          ref={ref as React.Ref<HTMLPreElement>}
+          ref={ref}
           onClick={onTap}
           className={`${common} my-6 overflow-x-auto rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}
         >
@@ -667,15 +709,15 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
       );
     case "img":
       return (
-        <figure ref={ref as React.Ref<HTMLElement>} className={`${common} my-8`}>
+        <figure ref={ref} className={`${common} my-8`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={block.src} alt={block.alt ?? ""} loading="lazy" className="w-full rounded-xl bg-sunk" />
+          <img src={block.src} alt={block.alt ?? ""} loading="lazy" decoding="async" className="w-full rounded-xl bg-sunk" />
         </figure>
       );
     default:
       return (
         <p
-          ref={ref as React.Ref<HTMLParagraphElement>}
+          ref={ref}
           onClick={onTap}
           className={`${common} ${markClass} mb-6`}
         >
