@@ -427,7 +427,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   }, [tab, counts.archive]);
 
   return (
-    <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
+    <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
       <TopProgress player={player} />
       {/* First in the page, so it covers everything from the very first paint. */}
       <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>

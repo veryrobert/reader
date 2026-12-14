@@ -118,8 +118,8 @@ const Library = memo(
     <motion.div
       ref={ref}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.33, 0, 0.2, 1] } }}
-      exit={{ opacity: 0, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } }}
+      animate={{ opacity: 1, transition: { duration: 0.5, ease: EASE_OUT } }}
+      exit={{ opacity: 0, transition: { duration: 0.32, ease: EASE_OUT } }}
       className="mx-auto w-full max-w-[680px] px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8"
     >
       <header className="flex items-center justify-between pt-6">
@@ -127,9 +127,8 @@ const Library = memo(
           <motion.h1
             key={tab}
             initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } }}
+            exit={{ opacity: 0, y: -3, transition: { duration: 0.2, ease: EASE_OUT } }}
             className="title-serif text-[34px] leading-none"
           >
             {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : "Feeds"}
@@ -507,14 +506,15 @@ const Row = memo(function Row({
   );
 });
 
-const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
-const EASE_OUT: [number, number, number, number] = [0.4, 0, 1, 1];
+// Soft ease-out curves: quick to start moving, long and gentle to settle.
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const EASE_OUT: [number, number, number, number] = [0.4, 0, 0.2, 1];
 
 /** Moving between tabs, or into and out of a feed: a short slide toward the side you're going. */
 const TAB_MOTION: Variants = {
-  enter: (d: number) => ({ opacity: 0, x: d * 28 }),
-  center: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE } },
-  leave: (d: number) => ({ opacity: 0, x: d * -20, transition: { duration: 0.18, ease: EASE_OUT } }),
+  enter: (d: number) => ({ opacity: 0, x: d * 18 }),
+  center: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } },
+  leave: (d: number) => ({ opacity: 0, x: d * -12, transition: { duration: 0.3, ease: EASE_OUT } }),
 };
 
 const looksLikeAddress = (v: string) => /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(v.trim());
@@ -796,8 +796,8 @@ function Feeds({
     wasOpen.current = Boolean(feed);
   });
   const slideIn = {
-    initial: from ? { opacity: 0, x: from * 28 } : false,
-    animate: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE } },
+    initial: from ? { opacity: 0, x: from * 18 } : false,
+    animate: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } },
   } as const;
   const colours = coverPairs(feeds.map((f) => f.url));
 

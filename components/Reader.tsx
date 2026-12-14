@@ -274,7 +274,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       ref={ref}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.18 } }}
+      exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.4, 0, 0.2, 1] } }}
       className="pb-48"
     >
       <nav className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
@@ -377,7 +377,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           else if (info.offset.x > 90 || (info.offset.x > 30 && info.velocity.x > 600)) onSwipe(-1);
         }}
         initial={{ x: enterFrom * 48, opacity: enterFrom ? 0 : 1 }}
-        animate={{ x: 0, opacity: 1, transition: { type: "spring", bounce: 0, duration: 0.45 } }}
+        animate={{ x: 0, opacity: 1, transition: { type: "spring", bounce: 0, duration: 0.7 } }}
       >
         <header className="pt-8">
           <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
@@ -392,7 +392,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 0.12 } }}
+            animate={{ opacity: 1, y: 0, transition: { delay: 0.15, duration: 0.6, ease: [0.22, 1, 0.36, 1] } }}
             className="mt-4 text-[14px] text-ink-2"
           >
             {byline.join(" · ")}
@@ -416,7 +416,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         <motion.div
           ref={bodyRef}
           initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0, transition: { delay: 0.18, duration: 0.6 } }}
+          animate={{ opacity: 1, y: 0, transition: { delay: 0.22, duration: 0.8, ease: [0.22, 1, 0.36, 1] } }}
           className="prose-read mt-10 touch-manipulation leading-[1.68]"
         >
           {article ? (
