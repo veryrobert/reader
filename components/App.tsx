@@ -11,6 +11,7 @@ import Library, { type Tab } from "./Library";
 import Reader from "./Reader";
 import Player from "./Player";
 import VoiceSheet from "./VoiceSheet";
+import Loader from "./Loader";
 import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
 
 type Props = {
@@ -28,6 +29,11 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const [articles, setArticles] = useState(initialArticles);
   const [state, setState] = useState<UserState>(initialState);
   const [tab, setTab] = useState<Tab>("queue");
+  const [booting, setBooting] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setBooting(false), 950);
+    return () => clearTimeout(t);
+  }, []);
   const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
   useEffect(() => setDisplay(loadDisplay()), []);
   const changeDisplay = useCallback((d: Display) => {
@@ -404,6 +410,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         onDisplay={changeDisplay}
         demo={demo}
       />
+      <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
     </MotionConfig>
   );
 }
