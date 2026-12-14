@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Loader2, Moon, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
+import { ArrowCounterClockwise, Check, CircleNotch, Moon, Pause, Play, SkipForward } from "@phosphor-icons/react";
 import type { VoiceSettings } from "@/lib/types";
 import type { Player as PlayerState } from "@/lib/usePlayer";
 import { SPEEDS } from "@/lib/voices";
@@ -79,20 +79,20 @@ export default function Player({
                     className="grid place-items-center"
                   >
                     {busy ? (
-                      <Loader2 size={18} className="animate-spin" />
+                      <CircleNotch size={18} className="animate-spin" />
                     ) : playing ? (
-                      <Pause size={17} fill="currentColor" strokeWidth={0} />
+                      <Pause size={17} weight="fill" />
                     ) : (
-                      <Play size={17} fill="currentColor" strokeWidth={0} className="translate-x-[1px]" />
+                      <Play size={17} weight="fill" className="translate-x-[1px]" />
                     )}
                   </motion.span>
                 </button>
                 <div className="flex items-center justify-start gap-0.5">
                   <IconButton label="Next paragraph" onClick={player.next}>
-                    <SkipForward size={17} fill="currentColor" strokeWidth={1.6} />
+                    <SkipForward size={21} weight="fill" />
                   </IconButton>
                   <IconButton label="Sleep timer" onClick={() => setSleepMenu((v) => !v)} on={sleepOn}>
-                    <Moon size={17} strokeWidth={1.6} fill={sleepOn ? "currentColor" : "none"} />
+                    <Moon size={21} weight={sleepOn ? "fill" : "regular"} />
                   </IconButton>
                 </div>
 
@@ -138,7 +138,7 @@ export default function Player({
                     className="flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] transition-colors hover:bg-pill-ink/10"
                   >
                     {o.label}
-                    {on ? <Check size={15} strokeWidth={2} /> : null}
+                    {on ? <Check size={15} /> : null}
                   </button>
                 );
               })}
@@ -198,7 +198,7 @@ function IconButton({
 function Back30() {
   return (
     <span className="relative grid size-[22px] place-items-center">
-      <RotateCcw size={22} strokeWidth={1.5} className="absolute inset-0" />
+      <ArrowCounterClockwise size={26} className="absolute -inset-[2px]" />
       <span className="relative mt-[1px] text-[8px] font-semibold tabular-nums leading-none">30</span>
     </span>
   );

@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArchiveRestore, ArrowUp, Inbox, Plus, Rss, Settings2, Trash2, X } from "lucide-react";
+import { Archive, ArrowUp, GearSix, Plus, RssSimple, Trash, Tray, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -114,7 +114,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
             animate={{ scale: pasteable ? 1 : 0.85, opacity: pasteable ? 1 : 0.25 }}
             className="grid size-10 shrink-0 place-items-center rounded-full bg-pill text-pill-ink disabled:cursor-default"
           >
-            <ArrowUp size={18} strokeWidth={1.75} />
+            <ArrowUp size={18} />
           </motion.button>
         </div>
       </form>
@@ -213,16 +213,22 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
 
       <nav
         aria-label="Library sections"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/85 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-stretch justify-around px-2">
           {tabs.map((t) => (
             <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}>
-              {t === "queue" ? <Inbox size={21} strokeWidth={1.6} /> : t === "archive" ? <Archive size={21} strokeWidth={1.6} /> : <Rss size={20} strokeWidth={1.6} />}
+              {t === "queue" ? (
+                <Tray size={23} weight={tab === t ? "fill" : "regular"} />
+              ) : t === "archive" ? (
+                <Archive size={23} weight={tab === t ? "fill" : "regular"} />
+              ) : (
+                <RssSimple size={22} weight={tab === t ? "bold" : "regular"} />
+              )}
             </TabButton>
           ))}
           <TabButton on={false} onClick={onSettings} label="Settings">
-            <Settings2 size={21} strokeWidth={1.6} />
+            <GearSix size={23} />
           </TabButton>
         </div>
       </nav>
@@ -303,7 +309,7 @@ function Row({
         aria-label={archived ? "Move back to queue" : "Archive"}
         className="absolute inset-y-0 left-0 flex w-full items-center rounded-2xl bg-pill pl-[32px] text-pill-ink"
       >
-        {archived ? <ArchiveRestore size={20} strokeWidth={1.6} /> : <Archive size={20} strokeWidth={1.6} />}
+        {archived ? <TrayArrowUp size={20} /> : <Archive size={20} />}
       </motion.button>
       {/* Swipe left: delete, which needs a tap. */}
       <motion.button
@@ -313,7 +319,7 @@ function Row({
         aria-label="Delete"
         className="absolute inset-y-0 right-0 flex w-full items-center justify-end rounded-2xl bg-[var(--focus)] pr-[32px] text-white"
       >
-        <Trash2 size={20} strokeWidth={1.6} />
+        <Trash size={20} />
       </motion.button>
 
       <motion.div
@@ -547,7 +553,7 @@ function Feeds({
                   >
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
-                        <Rss size={11} />
+                        <RssSimple size={11} />
                         <span className="truncate">{it.feedTitle}</span>
                         {time(it.published) ? <span>· {time(it.published)}</span> : null}
                       </p>

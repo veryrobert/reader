@@ -2,22 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Archive,
-  ArchiveRestore,
-  ArrowDownToLine,
-  ArrowUpRight,
-  ChevronLeft,
-  CircleCheck,
-  Ellipsis,
-  Gauge,
-  Highlighter,
-  Pause,
-  Play,
-  Share,
-  Trash2,
-  Type,
-} from "lucide-react";
+import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import SpeedReader from "./SpeedReader";
@@ -221,7 +206,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             onClick={onBack}
             className="flex items-center gap-0.5 rounded-full py-2 pl-1.5 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
           >
-            <ChevronLeft size={20} strokeWidth={1.6} />
+            <CaretLeft size={20} />
             Library
           </button>
           <div className="flex items-center">
@@ -230,7 +215,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               aria-label="Highlights"
               className="relative grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
-              <Highlighter size={18} strokeWidth={1.6} />
+              <Highlighter size={18} />
               {highlights.length ? (
                 <span className="absolute right-0.5 top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-pill px-1 text-[10px] font-medium text-pill-ink">
                   {highlights.length}
@@ -243,7 +228,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               aria-expanded={menu}
               className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
-              <Ellipsis size={20} strokeWidth={1.6} />
+              <DotsThree size={20} />
             </button>
           </div>
         </div>
@@ -263,7 +248,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             >
               {article && !demo ? (
                 <MenuItem
-                  icon={download ? null : downloaded ? <CircleCheck size={17} strokeWidth={1.6} /> : <ArrowDownToLine size={17} strokeWidth={1.6} />}
+                  icon={download ? null : downloaded ? <CheckCircle size={17} /> : <DownloadSimple size={17} />}
                   onClick={() => !download && !downloaded && onDownload(article)}
                   hint={download ? `${download.done}/${download.total}` : undefined}
                 >
@@ -271,12 +256,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 </MenuItem>
               ) : null}
               {demo ? null : (
-                <MenuItem icon={<ArrowUpRight size={17} strokeWidth={1.6} />} href={info.url}>
+                <MenuItem icon={<ArrowUpRight size={17} />} href={info.url}>
                   Open original
                 </MenuItem>
               )}
               <MenuItem
-                icon={<Type size={17} strokeWidth={1.6} />}
+                icon={<TextAa size={17} />}
                 onClick={() => {
                   setMenu(false);
                   onSettings();
@@ -286,7 +271,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               </MenuItem>
               <div className="mx-3 my-1 h-px bg-line" />
               <MenuItem
-                icon={<Trash2 size={17} strokeWidth={1.6} />}
+                icon={<Trash size={17} />}
                 danger
                 onClick={() => (confirm ? onDelete(info.id) : setConfirm(true))}
               >
@@ -382,7 +367,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             }}
             className="fixed z-30 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
           >
-            <Highlighter size={15} strokeWidth={1.8} className="mx-1.5 text-pill-ink-2" />
+            <Highlighter size={15} className="mx-1.5 text-pill-ink-2" />
             {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map((c) => (
               <button
                 key={c}
@@ -399,7 +384,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <nav
         aria-label="Article"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/85 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
           <ToolButton
@@ -410,16 +395,16 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               else player.listen(article, startFor(article));
             }}
           >
-            {playingThis ? <Pause size={20} strokeWidth={1.6} /> : <Play size={20} strokeWidth={1.6} />}
+            {playingThis ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
           </ToolButton>
           <ToolButton label="Speed read" onClick={openSpeed}>
-            <Gauge size={20} strokeWidth={1.6} />
+            <Gauge size={22} />
           </ToolButton>
           <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
-            <Share size={19} strokeWidth={1.6} />
+            <Export size={22} />
           </ToolButton>
           <ToolButton label={archived ? "Unarchive" : "Archive"} onClick={() => onArchive(info.id)}>
-            {archived ? <ArchiveRestore size={20} strokeWidth={1.6} /> : <Archive size={20} strokeWidth={1.6} />}
+            {archived ? <TrayArrowUp size={22} /> : <Archive size={22} />}
           </ToolButton>
         </div>
       </nav>

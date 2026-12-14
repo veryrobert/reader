@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { Loader2, Minus, Play, Plus } from "lucide-react";
+import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { SIZES, type Display, type Theme } from "@/lib/display";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
@@ -134,7 +134,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       aria-label="Smaller text"
                       className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
-                      <Minus size={15} strokeWidth={1.8} />
+                      <Minus size={15} />
                     </button>
                     <span className="text-[13px] tabular-nums text-ink-2">{SIZES[display.size]} pt</span>
                     <button
@@ -143,7 +143,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       aria-label="Larger text"
                       className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
-                      <Plus size={15} strokeWidth={1.8} />
+                      <Plus size={15} />
                     </button>
                   </div>
                   <div className="grid grid-cols-2 rounded-full bg-sunk p-1">
@@ -310,9 +310,9 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                 className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-pill text-[15px] font-medium text-pill-ink transition-transform active:scale-[0.98]"
               >
                 {previewing ? (
-                  <Loader2 size={16} className="animate-spin" />
+                  <CircleNotch size={16} className="animate-spin" />
                 ) : (
-                  <Play size={14} fill="currentColor" strokeWidth={0} />
+                  <Play size={14} weight="fill" />
                 )}
                 Hear {settings.voice}
               </button>

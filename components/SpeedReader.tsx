@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ChevronsLeft, Minus, Pause, Play, Plus, X } from "lucide-react";
+import { CaretDoubleLeft, CaretDoubleRight, Minus, Pause, Play, Plus, X } from "@phosphor-icons/react";
 import type { Article } from "@/lib/types";
 import type { Player } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -102,6 +102,15 @@ export default function SpeedReader({
     setPos(i);
   }, [pos, words, live, player, article]);
 
+  /** On to the start of the next sentence. */
+  const forward = useCallback(() => {
+    let i = pos;
+    while (i < words.length - 1 && !/[.!?]["'”’)\]]*$/.test(words[i].text) && !words[i].last) i++;
+    i = Math.min(words.length - 1, i + 1);
+    if (live) player.listen(article, words[i].block);
+    setPos(i);
+  }, [pos, words, live, player, article]);
+
   const close = useCallback(() => onClose(words[pos]?.block ?? startBlock), [onClose, words, pos, startBlock]);
 
   useEffect(() => {
@@ -116,7 +125,7 @@ export default function SpeedReader({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close, toggle, rewind]);
+  }, [close, toggle, rewind, forward]);
 
   // Keep the page behind still.
   useEffect(() => {
@@ -145,10 +154,10 @@ export default function SpeedReader({
           aria-label="Close speed reader"
           className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
         >
-          <X size={19} strokeWidth={1.6} />
+          <X size={19} />
         </button>
         <p className="pr-3 text-[12.5px] tabular-nums text-ink-3">
-          {live ? "Following the voice" : `${remaining} min left`}
+          {live ? "Following the voice" : `${wpm} wpm · ${remaining} min left`}
         </p>
       </div>
 
@@ -170,46 +179,58 @@ export default function SpeedReader({
             style={{ width: `${words.length ? (pos / (words.length - 1)) * 100 : 0}%` }}
           />
         </div>
-        <div className="mt-5 flex items-center justify-between">
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setWpm((v) => Math.max(MIN, v - 25))}
-              disabled={live}
-              aria-label="Slower"
-              className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-mark disabled:opacity-30"
-            >
-              <Minus size={16} strokeWidth={1.6} />
-            </button>
-            <span className={`w-[68px] text-center text-[13px] tabular-nums ${live ? "text-ink-3" : "text-ink-2"}`}>
-              {live ? "Voice" : `${wpm} wpm`}
-            </span>
-            <button
-              onClick={() => setWpm((v) => Math.min(MAX, v + 25))}
-              disabled={live}
-              aria-label="Faster"
-              className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-mark disabled:opacity-30"
-            >
-              <Plus size={16} strokeWidth={1.6} />
-            </button>
+      </div>
+
+      <div className="mt-5 flex justify-center px-3 pb-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center rounded-full bg-pill p-1.5 text-pill-ink shadow-float">
+          <div className="flex items-center justify-end gap-0.5">
+            <PillButton label="Back a sentence" onClick={rewind}>
+              <CaretDoubleLeft size={20} />
+            </PillButton>
+            <PillButton label="Slower" onClick={() => setWpm((v) => Math.max(MIN, v - 25))} disabled={live}>
+              <Minus size={20} />
+            </PillButton>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={rewind}
-              aria-label="Back a sentence"
-              className="grid size-11 place-items-center rounded-full text-ink-2 hover:bg-mark hover:text-ink"
-            >
-              <ChevronsLeft size={20} strokeWidth={1.6} />
-            </button>
-            <button
-              onClick={toggle}
-              aria-label={playing ? "Pause" : "Play"}
-              className="grid size-12 place-items-center rounded-full bg-pill text-pill-ink"
-            >
-              {playing ? <Pause size={18} fill="currentColor" strokeWidth={0} /> : <Play size={18} fill="currentColor" strokeWidth={0} className="translate-x-[1px]" />}
-            </button>
+          <button
+            onClick={toggle}
+            aria-label={playing ? "Pause" : "Play"}
+            className="mx-1.5 grid size-12 place-items-center rounded-full bg-pill-ink text-pill transition-transform duration-150 active:scale-95"
+          >
+            {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" className="translate-x-[1px]" />}
+          </button>
+          <div className="flex items-center justify-start gap-0.5">
+            <PillButton label="Faster" onClick={() => setWpm((v) => Math.min(MAX, v + 25))} disabled={live}>
+              <Plus size={20} />
+            </PillButton>
+            <PillButton label="Forward a sentence" onClick={forward}>
+              <CaretDoubleRight size={20} />
+            </PillButton>
           </div>
         </div>
       </div>
     </motion.div>
+  );
+}
+
+function PillButton({
+  label,
+  onClick,
+  disabled = false,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="grid size-11 place-items-center rounded-full text-pill-ink-2 transition-colors hover:text-pill-ink active:scale-95 disabled:opacity-30"
+    >
+      {children}
+    </button>
   );
 }

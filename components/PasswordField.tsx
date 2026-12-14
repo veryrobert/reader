@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeSlash } from "@phosphor-icons/react";
 
 export default function PasswordField() {
   const [show, setShow] = useState(false);
@@ -25,7 +25,7 @@ export default function PasswordField() {
         aria-pressed={show}
         className="grid size-10 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:text-ink"
       >
-        {show ? <EyeOff size={18} strokeWidth={1.6} /> : <Eye size={18} strokeWidth={1.6} />}
+        {show ? <EyeSlash size={18} /> : <Eye size={18} />}
       </button>
     </>
   );
