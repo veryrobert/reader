@@ -5,6 +5,7 @@ import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
 import { SAMPLE_TEXT } from "./voices";
 import { wordAt, wordAtChar, wordTimeline } from "./words";
+import { alignWords, wordAtTime } from "./align";
 import { ttsPath } from "./offline";
 
 export type Status = "idle" | "loading" | "playing" | "paused" | "error";
@@ -78,6 +79,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   const callbacks = useRef({ onPosition, onFinish });
   callbacks.current = { onPosition, onFinish };
   const timeline = useRef<number[]>([]);
+  const starts = useRef<number[] | null>(null);
   const urls = useRef(new Map<string, Promise<string | null>>());
   const run = useRef(0);
   const previewing = useRef(false);
@@ -145,6 +147,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       setIndex(i);
       setWord(-1);
       timeline.current = wordTimeline(a.blocks[i].text);
+      starts.current = null;
       setError("");
       setStatus("loading");
       storePosition(a.id, i);
@@ -170,6 +173,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
           setStatus("playing");
           return;
         }
+        alignWords(url, a.blocks[i].text).then((t) => {
+          if (token === run.current) starts.current = t;
+        });
         audio.src = url;
         audio.defaultPlaybackRate = s.speed;
         audio.playbackRate = s.speed;
@@ -187,7 +193,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         setStatus("playing");
         // Generate the next two paragraphs while this one plays.
         const pos = order.indexOf(i);
-        order.slice(pos + 1, pos + 3).forEach((n) => urlFor(a, n, s).catch(() => {}));
+        order
+          .slice(pos + 1, pos + 3)
+          .forEach((n) => urlFor(a, n, s).then((u) => (u ? alignWords(u, a.blocks[n].text) : null)).catch(() => {}));
       } catch (err) {
         if (token !== run.current) return;
         setStatus("error");
@@ -331,7 +339,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     const tick = () => {
       const audio = audioRef.current;
       if (audio && !speaking.current && !previewing.current && audio.duration > 0) {
-        const w = wordAt(timeline.current, audio.currentTime / audio.duration);
+        // A few hundredths ahead, so the mark lands as the word is heard rather than after.
+        const t = audio.currentTime + 0.04 * audio.playbackRate;
+        const w = starts.current ? wordAtTime(starts.current, t) : wordAt(timeline.current, t / audio.duration);
         if (w !== last) {
           last = w;
           setWord(w);

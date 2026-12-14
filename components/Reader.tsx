@@ -9,11 +9,13 @@ import {
   ArrowUpRight,
   CircleCheck,
   ChevronLeft,
+  Gauge,
   Highlighter,
   Trash2,
 } from "lucide-react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import SpeedReader from "./SpeedReader";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight } from "@/lib/types";
 import type { Player } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -66,6 +68,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [editing, setEditing] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [speed, setSpeed] = useState<number | null>(null);
+
+  const openSpeed = () => {
+    if (active >= 0) return setSpeed(active);
+    // Start from the first paragraph on screen.
+    const i = blockRefs.current.findIndex((el) => el && el.getBoundingClientRect().bottom > 80);
+    setSpeed(Math.max(0, i));
+  };
   const highlights = articleState?.highlights ?? [];
   const archived = Boolean(articleState?.archived);
 
@@ -190,6 +200,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 ) : (
                   <ArrowDownToLine size={17} strokeWidth={1.6} />
                 )}
+              </button>
+            ) : null}
+            {article ? (
+              <button
+                onClick={openSpeed}
+                aria-label="Speed read"
+                className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+              >
+                <Gauge size={17} strokeWidth={1.6} />
               </button>
             ) : null}
             <button
@@ -323,6 +342,22 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <Highlighter size={15} strokeWidth={1.8} />
             Highlight
           </motion.button>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {speed !== null && article ? (
+          <SpeedReader
+            key="speed"
+            article={article}
+            startBlock={speed}
+            player={player}
+            onClose={(block) => {
+              setSpeed(null);
+              lastScroll.current = 0;
+              requestAnimationFrame(() => blockRefs.current[block]?.scrollIntoView({ block: "center" }));
+            }}
+          />
         ) : null}
       </AnimatePresence>
 

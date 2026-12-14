@@ -14,7 +14,8 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 - **Queue and archive.** New saves go in the queue. When an article finishes it moves to the archive, and the next one in the queue starts. Turn that off under "Play the next article" in the Voice sheet. The archive button in the reader moves an article either way by hand.
 - **Progress.** Each row shows how far through you are, or Finished.
 - **Synced position.** Where you stopped is saved on the server, so the phone picks up where the laptop left off. The newer of the two positions wins.
-- **Word highlight.** The word being spoken is marked, and Back 30 seconds crosses into earlier paragraphs.
+- **Word highlight.** The word being spoken is marked, and Back 30 seconds crosses into earlier paragraphs. Google's voices don't give word timings, so `lib/align.ts` decodes each paragraph's audio, finds the pauses, matches them to the punctuation, and spreads the words between by length.
+- **Speed reader.** The gauge button in the reader shows one word at a time, centred on the letter the eye lands on. It runs at 150 to 900 words a minute, holding longer on punctuation and paragraph ends. If the voice is playing, it follows the voice instead.
 - **Sleep timer.** 15, 30 or 60 minutes, or the end of the article. The volume fades out over the last few seconds.
 - **Highlights and notes.** Select text in an article and tap Highlight. Tap a highlight to add a note or remove it. The highlighter button lists them, copies them as Markdown or downloads a `.md` file. The library has a link to export every highlight at once.
 - **Offline.** The download button in the reader saves the article and all of its audio to the phone. Audio for the voice you have selected is generated first if it doesn't exist yet. The app shell is cached too, so a downloaded article opens and plays with no signal.
@@ -172,10 +173,10 @@ app/
   api/highlights/        Markdown export
 components/
   App.tsx                view state, URL sync, synced state, transitions
-  Library.tsx  Reader.tsx  Player.tsx  VoiceSheet.tsx  Sheet.tsx
+  Library.tsx  Reader.tsx  Player.tsx  VoiceSheet.tsx  Sheet.tsx  SpeedReader.tsx
 lib/
   extract.ts  tts.ts  storage.ts  articles.ts  auth.ts
-  state.ts  feeds.ts  highlights.ts  offline.ts
+  state.ts  feeds.ts  highlights.ts  offline.ts  align.ts
   usePlayer.ts           playback, prefetch, sleep timer, autoplay, Media Session
   voices.ts              voice list and defaults
   demo/                  sample articles and recorded-voice lookup
