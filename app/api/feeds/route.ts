@@ -42,7 +42,13 @@ export async function POST(req: Request) {
       ...list.filter((f) => f.url !== feed.url),
       { url: feed.url, title: feed.title || site || feed.url, site, addedAt: new Date().toISOString() },
     ]);
-    return Response.json({ feeds });
+    // Send the new feed's posts back straight away, so they show without a second request.
+    const title = feed.title || site || feed.url;
+    const items = feed.items
+      .slice(0, 15)
+      .filter((it) => it.url)
+      .map((it) => ({ ...it, feed: feed.url, feedTitle: title }));
+    return Response.json({ feeds, items });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "Couldn't add that feed." }, { status: 422 });
   }

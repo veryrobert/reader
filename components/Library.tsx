@@ -494,6 +494,8 @@ function Feeds({
 }) {
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
+  const feedsRef = useRef(feeds);
+  feedsRef.current = feeds;
   const [errors, setErrors] = useState<string[]>(feedCache.errors);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -501,17 +503,30 @@ function Feeds({
   const [adding, setAdding] = useState(false);
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
 
+  const latest = (list: FeedItem[]) => {
+    const time = (x?: string) => (x && !Number.isNaN(Date.parse(x)) ? Date.parse(x) : 0);
+    const seen = new Set<string>();
+    return list
+      .filter((it) => !seen.has(it.url) && seen.add(it.url))
+      .sort((a, b) => time(b.published) - time(a.published))
+      .slice(0, 80);
+  };
+
   const load = () =>
-    fetch("/api/feeds")
+    fetch("/api/feeds", { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { items: FeedItem[]; errors: string[]; feeds: Feed[] }) => {
-        feedCache.items = d.items;
+        // The server's copy of your feed list can lag a moment behind a feed just added; keep both.
+        const known = new Set(d.feeds.map((f) => f.url));
+        const merged = [...d.feeds, ...feedsRef.current.filter((f) => !known.has(f.url))];
+        const items = latest([...d.items, ...(feedCache.items ?? []).filter((it) => !known.has(it.feed) && merged.some((f) => f.url === it.feed))]);
+        feedCache.items = items;
         feedCache.errors = d.errors;
-        setItems(d.items);
+        setItems(items);
         setErrors(d.errors);
-        onFeeds(d.feeds);
+        onFeeds(merged);
       })
-      .catch(() => setItems([]));
+      .catch(() => setItems((cur) => cur ?? []));
 
   useEffect(() => {
     load();
@@ -532,10 +547,12 @@ function Feeds({
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Couldn't add that feed.");
       onFeeds(json.feeds);
+      feedsRef.current = json.feeds;
       setValue("");
       setAdding(false);
-      setItems(null);
-      await load();
+      const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
+      feedCache.items = items;
+      setItems(items);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't add that feed.");
     } finally {
@@ -548,6 +565,8 @@ function Feeds({
     const json = await res.json().catch(() => null);
     if (json?.feeds) {
       onFeeds(json.feeds);
+      feedsRef.current = json.feeds;
+      feedCache.items = feedCache.items?.filter((i) => i.feed !== url) ?? null;
       setItems((list) => list?.filter((i) => i.feed !== url) ?? null);
     }
   };
