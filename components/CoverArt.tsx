@@ -1,3 +1,7 @@
+"use client";
+
+import { FilePdf } from "@phosphor-icons/react";
+
 // A cover for things with no picture of their own, such as PDFs: a block of colour with a circle,
 // one of twelve pairs, chosen from the article's id so each one keeps its colours.
 
@@ -25,8 +29,19 @@ function pick(seed: string) {
 export default function CoverArt({ seed, className = "" }: { seed: string; className?: string }) {
   const [ground, circle] = pick(seed);
   return (
-    <div className={`grid size-full place-items-center ${className}`} style={{ background: ground }} aria-hidden>
+    <div
+      className={`relative grid size-full place-items-center [container-type:size] ${className}`}
+      style={{ background: ground }}
+      aria-hidden
+    >
       <span className="block aspect-square h-[55%] rounded-full" style={{ background: circle }} />
+      {/* A small PDF mark in the top corner, in the circle's colour. */}
+      <span
+        className="absolute grid aspect-square place-items-center rounded-[22%]"
+        style={{ background: circle, color: ground, top: "8cqh", right: "8cqh", height: "22cqh", minHeight: 16 }}
+      >
+        <FilePdf weight="fill" style={{ width: "62%", height: "62%" }} />
+      </span>
     </div>
   );
 }
