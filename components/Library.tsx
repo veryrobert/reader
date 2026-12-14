@@ -2,7 +2,7 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArrowUp, SlidersHorizontal, Plus, Queue, RssSimple, ClipboardText, FilePdf, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import CoverArt, { usesCoverArt } from "./CoverArt";
@@ -477,7 +477,53 @@ const Row = memo(function Row({
   );
 });
 
-const feedCache: { items: FeedItem[] | null; errors: string[] } = { items: null, errors: [] };
+const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | null } = { items: null, errors: [], only: null };
+const ogCache = new Map<string, string | null>();
+
+/** A post's picture: from the feed when it has one, otherwise the page's own share image, looked up once it's on screen. */
+function FeedThumb({ url, image }: { url: string; image?: string }) {
+  const [src, setSrc] = useState<string | null | undefined>(image ?? ogCache.get(url));
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (src !== undefined || !ref.current) return;
+    const el = ref.current;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        fetch(`/api/og?url=${encodeURIComponent(url)}`)
+          .then((r) => (r.ok ? r.json() : { image: null }))
+          .then((j: { image?: string | null }) => {
+            ogCache.set(url, j.image ?? null);
+            setSrc(j.image ?? null);
+          })
+          .catch(() => setSrc(null));
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [src, url]);
+  if (src === null || failed) return null;
+  return (
+    <div ref={ref} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width={76}
+          height={76}
+          onError={() => setFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : null}
+    </div>
+  );
+}
 
 function Feeds({
   feeds,
@@ -494,6 +540,10 @@ function Feeds({
 }) {
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
+  const [only, setOnly] = useState<string | null>(feedCache.only);
+  useEffect(() => {
+    feedCache.only = only;
+  }, [only]);
   const feedsRef = useRef(feeds);
   feedsRef.current = feeds;
   const [errors, setErrors] = useState<string[]>(feedCache.errors);
@@ -509,7 +559,7 @@ function Feeds({
     return list
       .filter((it) => !seen.has(it.url) && seen.add(it.url))
       .sort((a, b) => time(b.published) - time(a.published))
-      .slice(0, 80);
+      .slice(0, 150);
   };
 
   const load = () =>
@@ -553,6 +603,9 @@ function Feeds({
       const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
       feedCache.items = items;
       setItems(items);
+      // Open the feed just added.
+      const added = (json.items?.[0] as FeedItem | undefined)?.feed ?? json.feeds[json.feeds.length - 1]?.url;
+      if (added) setOnly(added);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't add that feed.");
     } finally {
@@ -574,28 +627,148 @@ function Feeds({
   const savedByUrl = new Map(articles.map((a) => [a.url, a.id]));
   const time = (s?: string) => (s && !Number.isNaN(Date.parse(s)) ? dateFmt.format(new Date(s)) : "");
 
-  return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {feeds.map((f) => (
-          <span key={f.url} className="flex h-8 items-center gap-1 rounded-full bg-sunk pl-3 pr-1 text-[13px] text-ink-2">
-            {f.title}
-            <button
-              onClick={() => remove(f.url)}
-              aria-label={`Remove ${f.title}`}
-              className="grid size-6 place-items-center rounded-full text-ink-3 hover:text-ink"
-            >
-              <X size={13} />
-            </button>
-          </span>
-        ))}
+  const save = async (it: FeedItem, openAfter: boolean) => {
+    const savedId = savedByUrl.get(it.url);
+    if (savedId) return openAfter ? onOpen(savedId) : undefined;
+    setSavingUrl(it.url);
+    await onSave(it.url, { openAfter });
+    setSavingUrl(null);
+  };
+
+  const feed = feeds.find((f) => f.url === only);
+
+  // One feed, opened: its posts, each one tap from your queue.
+  if (feed) {
+    const posts = (items ?? []).filter((it) => it.feed === feed.url);
+    return (
+      <div className="mt-1">
         <button
-          onClick={() => setAdding((v) => !v)}
-          className="flex h-8 items-center gap-1 rounded-full px-3 text-[13px] text-ink-2 ring-1 ring-line hover:text-ink"
+          onClick={() => setOnly(null)}
+          className="-ml-1.5 flex items-center gap-0.5 rounded-full py-2 pl-1 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
         >
-          <Plus size={14} /> Add feed
+          <CaretLeft size={18} />
+          Feeds
+        </button>
+        <div className="mt-2 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="title-serif text-[26px] leading-[1.15]">{feed.title}</h2>
+            {feed.site ? <p className="mt-1 text-[13px] text-ink-3">{feed.site}</p> : null}
+          </div>
+        </div>
+        <ul className="mt-4">
+          {items === null
+            ? [0, 1, 2].map((k) => (
+                <li key={k} className="py-5">
+                  <div className="h-3 w-24 animate-pulse rounded-full bg-sunk" />
+                  <div className="mt-3 h-[18px] w-3/4 animate-pulse rounded-full bg-sunk" />
+                </li>
+              ))
+            : posts.map((it) => {
+                const saved = savedByUrl.has(it.url);
+                return (
+                  <li key={it.url} className="border-t border-line first:border-t-0">
+                    <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
+                      <button onClick={() => save(it, true)} className="min-w-0 flex-1 text-left">
+                        {time(it.published) ? <p className="text-[12px] text-ink-3">{time(it.published)}</p> : null}
+                        <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
+                        {it.summary ? (
+                          <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
+                        ) : null}
+                      </button>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        <FeedThumb url={it.url} image={it.image} />
+                        <button
+                          onClick={() => save(it, false)}
+                          disabled={saved || savingUrl === it.url}
+                          className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] transition-colors ${
+                            saved ? "text-ink-3" : "bg-pill text-pill-ink active:scale-95"
+                          }`}
+                        >
+                          {saved ? (
+                            <>
+                              <Check size={13} weight="bold" /> In queue
+                            </>
+                          ) : savingUrl === it.url ? (
+                            "Adding…"
+                          ) : (
+                            <>
+                              <Plus size={13} weight="bold" /> Add
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+        </ul>
+        {items && !posts.length ? (
+          <p className="mt-4 text-[15px] text-ink-3">
+            {errors.includes(feed.title) ? "This feed couldn’t be loaded just now." : "No posts in this feed."}
+          </p>
+        ) : null}
+        <button
+          onClick={() => {
+            setOnly(null);
+            remove(feed.url);
+          }}
+          className="mt-10 text-[13px] text-ink-3 underline decoration-ink/20 underline-offset-4 hover:text-ink-2"
+        >
+          Remove this feed
         </button>
       </div>
+    );
+  }
+
+  // Your feeds, each one a way in.
+  return (
+    <div className="mt-4">
+      <ul>
+        {feeds.map((f) => {
+          const posts = (items ?? []).filter((it) => it.feed === f.url);
+          const latest = posts[0];
+          const image = posts.find((p) => p.image)?.image;
+          return (
+            <li key={f.url} className="border-t border-line first:border-t-0">
+              <button
+                onClick={() => setOnly(f.url)}
+                className="-mx-3 flex w-[calc(100%+24px)] items-center gap-3.5 rounded-2xl px-3 py-4 text-left transition-colors duration-200 hover:bg-mark"
+              >
+                <div className="grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-xl bg-sunk text-ink-3">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={image} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                  ) : (
+                    <RssSimple size={20} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="title-serif text-[19px] leading-[1.2]">{f.title}</h3>
+                  <p className="mt-1 truncate text-[12.5px] text-ink-3">
+                    {items === null
+                      ? "Loading…"
+                      : errors.includes(f.title)
+                        ? "Couldn’t load just now"
+                        : latest
+                          ? `${time(latest.published) || "Latest"} · ${latest.title}`
+                          : "No posts"}
+                  </p>
+                </div>
+                <CaretRight size={16} className="shrink-0 text-ink-3" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {feeds.length && !adding ? (
+        <button
+          onClick={() => setAdding(true)}
+          className="mt-4 flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] text-ink-2 ring-1 ring-line hover:text-ink"
+        >
+          <Plus size={15} /> Add feed
+        </button>
+      ) : null}
 
       <AnimatePresence initial={false}>
         {adding || !feeds.length ? (
@@ -607,7 +780,7 @@ function Feeds({
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="mt-3 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line">
+            <div className="mt-4 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line">
               <input
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
@@ -632,52 +805,6 @@ function Feeds({
           </motion.form>
         ) : null}
       </AnimatePresence>
-
-      {errors.length ? (
-        <p className="mt-4 text-[13px] text-ink-3">Couldn’t load: {errors.join(", ")}</p>
-      ) : null}
-
-      <ul className="mt-4">
-        {items === null && feeds.length
-          ? [0, 1, 2].map((k) => (
-              <li key={k} className="py-5">
-                <div className="h-3 w-24 animate-pulse rounded-full bg-sunk" />
-                <div className="mt-3 h-[18px] w-3/4 animate-pulse rounded-full bg-sunk" />
-              </li>
-            ))
-          : items?.map((it) => {
-              const savedId = savedByUrl.get(it.url);
-              return (
-                <li key={it.url} className="border-t border-line first:border-t-0">
-                  <button
-                    onClick={async () => {
-                      if (savedId) return onOpen(savedId);
-                      setSavingUrl(it.url);
-                      await onSave(it.url, { openAfter: true });
-                      setSavingUrl(null);
-                    }}
-                    className="-mx-3 flex w-[calc(100%+24px)] items-start gap-3 rounded-2xl px-3 py-4 text-left transition-colors duration-200 hover:bg-mark"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
-                        <RssSimple size={11} />
-                        <span className="truncate">{it.feedTitle}</span>
-                        {time(it.published) ? <span>· {time(it.published)}</span> : null}
-                      </p>
-                      <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
-                      {it.summary ? <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p> : null}
-                    </div>
-                    <span className="mt-6 shrink-0 text-[12px] text-ink-3">
-                      {savingUrl === it.url ? "Saving…" : savedId ? "Saved" : "Save"}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-      </ul>
-      {items && !items.length && feeds.length ? (
-        <p className="mt-4 text-[15px] text-ink-3">Nothing new in your feeds.</p>
-      ) : null}
     </div>
   );
 }

@@ -27,6 +27,27 @@ async function get(url: string) {
   }
 }
 
+/** A post's picture, from the places feeds put one, or the first image in its text. */
+function imageOf(el: Element, html: string, abs: (href: string) => string): string | undefined {
+  const tag = (name: string) => Array.from(el.getElementsByTagName(name));
+  const candidates = [
+    ...tag("media:thumbnail").map((m) => m.getAttribute("url")),
+    ...tag("media:content")
+      .filter((m) => (m.getAttribute("medium") ?? "image") === "image" || /^image\//.test(m.getAttribute("type") ?? ""))
+      .map((m) => m.getAttribute("url")),
+    ...tag("enclosure")
+      .filter((m) => /^image\//.test(m.getAttribute("type") ?? ""))
+      .map((m) => m.getAttribute("url")),
+    ...tag("itunes:image").map((m) => m.getAttribute("href")),
+    html.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1],
+  ];
+  for (const c of candidates) {
+    const url = c ? abs(c.replace(/&amp;/g, "&")) : "";
+    if (url.startsWith("http")) return url;
+  }
+  return undefined;
+}
+
 function parse(xml: string, base: string): Parsed | null {
   const doc = new DOMParser().parseFromString(xml, "text/xml") as unknown as Document;
   const abs = (href: string) => {
@@ -43,6 +64,7 @@ function parse(xml: string, base: string): Parsed | null {
       url: abs(text(it.querySelector("link")) || text(it.querySelector("guid"))),
       published: text(it.querySelector("pubDate")) || text(it.getElementsByTagName("dc:date")[0]) || undefined,
       summary: strip(text(it.querySelector("description"))).slice(0, 220) || undefined,
+      image: imageOf(it, text(it.getElementsByTagName("content:encoded")[0]) || text(it.querySelector("description")), abs),
     }));
     return { title: strip(text(channel.querySelector("title"))), site: abs(text(channel.querySelector("link"))), items };
   }
@@ -58,6 +80,7 @@ function parse(xml: string, base: string): Parsed | null {
       url: linkOf(e),
       published: text(e.querySelector("published")) || text(e.querySelector("updated")) || undefined,
       summary: strip(text(e.querySelector("summary")) || text(e.querySelector("content"))).slice(0, 220) || undefined,
+      image: imageOf(e, text(e.querySelector("content")) || text(e.querySelector("summary")), abs),
     }));
     return { title: strip(text(feed.querySelector("title"))), site: linkOf(feed), items };
   }
@@ -81,4 +104,24 @@ export async function loadFeed(url: string): Promise<Parsed & { url: string }> {
   const parsed = parse(second.body, second.url);
   if (!parsed) throw new Error("That feed couldn't be read.");
   return { ...parsed, url: feedUrl };
+}
+
+/** The picture a page shares for itself (og:image), for posts whose feed gives none. */
+export function shareImage(html: string, base: string): string | undefined {
+  const { document } = parseHTML(html);
+  const meta = (sel: string) => document.querySelector(sel)?.getAttribute("content") ?? undefined;
+  const raw =
+    meta('meta[property="og:image"]') ||
+    meta('meta[property="og:image:url"]') ||
+    meta('meta[name="twitter:image"]') ||
+    meta('meta[name="twitter:image:src"]') ||
+    document.querySelector('link[rel="image_src"]')?.getAttribute("href") ||
+    undefined;
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw, base).toString();
+    return url.startsWith("http") ? url : undefined;
+  } catch {
+    return undefined;
+  }
 }

@@ -68,6 +68,7 @@ export type FeedItem = {
   url: string;
   published?: string;
   summary?: string;
+  image?: string;
 };
 
 export type UserState = {
