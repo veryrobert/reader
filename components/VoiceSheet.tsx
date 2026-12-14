@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Loader2, Play } from "lucide-react";
+import type { Provider, VoiceSettings } from "@/lib/types";
+import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
+
+type Props = {
+  open: boolean;
+  settings: VoiceSettings;
+  onChange: (s: Partial<VoiceSettings>) => void;
+  onClose: () => void;
+  onPreview: (s: VoiceSettings) => Promise<void>;
+};
+
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview }: Props) {
+  const [style, setStyle] = useState(settings.style);
+  const [previewing, setPreviewing] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => setStyle(settings.style), [settings.style]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const preview = async () => {
+    setPreviewing(true);
+    setError("");
+    try {
+      await onPreview({ ...settings, style });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't play the sample");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const close = () => {
+    if (style !== settings.style) onChange({ style });
+    onClose();
+  };
+
+  return (
+    <AnimatePresence>
+      {open ? (
+        <>
+          <motion.div
+            key="scrim"
+            onClick={close}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]"
+          />
+          <motion.div
+            key="sheet"
+            role="dialog"
+            aria-label="Voice"
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
+            transition={{ type: "spring", bounce: 0.08, duration: 0.55 }}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && close()}
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float no-scrollbar sm:bottom-4 sm:rounded-[28px]"
+          >
+            <div className="sticky top-0 z-10 bg-surface/90 px-6 pb-3 pt-3 backdrop-blur-xl">
+              <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
+              <div className="mt-4 flex items-center justify-between">
+                <h2 className="title-serif text-[26px] leading-none">Voice</h2>
+                <button onClick={close} className="rounded-full px-3 py-1.5 text-[14px] text-ink-2 hover:text-ink">
+                  Done
+                </button>
+              </div>
+
+              <div className="relative mt-5 grid grid-cols-2 rounded-full bg-sunk p-1">
+                {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => onChange({ provider: p })}
+                    className={`relative z-10 h-9 rounded-full text-[14px] transition-colors duration-200 ${
+                      settings.provider === p ? "text-ink" : "text-ink-3 hover:text-ink-2"
+                    }`}
+                  >
+                    {settings.provider === p ? (
+                      <motion.span
+                        layoutId="provider-pill"
+                        className="absolute inset-0 -z-10 rounded-full bg-surface shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
+                        transition={{ type: "spring", bounce: 0.15, duration: 0.45 }}
+                      />
+                    ) : null}
+                    {PROVIDERS[p].label}
+                  </button>
+                ))}
+              </div>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p
+                  key={settings.provider}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18 }}
+                  className="mt-3 px-1 text-[13px] leading-snug text-ink-3"
+                >
+                  {PROVIDERS[settings.provider].note}
+                </motion.p>
+              </AnimatePresence>
+            </div>
+
+            <div className="px-6">
+              <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {VOICES.map((v) => {
+                  const on = settings.voice === v.name;
+                  return (
+                    <button
+                      key={v.name}
+                      onClick={() => onChange({ voice: v.name })}
+                      className={`relative flex h-11 items-center justify-between rounded-xl px-3.5 text-left text-[14px] transition-colors duration-200 ${
+                        on ? "text-pill-ink" : "text-ink hover:bg-mark"
+                      }`}
+                    >
+                      {on ? (
+                        <motion.span
+                          layoutId="voice-pill"
+                          className="absolute inset-0 rounded-xl bg-pill"
+                          transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                        />
+                      ) : null}
+                      <span className="relative">{v.name}</span>
+                      <span className={`relative text-[11px] ${on ? "text-pill-ink-2" : "text-ink-3"}`}>
+                        {v.tone === "f" ? "F" : "M"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <AnimatePresence initial={false}>
+                {settings.provider === "gemini" ? (
+                  <motion.div
+                    key="style"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-6">
+                      <div className="flex items-baseline justify-between">
+                        <label htmlFor="style" className="text-[13px] font-medium">
+                          Direction
+                        </label>
+                        {style !== DEFAULT_STYLE ? (
+                          <button
+                            onClick={() => setStyle(DEFAULT_STYLE)}
+                            className="text-[12px] text-ink-3 hover:text-ink-2"
+                          >
+                            Reset
+                          </button>
+                        ) : null}
+                      </div>
+                      <textarea
+                        id="style"
+                        value={style}
+                        onChange={(e) => setStyle(e.target.value)}
+                        onBlur={() => style !== settings.style && onChange({ style })}
+                        rows={3}
+                        className="mt-2 w-full resize-none rounded-2xl bg-sunk px-4 py-3 text-[14px] leading-relaxed outline-none ring-line focus:ring-1"
+                      />
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              <button
+                onClick={preview}
+                disabled={previewing}
+                className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-pill text-[15px] font-medium text-pill-ink transition-transform active:scale-[0.98]"
+              >
+                {previewing ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Play size={14} fill="currentColor" strokeWidth={0} />
+                )}
+                Hear {settings.voice}
+              </button>
+              {error ? <p className="mt-3 text-center text-[13px] text-ink-2">{error}</p> : null}
+            </div>
+          </motion.div>
+        </>
+      ) : null}
+    </AnimatePresence>
+  );
+}
