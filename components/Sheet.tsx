@@ -1,6 +1,24 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+
+/** How much of the screen the on-screen keyboard covers, so a sheet can sit above it. */
+export function useKeyboardInset(active: boolean) {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return setInset(0);
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return inset;
+}
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 
 /** A bottom sheet with a scrim. Drag down or tap outside to close. */
@@ -18,6 +36,7 @@ export default function Sheet({
   children: React.ReactNode;
 }) {
   const drag = useDragControls();
+  const keyboard = useKeyboardInset(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -52,6 +71,8 @@ export default function Sheet({
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && onClose()}
+            // Above the keyboard when it's up, and no taller than the space left.
+            style={keyboard ? { bottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 16px)` } : undefined}
             className="no-scrollbar fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
           >
             <div

@@ -6,6 +6,7 @@ import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { SIZES, type Display, type Theme } from "@/lib/display";
 import VoiceCarousel from "./VoiceCarousel";
+import { useKeyboardInset } from "./Sheet";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
 
@@ -29,6 +30,7 @@ const THEMES: { id: Theme; label: string; bg: string; ink: string }[] = [
 
 export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, display, onDisplay, demo = false }: Props) {
   const drag = useDragControls();
+  const keyboard = useKeyboardInset(open);
   const [style, setStyle] = useState(settings.style);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
@@ -101,6 +103,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && close()}
+            style={keyboard ? { bottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 16px)` } : undefined}
             className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float no-scrollbar sm:bottom-4 sm:rounded-[28px]"
           >
             <div

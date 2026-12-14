@@ -2,7 +2,7 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
@@ -486,6 +486,114 @@ const Row = memo(function Row({
   );
 });
 
+const looksLikeAddress = (v: string) => /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(v.trim());
+
+type FoundFeed = { url: string; title: string; website?: string; description?: string; subscribers: number };
+
+/** Feeds matching what's typed, each with a button to follow it. */
+function FeedSearch({
+  query,
+  following,
+  onFollow,
+}: {
+  query: string;
+  following: Feed[];
+  onFollow: (url: string) => Promise<void>;
+}) {
+  const [results, setResults] = useState<FoundFeed[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return setResults(null);
+    let gone = false;
+    const t = setTimeout(() => {
+      fetch(`/api/feeds/search?q=${encodeURIComponent(q)}`)
+        .then((r) => r.json())
+        .then((j: { results?: FoundFeed[]; error?: string }) => {
+          if (gone) return;
+          setResults(j.results ?? []);
+          setError(j.error ?? "");
+        })
+        .catch(() => !gone && setError("Search isn’t available just now."));
+    }, 350);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  if (!query.trim() || query.trim().length < 2) return null;
+  const followed = new Set(following.map((f) => f.url));
+  const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k followers` : `${n} followers`);
+  const host = (u?: string) => {
+    try {
+      return u ? new URL(u).hostname.replace(/^www\./, "") : "";
+    } catch {
+      return "";
+    }
+  };
+
+  return (
+    <ul className="mt-3 pb-4">
+      {results === null ? (
+        <li className="py-4 text-[14px] text-ink-3">Searching…</li>
+      ) : !results.length ? (
+        <li className="py-4 text-[14px] text-ink-3">{error || "No feeds found. Try a site’s address."}</li>
+      ) : (
+        results.map((r) => {
+          const on = followed.has(r.url) || done.has(r.url);
+          return (
+            <li key={r.url} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+              <div className="size-10 shrink-0 overflow-hidden rounded-lg">
+                <CoverArt seed={r.url} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-medium">{r.title}</p>
+                <p className="truncate text-[12.5px] text-ink-3">
+                  {[host(r.website), r.subscribers ? count(r.subscribers) : ""].filter(Boolean).join(" · ")}
+                </p>
+                {r.description ? <p className="mt-0.5 line-clamp-1 text-[12.5px] text-ink-3">{r.description}</p> : null}
+              </div>
+              <button
+                disabled={on || busy === r.url}
+                onClick={async () => {
+                  setBusy(r.url);
+                  try {
+                    await onFollow(r.url);
+                    setDone((d) => new Set(d).add(r.url));
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Couldn’t add that feed.");
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+                className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] ${
+                  on ? "text-ink-3" : "bg-pill text-pill-ink active:scale-95"
+                }`}
+              >
+                {on ? (
+                  <>
+                    <Check size={13} weight="bold" /> Following
+                  </>
+                ) : busy === r.url ? (
+                  "Adding…"
+                ) : (
+                  <>
+                    <Plus size={13} weight="bold" /> Follow
+                  </>
+                )}
+              </button>
+            </li>
+          );
+        })
+      )}
+    </ul>
+  );
+}
+
 const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | null } = { items: null, errors: [], only: null };
 const ogCache = new Map<string, string | null>();
 
@@ -595,26 +703,31 @@ function Feeds({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Follow a feed by address. Returns true when it worked. */
+  const follow = async (url: string) => {
+    const res = await fetch("/api/feeds", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || "Couldn't add that feed.");
+    onFeeds(json.feeds);
+    feedsRef.current = json.feeds;
+    const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
+    feedCache.items = items;
+    setItems(items);
+  };
+
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!value.trim() || busy) return;
+    if (!looksLikeAddress(value) || busy) return;
     setBusy(true);
     setMessage("");
     try {
-      const res = await fetch("/api/feeds", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: value.trim() }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Couldn't add that feed.");
-      onFeeds(json.feeds);
-      feedsRef.current = json.feeds;
+      await follow(value.trim().startsWith("http") ? value.trim() : `https://${value.trim()}`);
       setValue("");
       setAdding(false);
-      const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
-      feedCache.items = items;
-      setItems(items);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't add that feed.");
     } finally {
@@ -659,14 +772,9 @@ function Feeds({
           <CaretLeft size={18} />
           Feeds
         </button>
-        <div className="mt-2 flex items-center gap-3.5">
-          <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
-            <CoverArt pair={colours.get(feed.url)} seed={feed.url} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="title-serif text-[26px] leading-[1.15]">{feed.title}</h2>
-            {feed.site ? <p className="mt-0.5 text-[13px] text-ink-3">{feed.site}</p> : null}
-          </div>
+        <div className="mt-2">
+          <h2 className="title-serif text-[26px] leading-[1.15]">{feed.title}</h2>
+          {feed.site ? <p className="mt-0.5 text-[13px] text-ink-3">{feed.site}</p> : null}
         </div>
         <ul className="mt-4">
           {items === null
@@ -681,35 +789,37 @@ function Feeds({
                 return (
                   <li key={it.url} className="border-t border-line first:border-t-0">
                     <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
-                      <button onClick={() => save(it, true)} className="min-w-0 flex-1 text-left">
-                        {time(it.published) ? <p className="text-[12px] text-ink-3">{time(it.published)}</p> : null}
-                        <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
-                        {it.summary ? (
-                          <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
-                        ) : null}
-                      </button>
-                      <div className="flex shrink-0 flex-col items-end gap-2">
-                        <FeedThumb url={it.url} image={it.image} />
+                      <div className="min-w-0 flex-1">
+                        <button onClick={() => save(it, true)} className="block w-full text-left">
+                          {time(it.published) ? <p className="text-[12px] text-ink-3">{time(it.published)}</p> : null}
+                          <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
+                          {it.summary ? (
+                            <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
+                          ) : null}
+                        </button>
+                        {/* Add to the queue without opening it. */}
                         <button
                           onClick={() => save(it, false)}
                           disabled={saved || savingUrl === it.url}
-                          className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12.5px] transition-colors ${
-                            saved ? "text-ink-3" : "bg-pill text-pill-ink active:scale-95"
+                          aria-label={saved ? "In your queue" : "Add to queue"}
+                          className={`mt-2.5 flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors ${
+                            saved ? "pl-0 text-ink-3" : "text-ink-2 ring-1 ring-line hover:text-ink active:scale-95"
                           }`}
                         >
                           {saved ? (
                             <>
-                              <Check size={13} weight="bold" /> In queue
+                              <Check size={12} weight="bold" /> In queue
                             </>
                           ) : savingUrl === it.url ? (
                             "Adding…"
                           ) : (
                             <>
-                              <Plus size={13} weight="bold" /> Add
+                              <Plus size={12} weight="bold" /> Add
                             </>
                           )}
                         </button>
                       </div>
+                      <FeedThumb url={it.url} image={it.image} />
                     </div>
                   </li>
                 );
@@ -777,28 +887,35 @@ function Feeds({
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add a feed">
         <form onSubmit={add} className="mt-2">
           <div className="flex items-center gap-2 rounded-full bg-sunk p-1.5 pl-5">
+            <MagnifyingGlass size={16} className="shrink-0 text-ink-3" />
             <input
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              inputMode="url"
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="A site or feed address"
+              enterKeyHint="search"
+              placeholder="Search, or paste an address"
               className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
             />
-            <button
-              type="submit"
-              disabled={busy}
-              className="h-10 shrink-0 rounded-full bg-pill px-4 text-[14px] font-medium text-pill-ink disabled:opacity-50"
-            >
-              {busy ? "Adding…" : "Add"}
-            </button>
+            {looksLikeAddress(value) ? (
+              <button
+                type="submit"
+                disabled={busy}
+                className="h-10 shrink-0 rounded-full bg-pill px-4 text-[14px] font-medium text-pill-ink disabled:opacity-50"
+              >
+                {busy ? "Adding…" : "Add"}
+              </button>
+            ) : null}
           </div>
-          <p className="mt-3 px-1 pb-2 text-[13px] leading-snug text-ink-3">
-            {message || "Paste a blog or news site’s address and Reader finds its feed."}
+          <p className="mt-3 px-1 text-[13px] leading-snug text-ink-3">
+            {message ||
+              (looksLikeAddress(value)
+                ? "Reader finds the feed on that site."
+                : "Search by name or topic, or paste a site’s address.")}
           </p>
         </form>
+        <FeedSearch query={looksLikeAddress(value) ? "" : value} following={feeds} onFollow={follow} />
       </Sheet>
     </div>
   );
