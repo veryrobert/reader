@@ -5,7 +5,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
-import CoverArt, { usesCoverArt } from "./CoverArt";
+import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
 export type Tab = "queue" | "archive" | "feeds";
@@ -62,6 +62,7 @@ const Library = memo(
   const onSwipe = useCallback((id: string, open: boolean) => setSwiped(open ? id : null), []);
 
   const [adding, setAdding] = useState(false);
+  const [addingFeed, setAddingFeed] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +161,15 @@ const Library = memo(
       <div className="mt-4" />
 
       {tab === "feeds" ? (
-        <Feeds feeds={feeds} onFeeds={onFeeds} articles={articles} onSave={onSave} onOpen={onOpen} />
+        <Feeds
+          feeds={feeds}
+          onFeeds={onFeeds}
+          articles={articles}
+          onSave={onSave}
+          onOpen={onOpen}
+          adding={addingFeed}
+          onAdding={setAddingFeed}
+        />
       ) : (
         <>
           <ul className="mt-4">
@@ -234,8 +243,8 @@ const Library = memo(
           <div className="flex items-stretch justify-around">{left.map(tabButton)}</div>
           <div className="grid place-items-center px-3">
             <button
-              onClick={() => setAdding(true)}
-              aria-label="Add an article"
+              onClick={() => (tab === "feeds" ? setAddingFeed(true) : setAdding(true))}
+              aria-label={tab === "feeds" ? "Add a feed" : "Add an article"}
               className="grid size-11 place-items-center rounded-full bg-pill text-pill-ink shadow-float transition-transform duration-150 active:scale-95"
             >
               <Plus size={20} weight="bold" />
@@ -531,12 +540,16 @@ function Feeds({
   articles,
   onSave,
   onOpen,
+  adding,
+  onAdding: setAdding,
 }: {
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
   articles: ArticleMeta[];
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
+  adding: boolean;
+  onAdding: (open: boolean) => void;
 }) {
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
@@ -550,7 +563,6 @@ function Feeds({
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [adding, setAdding] = useState(false);
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
 
   const latest = (list: FeedItem[]) => {
@@ -603,9 +615,6 @@ function Feeds({
       const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
       feedCache.items = items;
       setItems(items);
-      // Open the feed just added.
-      const added = (json.items?.[0] as FeedItem | undefined)?.feed ?? json.feeds[json.feeds.length - 1]?.url;
-      if (added) setOnly(added);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't add that feed.");
     } finally {
@@ -636,6 +645,7 @@ function Feeds({
   };
 
   const feed = feeds.find((f) => f.url === only);
+  const colours = coverPairs(feeds.map((f) => f.url));
 
   // One feed, opened: its posts, each one tap from your queue.
   if (feed) {
@@ -649,10 +659,13 @@ function Feeds({
           <CaretLeft size={18} />
           Feeds
         </button>
-        <div className="mt-2 flex items-end justify-between gap-4">
+        <div className="mt-2 flex items-center gap-3.5">
+          <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
+            <CoverArt pair={colours.get(feed.url)} seed={feed.url} />
+          </div>
           <div className="min-w-0">
             <h2 className="title-serif text-[26px] leading-[1.15]">{feed.title}</h2>
-            {feed.site ? <p className="mt-1 text-[13px] text-ink-3">{feed.site}</p> : null}
+            {feed.site ? <p className="mt-0.5 text-[13px] text-ink-3">{feed.site}</p> : null}
           </div>
         </div>
         <ul className="mt-4">
@@ -727,20 +740,14 @@ function Feeds({
         {feeds.map((f) => {
           const posts = (items ?? []).filter((it) => it.feed === f.url);
           const latest = posts[0];
-          const image = posts.find((p) => p.image)?.image;
           return (
             <li key={f.url} className="border-t border-line first:border-t-0">
               <button
                 onClick={() => setOnly(f.url)}
                 className="-mx-3 flex w-[calc(100%+24px)] items-center gap-3.5 rounded-2xl px-3 py-4 text-left transition-colors duration-200 hover:bg-mark"
               >
-                <div className="grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-xl bg-sunk text-ink-3">
-                  {image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-                  ) : (
-                    <RssSimple size={20} />
-                  )}
+                <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
+                  <CoverArt pair={colours.get(f.url)} seed={f.url} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="title-serif text-[19px] leading-[1.2]">{f.title}</h3>
@@ -761,50 +768,38 @@ function Feeds({
         })}
       </ul>
 
-      {feeds.length && !adding ? (
-        <button
-          onClick={() => setAdding(true)}
-          className="mt-4 flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] text-ink-2 ring-1 ring-line hover:text-ink"
-        >
-          <Plus size={15} /> Add feed
-        </button>
+      {!feeds.length ? (
+        <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-ink-3">
+          No feeds yet. Tap + to follow a blog or news site.
+        </p>
       ) : null}
 
-      <AnimatePresence initial={false}>
-        {adding || !feeds.length ? (
-          <motion.form
-            key="add"
-            onSubmit={add}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-4 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line">
-              <input
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                inputMode="url"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="A site or feed address"
-                className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="h-10 shrink-0 rounded-full bg-pill px-4 text-[14px] font-medium text-pill-ink disabled:opacity-50"
-              >
-                {busy ? "Adding…" : "Add"}
-              </button>
-            </div>
-            <p className="mt-2 px-5 text-[13px] text-ink-3">
-              {message || "Paste a blog or news site’s address and Reader finds its feed."}
-            </p>
-          </motion.form>
-        ) : null}
-      </AnimatePresence>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a feed">
+        <form onSubmit={add} className="mt-2">
+          <div className="flex items-center gap-2 rounded-full bg-sunk p-1.5 pl-5">
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="A site or feed address"
+              className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-10 shrink-0 rounded-full bg-pill px-4 text-[14px] font-medium text-pill-ink disabled:opacity-50"
+            >
+              {busy ? "Adding…" : "Add"}
+            </button>
+          </div>
+          <p className="mt-3 px-1 pb-2 text-[13px] leading-snug text-ink-3">
+            {message || "Paste a blog or news site’s address and Reader finds its feed."}
+          </p>
+        </form>
+      </Sheet>
     </div>
   );
 }

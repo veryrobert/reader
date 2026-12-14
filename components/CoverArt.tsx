@@ -16,14 +16,38 @@ const PAIRS: [string, string][] = [
   ["#6e6e6e", "#d9ff8c"],
 ];
 
-function pick(seed: string) {
+function indexOf(seed: string) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return PAIRS[h % PAIRS.length];
+  return h % PAIRS.length;
 }
 
-export default function CoverArt({ seed, className = "" }: { seed: string; className?: string }) {
-  const [ground, circle] = pick(seed);
+const pick = (seed: string) => PAIRS[indexOf(seed)];
+
+/** Colours for a set of things shown together (your feeds), each different while there are pairs to go round. */
+export function coverPairs(seeds: string[]): Map<string, [string, string]> {
+  const used = new Set<number>();
+  const out = new Map<string, [string, string]>();
+  for (const seed of seeds) {
+    let i = indexOf(seed);
+    for (let k = 0; k < PAIRS.length && used.has(i); k++) i = (i + 1) % PAIRS.length;
+    used.add(i);
+    if (used.size === PAIRS.length) used.clear();
+    out.set(seed, PAIRS[i]);
+  }
+  return out;
+}
+
+export default function CoverArt({
+  seed,
+  pair,
+  className = "",
+}: {
+  seed: string;
+  pair?: [string, string];
+  className?: string;
+}) {
+  const [ground, circle] = pair ?? pick(seed);
   return (
     <div
       className={`grid size-full place-items-center ${className}`}
