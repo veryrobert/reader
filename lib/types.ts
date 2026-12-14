@@ -43,6 +43,7 @@ export type Highlight = {
   end: number;
   text: string;
   note?: string;
+  color?: string; // a key of HL_COLORS; yellow when missing
   createdAt: string;
 };
 

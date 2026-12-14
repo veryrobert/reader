@@ -13,7 +13,7 @@ const WPM_KEY = "reader:wpm";
 const MIN = 150;
 const MAX = 900;
 
-/** Where the eye lands in a word: a little left of centre. */
+/** The letter marked in each word: a little left of centre, where the eye tends to land. */
 function focusIndex(word: string) {
   const lead = word.match(/^[^\p{L}\p{N}]*/u)?.[0].length ?? 0;
   const core = word.slice(lead).replace(/[^\p{L}\p{N}]+$/u, "");
@@ -153,18 +153,11 @@ export default function SpeedReader({
       </div>
 
       <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="relative flex flex-1 items-center justify-center outline-none">
-        <div className="relative w-full">
-          <span className="absolute left-1/2 top-[-34px] h-4 w-px bg-ink/25" />
-          <span className="absolute bottom-[-34px] left-1/2 h-4 w-px bg-ink/25" />
-          <p
-            aria-live="off"
-            className="title-serif grid grid-cols-[1fr_auto_1fr] whitespace-pre text-[44px] leading-none sm:text-[60px]"
-          >
-            <span className="text-right">{word.slice(0, f)}</span>
-            <span className="text-[var(--focus)]">{word[f] ?? ""}</span>
-            <span className="text-left">{word.slice(f + 1)}</span>
-          </p>
-        </div>
+        <p aria-live="off" className="title-serif whitespace-pre px-6 text-center text-[44px] leading-none sm:text-[60px]">
+          {word.slice(0, f)}
+          <span className="text-[var(--focus)]">{word[f] ?? ""}</span>
+          {word.slice(f + 1)}
+        </p>
         {!playing && pos === 0 ? (
           <span className="absolute bottom-10 text-[13px] text-ink-3">Tap to start</span>
         ) : null}

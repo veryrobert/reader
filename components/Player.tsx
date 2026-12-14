@@ -3,32 +3,28 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Loader2, Moon, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
-import type { Article, VoiceSettings } from "@/lib/types";
+import type { VoiceSettings } from "@/lib/types";
 import type { Player as PlayerState } from "@/lib/usePlayer";
 import { SPEEDS } from "@/lib/voices";
 
 type Props = {
   player: PlayerState;
   settings: VoiceSettings;
-  candidate: Article | null;
-  startFor: (a: Article) => number;
   onSpeed: (speed: number) => void;
 };
 
 export default function Player({
   player,
   settings,
-  candidate,
-  startFor,
   onSpeed,
 }: Props) {
   const { status } = player;
   const active = player.article && status !== "idle" ? player.article : null;
 
   // In a reader that isn't the one playing, offer to listen to it instead.
-  const showListen = Boolean(candidate && (!active || active.id !== candidate.id));
-  const showBar = Boolean(active) && !showListen;
-  const visible = showListen || showBar;
+  // Starting is done from the toolbar; the bar shows whatever is playing.
+  const showBar = Boolean(active);
+  const visible = showBar;
   const busy = status === "loading";
   const playing = status === "playing";
 
@@ -44,11 +40,11 @@ export default function Player({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(env(safe-area-inset-bottom),14px)]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+60px)] z-40 flex justify-center px-3">
       <AnimatePresence mode="popLayout">
         {visible ? (
           <motion.div
-            key={showListen ? "listen" : "bar"}
+            key="bar"
             layout
             initial={{ y: 24, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
@@ -56,20 +52,7 @@ export default function Player({
             transition={{ type: "spring", bounce: 0.18, duration: 0.55 }}
             className="pointer-events-auto relative overflow-hidden rounded-full bg-pill text-pill-ink shadow-float"
           >
-            {showListen && candidate ? (
-              <div className="flex items-center p-1.5">
-                <button
-                  onClick={() => player.listen(candidate, startFor(candidate))}
-                  className="flex h-12 items-center gap-2.5 rounded-full pl-4 pr-5 text-[15px] font-medium transition-transform active:scale-[0.97]"
-                >
-                  <span className="grid size-8 place-items-center rounded-full bg-pill-ink text-pill">
-                    <Play size={14} fill="currentColor" strokeWidth={0} className="translate-x-[1px]" />
-                  </span>
-                  Listen
-                  <span className="font-normal text-pill-ink-2">{candidate.minutes} min</span>
-                </button>
-              </div>
-            ) : active ? (
+            {active ? (
               <div className="grid grid-cols-[1fr_auto_1fr] items-center p-1.5">
                 <div className="flex items-center justify-end gap-0.5">
                   <button
@@ -133,7 +116,7 @@ export default function Player({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
               transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
-              className="pointer-events-auto absolute bottom-[calc(max(env(safe-area-inset-bottom),14px)+74px)] w-[220px] origin-bottom overflow-hidden rounded-2xl bg-pill p-1.5 text-pill-ink shadow-float"
+              className="pointer-events-auto absolute bottom-[66px] w-[220px] origin-bottom overflow-hidden rounded-2xl bg-pill p-1.5 text-pill-ink shadow-float"
             >
               <p className="px-3 pb-1 pt-2 text-[12px] text-pill-ink-2">
                 {player.sleep.kind === "time"
@@ -170,7 +153,7 @@ export default function Player({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-none absolute bottom-[calc(max(env(safe-area-inset-bottom),14px)+76px)] line-clamp-4 max-w-[340px] break-words rounded-2xl bg-surface px-4 py-3 text-[13px] leading-snug text-ink-2 shadow-float ring-1 ring-line"
+            className="pointer-events-none absolute bottom-[68px] line-clamp-4 max-w-[340px] break-words rounded-2xl bg-surface px-4 py-3 text-[13px] leading-snug text-ink-2 shadow-float ring-1 ring-line"
           >
             {player.error}
           </motion.p>

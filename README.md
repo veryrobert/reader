@@ -15,11 +15,13 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 - **Progress.** Each row shows how far through you are, or Finished.
 - **Synced position.** Where you stopped is saved on the server, so the phone picks up where the laptop left off. The newer of the two positions wins.
 - **Word highlight.** The word being spoken is marked, and Back 30 seconds crosses into earlier paragraphs. Google's voices don't give word timings, so `lib/align.ts` decodes each paragraph's audio, finds the pauses, matches them to the punctuation, and spreads the words between by length.
-- **Speed reader.** The gauge button in the reader shows one word at a time, centred on the letter the eye lands on. It runs at 150 to 900 words a minute, holding longer on punctuation and paragraph ends. If the voice is playing, it follows the voice instead.
+- **Speed reader.** Speed read in the article toolbar shows one word at a time in the middle of the screen, with one letter marked as a focus point. It runs at 150 to 900 words a minute, holding longer on punctuation and paragraph ends. If the voice is playing, it follows the voice instead.
 - **Sleep timer.** The moon button in the player: 15, 30 or 60 minutes, or the end of the article. The volume fades out over the last few seconds.
-- **Highlights and notes.** Select text in an article and tap Highlight. Tap a highlight to add a note or remove it. The highlighter button lists them, copies them as Markdown or downloads a `.md` file. The library has a link to export every highlight at once.
-- **Offline.** The download button in the reader saves the article and all of its audio to the phone. Audio for the voice you have selected is generated first if it doesn't exist yet. The app shell is cached too, so a downloaded article opens and plays with no signal.
+- **Highlights and notes.** Select text in an article and pick a colour: yellow, orange, red, pink, green or blue. The last colour used comes first. Tap a highlight to add a note or remove it. The highlighter button lists them, copies them as Markdown or downloads a `.md` file. The library has a link to export every highlight at once.
+- **Offline.** More → Save for offline in the reader saves the article and all of its audio to the phone. Audio for the voice you have selected is generated first if it doesn't exist yet. The app shell is cached too, so a downloaded article opens and plays with no signal.
 - **Feeds.** Add a blog or news site under Feeds. Reader finds its RSS or Atom feed and lists the latest posts. Tapping one saves it and opens it.
+- **Reading settings.** Theme (Auto, Light, Sepia, Dark), text size and serif or sans, kept on each device. In Settings, or More → Text and theme in an article.
+- **Layout.** The library has a tab bar: Queue, Archive (only once something is archived), Feeds and Settings. An article has a toolbar: Listen, Speed read, Share and Archive, with offline, the original link and delete under More.
 - **Lock screen.** Play, pause, next and previous paragraph, and back 30 seconds, through the Media Session API.
 
 ## Demo
@@ -176,7 +178,7 @@ components/
   Library.tsx  Reader.tsx  Player.tsx  VoiceSheet.tsx  Sheet.tsx  SpeedReader.tsx
 lib/
   extract.ts  tts.ts  storage.ts  articles.ts  auth.ts
-  state.ts  feeds.ts  highlights.ts  offline.ts  align.ts
+  state.ts  feeds.ts  highlights.ts  offline.ts  align.ts  display.ts  colors.ts
   usePlayer.ts           playback, prefetch, sleep timer, autoplay, Media Session
   voices.ts              voice list and defaults
   demo/                  sample articles and recorded-voice lookup

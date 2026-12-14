@@ -7,11 +7,16 @@ import {
   ArchiveRestore,
   ArrowDownToLine,
   ArrowUpRight,
-  CircleCheck,
   ChevronLeft,
+  CircleCheck,
+  Ellipsis,
   Gauge,
   Highlighter,
+  Pause,
+  Play,
+  Share,
   Trash2,
+  Type,
 } from "lucide-react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
@@ -20,6 +25,7 @@ import type { Article, ArticleMeta, ArticleState, Block, Highlight } from "@/lib
 import type { Player } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 import { highlightsMarkdown } from "@/lib/highlights";
+import { HL_ORDER, hlEdge, hlWash, type HlColor } from "@/lib/colors";
 
 type Props = {
   meta: ArticleMeta | null;
@@ -33,10 +39,14 @@ type Props = {
   download: { done: number; total: number } | null;
   downloaded: boolean;
   onDownload: (a: Article) => void;
+  startFor: (a: Article) => number;
+  onSettings: () => void;
   demo?: boolean;
 };
 
-type Range = { start: number; end: number; id: string; note?: string };
+type Range = { start: number; end: number; id: string; note?: string; color?: string };
+
+const COLOR_KEY = "reader:hl-color";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,6 +65,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     download,
     downloaded,
     onDownload,
+    startFor,
+    onSettings,
     demo = false,
   },
   ref,
@@ -69,6 +81,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [speed, setSpeed] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [lastColor, setLastColor] = useState<HlColor>("yellow");
+  useEffect(() => {
+    try {
+      const c = localStorage.getItem(COLOR_KEY) as HlColor | null;
+      if (c && HL_ORDER.includes(c)) setLastColor(c);
+    } catch {}
+  }, []);
 
   const openSpeed = () => {
     if (active >= 0) return setSpeed(active);
@@ -94,7 +115,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     return () => document.removeEventListener("selectionchange", onChange);
   }, []);
 
-  const saveSelection = useCallback(() => {
+  const saveSelection = useCallback((color: HlColor) => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !article) return;
     const range = sel.getRangeAt(0);
@@ -114,10 +135,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       while (start > 0 && /\S/.test(b.text[start - 1])) start--;
       while (end < b.text.length && /\S/.test(b.text[end])) end++;
       const text = b.text.slice(start, end).trim();
-      if (text) added.push({ id: newId(), block: i, start, end, text, createdAt: new Date().toISOString() });
+      if (text) added.push({ id: newId(), block: i, start, end, text, color, createdAt: new Date().toISOString() });
     });
     sel.removeAllRanges();
     setSelection(null);
+    setLastColor(color);
+    try {
+      localStorage.setItem(COLOR_KEY, color);
+    } catch {}
     if (added.length) onHighlights(article.id, [...highlights, ...added]);
   }, [article, highlights, onHighlights]);
 
@@ -159,6 +184,19 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     return () => clearTimeout(t);
   }, [confirm]);
 
+  const liveThis = Boolean(article && player.article?.id === article.id && player.status !== "idle");
+  const playingThis = liveThis && (player.status === "playing" || player.status === "loading");
+
+  const share = async () => {
+    if (!info) return;
+    try {
+      if (navigator.share) return await navigator.share({ title: info.title, url: info.url });
+      await navigator.clipboard.writeText(info.url);
+      setShared(true);
+      setTimeout(() => setShared(false), 1600);
+    } catch {}
+  };
+
   if (!info) return <div ref={ref} />;
 
   const byline = [
@@ -187,36 +225,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             Library
           </button>
           <div className="flex items-center">
-            {article && !demo ? (
-              <button
-                onClick={() => !download && !downloaded && onDownload(article)}
-                aria-label={downloaded ? "Saved for offline" : "Save for offline"}
-                className="flex h-10 min-w-10 items-center justify-center rounded-full px-2 text-[12px] tabular-nums text-ink-2 transition-colors hover:bg-mark hover:text-ink"
-              >
-                {download ? (
-                  `${download.done}/${download.total}`
-                ) : downloaded ? (
-                  <CircleCheck size={17} strokeWidth={1.6} />
-                ) : (
-                  <ArrowDownToLine size={17} strokeWidth={1.6} />
-                )}
-              </button>
-            ) : null}
-            {article ? (
-              <button
-                onClick={openSpeed}
-                aria-label="Speed read"
-                className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
-              >
-                <Gauge size={17} strokeWidth={1.6} />
-              </button>
-            ) : null}
             <button
               onClick={() => setListOpen(true)}
               aria-label="Highlights"
               className="relative grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
-              <Highlighter size={17} strokeWidth={1.6} />
+              <Highlighter size={18} strokeWidth={1.6} />
               {highlights.length ? (
                 <span className="absolute right-0.5 top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-pill px-1 text-[10px] font-medium text-pill-ink">
                   {highlights.length}
@@ -224,37 +238,64 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               ) : null}
             </button>
             <button
-              onClick={() => onArchive(info.id)}
-              aria-label={archived ? "Move back to queue" : "Archive"}
+              onClick={() => setMenu((m) => !m)}
+              aria-label="More"
+              aria-expanded={menu}
               className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
-              {archived ? <ArchiveRestore size={17} strokeWidth={1.6} /> : <Archive size={17} strokeWidth={1.6} />}
+              <Ellipsis size={20} strokeWidth={1.6} />
             </button>
-            {demo ? null : (
-            <a
-              href={info.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Open original"
-              className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
-            >
-              <ArrowUpRight size={18} strokeWidth={1.6} />
-            </a>
-            )}
-            <motion.button
-              layout
-              onClick={() => (confirm ? onDelete(info.id) : setConfirm(true))}
-              aria-label="Delete"
-              className={`flex h-10 items-center justify-center gap-2 rounded-full text-[14px] transition-colors ${
-                confirm ? "bg-pill px-4 text-pill-ink" : "w-10 text-ink-2 hover:bg-mark hover:text-ink"
-              }`}
-            >
-              <Trash2 size={16} strokeWidth={1.6} />
-              {confirm ? <span>Delete</span> : null}
-            </motion.button>
           </div>
         </div>
       </nav>
+
+      <AnimatePresence>
+        {menu ? (
+          <>
+            <div key="menu-scrim" className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
+            <motion.div
+              key="menu"
+              initial={{ opacity: 0, scale: 0.95, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+              transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
+              className="fixed right-3 top-[calc(env(safe-area-inset-top)+52px)] z-30 w-[236px] origin-top-right rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-line sm:right-[max(12px,calc(50vw-348px))]"
+            >
+              {article && !demo ? (
+                <MenuItem
+                  icon={download ? null : downloaded ? <CircleCheck size={17} strokeWidth={1.6} /> : <ArrowDownToLine size={17} strokeWidth={1.6} />}
+                  onClick={() => !download && !downloaded && onDownload(article)}
+                  hint={download ? `${download.done}/${download.total}` : undefined}
+                >
+                  {downloaded ? "Saved for offline" : download ? "Saving for offline" : "Save for offline"}
+                </MenuItem>
+              ) : null}
+              {demo ? null : (
+                <MenuItem icon={<ArrowUpRight size={17} strokeWidth={1.6} />} href={info.url}>
+                  Open original
+                </MenuItem>
+              )}
+              <MenuItem
+                icon={<Type size={17} strokeWidth={1.6} />}
+                onClick={() => {
+                  setMenu(false);
+                  onSettings();
+                }}
+              >
+                Text and theme
+              </MenuItem>
+              <div className="mx-3 my-1 h-px bg-line" />
+              <MenuItem
+                icon={<Trash2 size={17} strokeWidth={1.6} />}
+                danger
+                onClick={() => (confirm ? onDelete(info.id) : setConfirm(true))}
+              >
+                {confirm ? "Tap again to delete" : "Delete"}
+              </MenuItem>
+            </motion.div>
+          </>
+        ) : null}
+      </AnimatePresence>
 
       <article className="mx-auto max-w-[680px] px-6 sm:px-8">
         <header className="pt-8">
@@ -291,7 +332,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           ref={bodyRef}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.18, duration: 0.6 } }}
-          className="prose-serif mt-10 text-[19px] leading-[1.68] sm:text-[20px]"
+          className="prose-read mt-10 leading-[1.68]"
         >
           {article ? (
             article.blocks.map((b, i) =>
@@ -306,7 +347,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   word={i === active ? player.word : -1}
                   ranges={highlights
                     .filter((h) => h.block === i)
-                    .map((h) => ({ start: h.start, end: h.end, id: h.id, note: h.note }))}
+                    .map((h) => ({ start: h.start, end: h.end, id: h.id, note: h.note, color: h.color }))}
                   onHighlightTap={setEditing}
                   onTap={
                     b.type === "img"
@@ -328,22 +369,60 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <AnimatePresence>
         {selection ? (
-          <motion.button
+          <motion.div
             key="hl"
             initial={{ opacity: 0, y: -4, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.15 }}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={saveSelection}
-            style={{ left: selection.x, top: Math.min(selection.y + 12, window.innerHeight - 140) }}
-            className="fixed z-30 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full bg-pill px-4 text-[14px] font-medium text-pill-ink shadow-float"
+            style={{
+              left: Math.min(Math.max(selection.x, 130), window.innerWidth - 130),
+              top: Math.min(selection.y + 12, window.innerHeight - 170),
+            }}
+            className="fixed z-30 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
           >
-            <Highlighter size={15} strokeWidth={1.8} />
-            Highlight
-          </motion.button>
+            <Highlighter size={15} strokeWidth={1.8} className="mx-1.5 text-pill-ink-2" />
+            {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map((c) => (
+              <button
+                key={c}
+                onClick={() => saveSelection(c)}
+                aria-label={`Highlight ${c}`}
+                className="grid size-8 place-items-center rounded-full"
+              >
+                <span className="size-[22px] rounded-full ring-2 ring-pill-ink/15" style={{ background: hlEdge(c) }} />
+              </button>
+            ))}
+          </motion.div>
         ) : null}
       </AnimatePresence>
+
+      <nav
+        aria-label="Article"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/85 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+      >
+        <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
+          <ToolButton
+            label={playingThis ? "Pause" : "Listen"}
+            onClick={() => {
+              if (!article) return;
+              if (liveThis) player.toggle();
+              else player.listen(article, startFor(article));
+            }}
+          >
+            {playingThis ? <Pause size={20} strokeWidth={1.6} /> : <Play size={20} strokeWidth={1.6} />}
+          </ToolButton>
+          <ToolButton label="Speed read" onClick={openSpeed}>
+            <Gauge size={20} strokeWidth={1.6} />
+          </ToolButton>
+          <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
+            <Share size={19} strokeWidth={1.6} />
+          </ToolButton>
+          <ToolButton label={archived ? "Unarchive" : "Archive"} onClick={() => onArchive(info.id)}>
+            {archived ? <ArchiveRestore size={20} strokeWidth={1.6} /> : <Archive size={20} strokeWidth={1.6} />}
+          </ToolButton>
+        </div>
+      </nav>
 
       <AnimatePresence>
         {speed !== null && article ? (
@@ -367,6 +446,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             key={editingHighlight.id}
             highlight={editingHighlight}
             onSave={(note) => updateHighlight(editingHighlight.id, { note: note || undefined })}
+            onColor={(color) => updateHighlight(editingHighlight.id, { color })}
             onRemove={() => {
               updateHighlight(editingHighlight.id, null);
               setEditing(null);
@@ -390,7 +470,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                       }}
                       className="w-full text-left"
                     >
-                      <p className="prose-serif border-l-2 border-[var(--hl-edge)] pl-3 text-[16px] leading-relaxed">{h.text}</p>
+                      <p className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed" style={{ borderColor: hlEdge(h.color) }}>
+                        {h.text}
+                      </p>
                       {h.note ? <p className="mt-1.5 pl-3.5 text-[14px] text-ink-2">{h.note}</p> : null}
                     </button>
                   </li>
@@ -431,16 +513,34 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 function NoteEditor({
   highlight,
   onSave,
+  onColor,
   onRemove,
 }: {
   highlight: Highlight;
   onSave: (note: string) => void;
+  onColor: (c: HlColor) => void;
   onRemove: () => void;
 }) {
   const [note, setNote] = useState(highlight.note ?? "");
+  const current = (highlight.color ?? "yellow") as HlColor;
   return (
     <div className="mt-2">
-      <p className="prose-serif border-l-2 border-[var(--hl-edge)] pl-3 text-[16px] leading-relaxed">{highlight.text}</p>
+      <p className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed" style={{ borderColor: hlEdge(highlight.color) }}>
+        {highlight.text}
+      </p>
+      <div className="mt-4 flex gap-2">
+        {HL_ORDER.map((c) => (
+          <button
+            key={c}
+            onClick={() => onColor(c)}
+            aria-label={c}
+            aria-pressed={c === current}
+            className={`grid size-9 place-items-center rounded-full ring-2 transition-shadow ${c === current ? "ring-ink" : "ring-transparent"}`}
+          >
+            <span className="size-6 rounded-full" style={{ background: hlEdge(c) }} />
+          </button>
+        ))}
+      </div>
       <textarea
         value={note}
         onChange={(e) => setNote(e.target.value)}
@@ -492,7 +592,7 @@ function Words({
           const b = next && rangeAt(next.start, next.text.length);
           r = a && b && a.id === b.id ? a : undefined;
           return r ? (
-            <span key={k} className="bg-[var(--hl)]">
+            <span key={k} style={{ background: hlWash(r.color) }}>
               {t.text}
             </span>
           ) : (
@@ -512,9 +612,10 @@ function Words({
                   }
                 : undefined
             }
-            className={`transition-colors duration-150 ${r ? "cursor-pointer bg-[var(--hl)]" : ""} ${
-              spoken ? "rounded-[5px] !bg-mark-word" : ""
-            } ${r?.note ? "underline decoration-[var(--hl-edge)] decoration-2 underline-offset-[5px]" : ""}`}
+            style={r && !spoken ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
+            className={`transition-colors duration-150 ${r ? "cursor-pointer" : ""} ${
+              spoken ? "rounded-[5px] bg-mark-word" : ""
+            } ${r?.note ? "underline decoration-2 underline-offset-[5px]" : ""}`}
           >
             {t.text}
           </span>
@@ -544,7 +645,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
         <h2
           ref={ref as React.Ref<HTMLHeadingElement>}
           onClick={onTap}
-          className={`${common} ${markClass} title-serif mb-4 mt-12 text-[26px] leading-[1.2]`}
+          className={`${common} ${markClass} title-serif mb-4 mt-12 text-[1.35em] leading-[1.2]`}
         >
           {content}
         </h2>
@@ -598,6 +699,54 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView(
       );
   }
 });
+
+function MenuItem({
+  icon,
+  children,
+  onClick,
+  href,
+  hint,
+  danger = false,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  onClick?: () => void;
+  href?: string;
+  hint?: string;
+  danger?: boolean;
+}) {
+  const cls = `flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors hover:bg-mark ${
+    danger ? "text-[var(--focus)]" : "text-ink"
+  }`;
+  const inner = (
+    <>
+      <span className="grid w-5 place-items-center text-[12px] tabular-nums text-ink-3">{icon ?? hint}</span>
+      <span className="flex-1">{children}</span>
+    </>
+  );
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer" className={cls}>
+      {inner}
+    </a>
+  ) : (
+    <button onClick={onClick} className={cls}>
+      {inner}
+    </button>
+  );
+}
+
+function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      className="flex min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] text-ink-2 transition-colors hover:text-ink active:scale-95"
+    >
+      {children}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 function Skeleton() {
   return (

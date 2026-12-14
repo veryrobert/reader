@@ -11,6 +11,7 @@ import Library, { type Tab } from "./Library";
 import Reader from "./Reader";
 import Player from "./Player";
 import VoiceSheet from "./VoiceSheet";
+import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
 
 type Props = {
   initialArticles: ArticleMeta[];
@@ -27,6 +28,12 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const [articles, setArticles] = useState(initialArticles);
   const [state, setState] = useState<UserState>(initialState);
   const [tab, setTab] = useState<Tab>("queue");
+  const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
+  useEffect(() => setDisplay(loadDisplay()), []);
+  const changeDisplay = useCallback((d: Display) => {
+    setDisplay(d);
+    saveDisplay(d);
+  }, []);
   const [openId, setOpenId] = useState<string | null>(null);
   const openIdRef = useRef<string | null>(null);
   openIdRef.current = openId;
@@ -329,6 +336,11 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     return { queue: articles.length - archived, archive: archived, feeds: state.feeds.length };
   }, [articles, state]);
 
+  // Archive only shows once something is in it.
+  useEffect(() => {
+    if (tab === "archive" && counts.archive === 0) setTab("queue");
+  }, [tab, counts.archive]);
+
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
       <LayoutGroup>
@@ -347,6 +359,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               download={download?.id === openId ? download : null}
               downloaded={Boolean(downloaded[openId])}
               onDownload={startDownload}
+              startFor={startFor}
+              onSettings={() => setSheet(true)}
               demo={demo}
             />
           ) : (
@@ -377,8 +391,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
       <Player
         player={player}
         settings={settings}
-        candidate={openId && open?.id === openId ? open : null}
-        startFor={startFor}
         onSpeed={(speed) => updateSettings({ speed })}
       />
 
@@ -388,6 +400,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         onChange={updateSettings}
         onClose={() => setSheet(false)}
         onPreview={player.preview}
+        display={display}
+        onDisplay={changeDisplay}
         demo={demo}
       />
     </MotionConfig>

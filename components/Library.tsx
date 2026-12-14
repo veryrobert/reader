@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArchiveRestore, ArrowUp, Plus, Rss, Settings2, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUp, Inbox, Plus, Rss, Settings2, Trash2, X } from "lucide-react";
 import Favicon from "./Favicon";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -65,7 +65,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
   const pasteable = /^https?:\/\//.test(value.trim());
   const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
-  const tabs: Tab[] = demo ? ["queue", "archive"] : ["queue", "archive", "feeds"];
+  const tabs: Tab[] = ["queue", ...(counts.archive ? (["archive"] as const) : []), ...(demo ? [] : (["feeds"] as const))];
 
   return (
     <motion.div
@@ -76,21 +76,24 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
       className="mx-auto w-full max-w-[680px] px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8"
     >
       <header className="flex items-center justify-between pt-6">
-        <h1 className="title-serif text-[34px] leading-none">Reader</h1>
-        <div className="flex items-center gap-2">
-          {demo ? (
-            <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
-          ) : null}
-          <button
-            onClick={onSettings}
-            aria-label="Settings"
-            className="-mr-2 grid size-10 place-items-center self-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.h1
+            key={tab}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className="title-serif text-[34px] leading-none"
           >
-            <Settings2 size={19} strokeWidth={1.6} />
-          </button>
-        </div>
+            {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : "Feeds"}
+          </motion.h1>
+        </AnimatePresence>
+        {demo ? (
+          <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
+        ) : null}
       </header>
 
+      {tab === "queue" ? (
       <form onSubmit={submit} className="mt-8">
         <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line transition-shadow duration-200 focus-within:shadow-float">
           <input
@@ -115,7 +118,8 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
           </motion.button>
         </div>
       </form>
-      {demo ? (
+      ) : null}
+      {demo && tab === "queue" ? (
         <p className="mt-3 px-5 text-[13px] leading-snug text-ink-3">
           The live app reads with Google’s Chirp 3 HD and Gemini voices. The demo plays recordings of a few of them, and your browser’s voice for the rest.
         </p>
@@ -140,27 +144,7 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
         ) : null}
       </AnimatePresence>
 
-      <nav className="mt-7 flex gap-1" aria-label="Library sections">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            onClick={() => onTab(t)}
-            className={`relative h-9 rounded-full px-3.5 text-[14px] transition-colors duration-200 ${
-              tab === t ? "text-pill-ink" : "text-ink-3 hover:text-ink-2"
-            }`}
-          >
-            {tab === t ? (
-              <motion.span layoutId="library-tab" className="absolute inset-0 rounded-full bg-pill" />
-            ) : null}
-            <span className="relative">
-              {t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}
-              {t !== "feeds" && counts[t] ? (
-                <span className={`ml-1.5 tabular-nums ${tab === t ? "text-pill-ink-2" : "text-ink-3"}`}>{counts[t]}</span>
-              ) : null}
-            </span>
-          </button>
-        ))}
-      </nav>
+      <div className="mt-4" />
 
       {tab === "feeds" ? (
         <Feeds feeds={feeds} onFeeds={onFeeds} articles={articles} onSave={onSave} onOpen={onOpen} />
@@ -226,9 +210,41 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
           ) : null}
         </>
       )}
+
+      <nav
+        aria-label="Library sections"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/85 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-xl"
+      >
+        <div className="mx-auto flex h-[52px] max-w-[520px] items-stretch justify-around px-2">
+          {tabs.map((t) => (
+            <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}>
+              {t === "queue" ? <Inbox size={21} strokeWidth={1.6} /> : t === "archive" ? <Archive size={21} strokeWidth={1.6} /> : <Rss size={20} strokeWidth={1.6} />}
+            </TabButton>
+          ))}
+          <TabButton on={false} onClick={onSettings} label="Settings">
+            <Settings2 size={21} strokeWidth={1.6} />
+          </TabButton>
+        </div>
+      </nav>
     </motion.div>
   );
 });
+
+function TabButton({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      aria-current={on ? "page" : undefined}
+      className={`flex min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors duration-200 ${
+        on ? "text-ink" : "text-ink-3 hover:text-ink-2"
+      }`}
+    >
+      {children}
+      <span>{label}</span>
+    </button>
+  );
+}
 
 const REVEAL = 84;
 

@@ -17,7 +17,7 @@
   --pill-ink-2: rgb(246 245 241 / 0.56);
   --mark: rgb(23 22 21 / 0.045);
   --mark-word: rgb(23 22 21 / 0.13);
-  --hl: rgb(245 196 66 / 0.32);
+  --hl-a: 0.42;
   --hl-edge: rgb(214 160 20 / 0.7);
   --focus: #c4471f;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
@@ -25,7 +25,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]):not([data-theme="sepia"]) {
     --bg: #0f0f0e;
     --surface: #181817;
     --sunk: #1f1f1d;
@@ -39,12 +39,56 @@
     --pill-ink-2: rgb(15 15 14 / 0.55);
     --mark: rgb(238 236 231 / 0.05);
     --mark-word: rgb(238 236 231 / 0.18);
-    --hl: rgb(245 196 66 / 0.24);
+    --hl-a: 0.3;
     --hl-edge: rgb(245 196 66 / 0.6);
     --focus: #f0875a;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0f0f0e;
+  --surface: #181817;
+  --sunk: #1f1f1d;
+  --seg: #3a3936;
+  --ink: #eeece7;
+  --ink-2: #a8a49d;
+  --ink-3: #6e6a64;
+  --line: rgb(238 236 231 / 0.09);
+  --pill: #eeece7;
+  --pill-ink: #0f0f0e;
+  --pill-ink-2: rgb(15 15 14 / 0.55);
+  --mark: rgb(238 236 231 / 0.05);
+  --mark-word: rgb(238 236 231 / 0.18);
+  --hl-a: 0.3;
+  --hl-edge: rgb(245 196 66 / 0.6);
+  --focus: #f0875a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+:root[data-theme="sepia"] {
+  --bg: #f3ebdb;
+  --surface: #faf5ea;
+  --sunk: #e9dfca;
+  --seg: #faf5ea;
+  --ink: #3a2e22;
+  --ink-2: #6e5d4a;
+  --ink-3: #a08f78;
+  --line: rgb(58 46 34 / 0.1);
+  --pill: #3a2e22;
+  --pill-ink: #f3ebdb;
+  --pill-ink-2: rgb(243 235 219 / 0.58);
+  --mark: rgb(58 46 34 / 0.05);
+  --mark-word: rgb(58 46 34 / 0.14);
+  --focus: #b5481f;
+  color-scheme: light;
+}
+
+:root {
+  --read-size: 19px;
+  --read-font: "Newsreader Variable", ui-serif, Georgia, serif;
 }
 
 @theme inline {
@@ -88,6 +132,11 @@
 
   .prose-serif {
     font-family: var(--font-serif);
+  }
+
+  .prose-read {
+    font-family: var(--read-font);
+    font-size: var(--read-size);
     font-optical-sizing: auto;
     font-variation-settings: "opsz" 16;
   }

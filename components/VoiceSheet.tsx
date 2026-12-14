@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { Loader2, Play } from "lucide-react";
+import { Loader2, Minus, Play, Plus } from "lucide-react";
 import type { Provider, VoiceSettings } from "@/lib/types";
+import { SIZES, type Display, type Theme } from "@/lib/display";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
 
@@ -13,12 +14,19 @@ type Props = {
   onChange: (s: Partial<VoiceSettings>) => void;
   onClose: () => void;
   onPreview: (s: VoiceSettings) => Promise<void>;
+  display: Display;
+  onDisplay: (d: Display) => void;
   demo?: boolean;
 };
 
+const THEMES: { id: Theme; label: string; bg: string; ink: string }[] = [
+  { id: "system", label: "Auto", bg: "linear-gradient(135deg, #f6f5f1 50%, #0f0f0e 50%)", ink: "" },
+  { id: "light", label: "Light", bg: "#f6f5f1", ink: "#171615" },
+  { id: "sepia", label: "Sepia", bg: "#f3ebdb", ink: "#3a2e22" },
+  { id: "dark", label: "Dark", bg: "#0f0f0e", ink: "#eeece7" },
+];
 
-
-export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, demo = false }: Props) {
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, display, onDisplay, demo = false }: Props) {
   const drag = useDragControls();
   const [style, setStyle] = useState(settings.style);
   const [previewing, setPreviewing] = useState(false);
@@ -94,6 +102,79 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
 
             <div className="px-6">
               <section className="mt-2">
+                <p className="px-1 text-[13px] text-ink-3">Reading</p>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {THEMES.map((t) => {
+                    const on = display.theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => onDisplay({ ...display, theme: t.id })}
+                        className="flex flex-col items-center gap-1.5"
+                      >
+                        <span
+                          className={`grid h-12 w-full place-items-center rounded-2xl text-[17px] ring-1 transition-shadow ${
+                            on ? "ring-2 ring-ink" : "ring-line"
+                          }`}
+                          style={{ background: t.bg, color: t.ink || undefined }}
+                        >
+                          {t.ink ? <span className="title-serif">Aa</span> : null}
+                        </span>
+                        <span className={`text-[12px] ${on ? "text-ink" : "text-ink-3"}`}>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="flex h-11 items-center justify-between rounded-full bg-sunk px-1">
+                    <button
+                      onClick={() => onDisplay({ ...display, size: Math.max(0, display.size - 1) })}
+                      disabled={display.size === 0}
+                      aria-label="Smaller text"
+                      className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
+                    >
+                      <Minus size={15} strokeWidth={1.8} />
+                    </button>
+                    <span className="text-[13px] tabular-nums text-ink-2">{SIZES[display.size]} pt</span>
+                    <button
+                      onClick={() => onDisplay({ ...display, size: Math.min(SIZES.length - 1, display.size + 1) })}
+                      disabled={display.size === SIZES.length - 1}
+                      aria-label="Larger text"
+                      className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
+                    >
+                      <Plus size={15} strokeWidth={1.8} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 rounded-full bg-sunk p-1">
+                    {(["serif", "sans"] as const).map((f) => {
+                      const on = display.font === f;
+                      return (
+                        <button
+                          key={f}
+                          onClick={() => onDisplay({ ...display, font: f })}
+                          className={`relative z-10 rounded-full text-[14px] transition-colors duration-200 ${
+                            on ? "text-ink" : "text-ink-3 hover:text-ink-2"
+                          } ${f === "serif" ? "font-serif" : "font-sans"}`}
+                        >
+                          {on ? (
+                            <motion.span
+                              layoutId="font-pill"
+                              className="absolute inset-0 -z-10 rounded-full bg-[var(--seg)] shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
+                              transition={{ type: "spring", bounce: 0.15, duration: 0.45 }}
+                            />
+                          ) : null}
+                          {f === "serif" ? "Serif" : "Sans"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              <div className="my-6 h-px bg-line" />
+
+              <section>
                 <p className="px-1 text-[13px] text-ink-3">Playback</p>
                 <div className="mt-3 flex items-center justify-between gap-4 px-1">
                   <p className="text-[15px]">Play the next article</p>

@@ -1,3 +1,4 @@
+import { DISPLAY_SCRIPT } from "@/lib/display";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
@@ -20,7 +21,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
