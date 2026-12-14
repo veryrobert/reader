@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { AudioLines, Loader2, Moon, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { Article, VoiceSettings } from "@/lib/types";
 import type { Player as PlayerState } from "@/lib/usePlayer";
 import { SPEEDS } from "@/lib/voices";
@@ -10,6 +10,7 @@ type Props = {
   player: PlayerState;
   settings: VoiceSettings;
   candidate: Article | null;
+  startFor: (a: Article) => number;
   onSpeed: (speed: number) => void;
   onVoice: () => void;
 };
@@ -18,6 +19,7 @@ export default function Player({
   player,
   settings,
   candidate,
+  startFor,
   onSpeed,
   onVoice,
 }: Props) {
@@ -52,7 +54,7 @@ export default function Player({
             {showListen && candidate ? (
               <div className="flex items-center gap-1 p-1.5">
                 <button
-                  onClick={() => player.listen(candidate)}
+                  onClick={() => player.listen(candidate, startFor(candidate))}
                   className="flex h-12 items-center gap-2.5 rounded-full pl-4 pr-5 text-[15px] font-medium transition-transform active:scale-[0.97]"
                 >
                   <span className="grid size-8 place-items-center rounded-full bg-pill-ink text-pill">
@@ -109,8 +111,13 @@ export default function Player({
                 <IconButton label="Next paragraph" onClick={player.next}>
                   <SkipForward size={17} fill="currentColor" strokeWidth={1.6} />
                 </IconButton>
-                <IconButton label="Voice" onClick={onVoice}>
-                  <AudioLines size={17} strokeWidth={1.6} />
+                <IconButton label="Voice and listening" onClick={onVoice}>
+                  <span className="relative">
+                    <AudioLines size={17} strokeWidth={1.6} />
+                    {player.sleep.kind !== "off" ? (
+                      <Moon size={9} fill="currentColor" strokeWidth={0} className="absolute -right-1.5 -top-1 text-pill-ink" />
+                    ) : null}
+                  </span>
                 </IconButton>
 
                 <motion.span

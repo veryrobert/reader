@@ -6,6 +6,7 @@ import { Loader2, Play } from "lucide-react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
+import type { SleepMode } from "@/lib/usePlayer";
 
 type Props = {
   open: boolean;
@@ -13,10 +14,28 @@ type Props = {
   onChange: (s: Partial<VoiceSettings>) => void;
   onClose: () => void;
   onPreview: (s: VoiceSettings) => Promise<void>;
+  sleep: SleepMode;
+  onSleep: (m: number | "end" | "off") => void;
   demo?: boolean;
 };
 
-export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, demo = false }: Props) {
+const SLEEP_OPTIONS: { label: string; value: number | "end" | "off" }[] = [
+  { label: "Off", value: "off" },
+  { label: "15 min", value: 15 },
+  { label: "30 min", value: 30 },
+  { label: "60 min", value: 60 },
+  { label: "End of article", value: "end" },
+];
+
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, sleep, onSleep, demo = false }: Props) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!open || sleep.kind !== "time") return;
+    const id = setInterval(() => tick((n) => n + 1), 15_000);
+    return () => clearInterval(id);
+  }, [open, sleep]);
+  const sleepValue = sleep.kind === "off" ? "off" : sleep.kind === "end" ? "end" : null;
+  const minutesLeft = sleep.kind === "time" ? Math.max(1, Math.ceil((sleep.until - Date.now()) / 60_000)) : 0;
   const [style, setStyle] = useState(settings.style);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
@@ -124,6 +143,49 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
             </div>
 
             <div className="px-6">
+              <section className="mt-1 rounded-2xl bg-sunk p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[13px] font-medium">Sleep timer</p>
+                  <p className="text-[12px] tabular-nums text-ink-3">
+                    {sleep.kind === "time" ? `${minutesLeft} min left` : sleep.kind === "end" ? "Stops after this article" : ""}
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {SLEEP_OPTIONS.map((o) => {
+                    const on = sleepValue === o.value;
+                    return (
+                      <button
+                        key={o.label}
+                        onClick={() => onSleep(o.value)}
+                        className={`h-8 rounded-full px-3 text-[13px] transition-colors ${
+                          on ? "bg-pill text-pill-ink" : "bg-surface text-ink-2 hover:text-ink"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <label className="mt-4 flex cursor-pointer items-center justify-between gap-4">
+                  <span>
+                    <span className="block text-[13px] font-medium">Play the next article</span>
+                    <span className="block text-[12px] text-ink-3">When one finishes, carry on with the next in your queue.</span>
+                  </span>
+                  <button
+                    role="switch"
+                    aria-checked={settings.autoplay}
+                    onClick={() => onChange({ autoplay: !settings.autoplay })}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${settings.autoplay ? "bg-pill" : "bg-ink/15"}`}
+                  >
+                    <motion.span
+                      layout
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
+                      className={`absolute top-1 size-5 rounded-full bg-surface shadow ${settings.autoplay ? "right-1" : "left-1"}`}
+                    />
+                  </button>
+                </label>
+              </section>
+
               <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                 {VOICES.map((v) => {
                   const on = settings.voice === v.name;

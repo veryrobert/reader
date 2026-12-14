@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
 import { listArticles } from "@/lib/articles";
+import { readState } from "@/lib/state";
 import App from "@/components/App";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,6 @@ export default async function Home({
     ).toString();
     redirect(`/login?next=${encodeURIComponent(params ? `/?${params}` : "/")}`);
   }
-  const articles = await listArticles();
-  return <App initialArticles={articles} />;
+  const [articles, state] = await Promise.all([listArticles(), readState()]);
+  return <App initialArticles={articles} initialState={state} />;
 }

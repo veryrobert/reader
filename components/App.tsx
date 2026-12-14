@@ -1,37 +1,121 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
-import type { Article, ArticleMeta, VoiceSettings } from "@/lib/types";
+import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSettings } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "@/lib/voices";
-import { usePlayer } from "@/lib/usePlayer";
+import { localPosition, spokenIndices, usePlayer } from "@/lib/usePlayer";
 import { DEMO_ARTICLES } from "@/lib/demo";
-import Library from "./Library";
+import { downloadArticle, isDownloaded, registerOffline } from "@/lib/offline";
+import Library, { type Tab } from "./Library";
 import Reader from "./Reader";
 import Player from "./Player";
 import VoiceSheet from "./VoiceSheet";
 
 type Props = {
   initialArticles: ArticleMeta[];
+  initialState?: UserState;
   /** Public demo: sample articles, nothing saved, no Google calls. */
   demo?: boolean;
 };
 
-export default function App({ initialArticles, demo = false }: Props) {
+const emptyState: UserState = { articles: {}, feeds: [] };
+
+export default function App({ initialArticles, initialState = emptyState, demo = false }: Props) {
   const SETTINGS_KEY = demo ? "reader:demo:settings" : "reader:settings";
   const base = demo ? "/demo" : "/";
   const [articles, setArticles] = useState(initialArticles);
+  const [state, setState] = useState<UserState>(initialState);
+  const [tab, setTab] = useState<Tab>("queue");
   const [openId, setOpenId] = useState<string | null>(null);
+  const openIdRef = useRef<string | null>(null);
+  openIdRef.current = openId;
+  // When autoplay moves on, the reader follows if it was showing the finished article.
+  const follow = useRef<(from: string, to: string) => void>(() => {});
   const [open, setOpen] = useState<Article | null>(null);
   const [settings, setSettings] = useState<VoiceSettings>(DEFAULT_SETTINGS);
   const [sheet, setSheet] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [download, setDownload] = useState<{ id: string; done: number; total: number } | null>(null);
+  const [downloaded, setDownloaded] = useState<Record<string, boolean>>({});
   const cache = useRef(new Map<string, Article>());
   const libraryScroll = useRef(0);
-  const player = usePlayer(settings, demo);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const articlesRef = useRef(articles);
+  articlesRef.current = articles;
 
-  // Settings live on this device.
+  // ---- Synced reading state -------------------------------------------------
+
+  const lastSync = useRef(new Map<string, number>());
+  const pending = useRef(new Map<string, Partial<ArticleState>>());
+
+  const flush = useCallback(
+    (id: string) => {
+      const patch = pending.current.get(id);
+      if (!patch || demo) return;
+      pending.current.delete(id);
+      lastSync.current.set(id, Date.now());
+      fetch("/api/state", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, patch }),
+        keepalive: true,
+      }).catch(() => {});
+    },
+    [demo],
+  );
+
+  /** Update an article's state here at once; send it to the server now, or batched for positions. */
+  const updateArticle = useCallback(
+    (id: string, patch: Partial<ArticleState>, { soon = false } = {}) => {
+      setState((s) => ({
+        ...s,
+        articles: { ...s.articles, [id]: { ...s.articles[id], ...patch, updatedAt: new Date().toISOString() } },
+      }));
+      pending.current.set(id, { ...pending.current.get(id), ...patch });
+      const since = Date.now() - (lastSync.current.get(id) ?? 0);
+      if (!soon || since > 45_000) flush(id);
+    },
+    [flush],
+  );
+
+  // Send batched positions when the app goes to the background.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") [...pending.current.keys()].forEach(flush);
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [flush]);
+
+  // Pick up changes made on another device when you come back to the app.
+  useEffect(() => {
+    if (demo) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/state")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s: UserState | null) => s && setState((cur) => mergeState(cur, s)))
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [demo]);
+
+  /** Where to start an article: the most recent position from this or any other device. */
+  const startFor = useCallback((a: Article) => {
+    const local = localPosition(a.id);
+    const remote = stateRef.current.articles[a.id];
+    const remoteAt = remote?.updatedAt ? Date.parse(remote.updatedAt) : 0;
+    const index = remote?.pos !== undefined && remoteAt > local.at ? remote.pos : local.index;
+    const order = spokenIndices(a);
+    return order.includes(index) ? index : (order[0] ?? 0);
+  }, []);
+
+  // ---- Settings ---------------------------------------------------------------
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -39,30 +123,70 @@ export default function App({ initialArticles, demo = false }: Props) {
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const updateSettings = useCallback((next: Partial<VoiceSettings>) => {
-    setSettings((s) => {
-      const merged = { ...s, ...next };
-      try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
-      } catch {}
-      return merged;
-    });
-  }, [SETTINGS_KEY]);
+  const updateSettings = useCallback(
+    (next: Partial<VoiceSettings>) => {
+      setSettings((s) => {
+        const merged = { ...s, ...next };
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      });
+    },
+    [SETTINGS_KEY],
+  );
 
-  const loadArticle = useCallback(async (id: string) => {
-    const hit = cache.current.get(id);
-    if (hit) return hit;
-    if (demo) {
-      const a = DEMO_ARTICLES.find((d) => d.id === id);
-      if (!a) throw new Error("Not found");
+  // ---- Articles -----------------------------------------------------------------
+
+  const loadArticle = useCallback(
+    async (id: string) => {
+      const hit = cache.current.get(id);
+      if (hit) return hit;
+      if (demo) {
+        const a = DEMO_ARTICLES.find((d) => d.id === id);
+        if (!a) throw new Error("Not found");
+        return a;
+      }
+      const res = await fetch(`/api/articles/${id}`);
+      if (!res.ok) throw new Error("Couldn't open that article");
+      const a = (await res.json()) as Article;
+      cache.current.set(id, a);
       return a;
-    }
-    const res = await fetch(`/api/articles/${id}`);
-    if (!res.ok) throw new Error("Couldn't open that article");
-    const a = (await res.json()) as Article;
-    cache.current.set(id, a);
-    return a;
-  }, [demo]);
+    },
+    [demo],
+  );
+
+  // ---- Player -------------------------------------------------------------------
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const player = usePlayer(settings, {
+    demo,
+    onPosition: (a, index, progress) => {
+      const prev = stateRef.current.articles[a.id]?.progress ?? 0;
+      updateArticle(a.id, { pos: index, progress: Math.max(prev, progress) }, { soon: true });
+    },
+    onFinish: async (a) => {
+      updateArticle(a.id, { progress: 1, finishedAt: new Date().toISOString(), archived: true, pos: 0 });
+      if (!settingsRef.current.autoplay) return null;
+      // Next unarchived article below this one in the queue, else the newest one.
+      const list = articlesRef.current.filter((m) => !stateRef.current.articles[m.id]?.archived && m.id !== a.id);
+      const all = articlesRef.current;
+      const after = all.slice(all.findIndex((m) => m.id === a.id) + 1);
+      const next = after.find((m) => list.includes(m)) ?? list[0];
+      if (!next) return null;
+      try {
+        const article = await loadArticle(next.id);
+        follow.current(a.id, article.id);
+        return { article, start: startFor(article) };
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  // ---- Navigation --------------------------------------------------------------
 
   const openArticle = useCallback(
     (id: string | null, push = true) => {
@@ -87,6 +211,44 @@ export default function App({ initialArticles, demo = false }: Props) {
     [loadArticle, base],
   );
 
+  follow.current = (from, to) => {
+    if (openIdRef.current !== from) return;
+    window.history.replaceState({ a: to }, "", `${base}?a=${to}`);
+    openArticle(to, false);
+  };
+
+  const saveLink = useCallback(
+    async (url: string, { openAfter = false } = {}) => {
+      if (demo) {
+        setNotice("The demo can't save links. Everything here is sample text.");
+        return false;
+      }
+      setSaving(url);
+      setNotice("");
+      try {
+        const res = await fetch("/api/articles", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);
+        setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
+        if (openAfter) {
+          setTab("queue");
+          openArticle(json.id);
+        }
+        return true;
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : "Couldn't save that page.");
+        return false;
+      } finally {
+        setSaving(null);
+      }
+    },
+    [demo, openArticle],
+  );
+
   // Back/forward, deep links and share links.
   useEffect(() => {
     const onPop = () => {
@@ -106,31 +268,6 @@ export default function App({ initialArticles, demo = false }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const saveLink = useCallback(async (url: string) => {
-    if (demo) {
-      setNotice("The demo can't save links. Everything here is sample text.");
-      return false;
-    }
-    setSaving(url);
-    setNotice("");
-    try {
-      const res = await fetch("/api/articles", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);
-      setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
-      return true;
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't save that page.");
-      return false;
-    } finally {
-      setSaving(null);
-    }
-  }, [demo]);
-
   const removeArticle = useCallback(
     async (id: string) => {
       if (player.article?.id === id) {
@@ -138,6 +275,10 @@ export default function App({ initialArticles, demo = false }: Props) {
         player.setArticle(null);
       }
       setArticles((list) => list.filter((a) => a.id !== id));
+      setState((s) => {
+        const { [id]: _gone, ...rest } = s.articles;
+        return { ...s, articles: rest };
+      });
       openArticle(null);
       cache.current.delete(id);
       if (!demo) await fetch(`/api/articles/${id}`, { method: "DELETE" });
@@ -145,7 +286,48 @@ export default function App({ initialArticles, demo = false }: Props) {
     [openArticle, player, demo],
   );
 
+  const toggleArchive = useCallback(
+    (id: string) => {
+      const archived = !stateRef.current.articles[id]?.archived;
+      updateArticle(id, archived ? { archived } : { archived, finishedAt: undefined });
+    },
+    [updateArticle],
+  );
+
+  // ---- Highlights ----------------------------------------------------------------
+
+  const setHighlights = useCallback(
+    (id: string, highlights: Highlight[]) => updateArticle(id, { highlights }),
+    [updateArticle],
+  );
+
+  // ---- Offline -------------------------------------------------------------------
+
+  useEffect(() => {
+    if (demo) return;
+    registerOffline();
+    setDownloaded(Object.fromEntries(initialArticles.map((a) => [a.id, isDownloaded(a.id)])));
+  }, [demo, initialArticles]);
+
+  const startDownload = useCallback(async (a: Article) => {
+    setDownload({ id: a.id, done: 0, total: spokenIndices(a).length });
+    try {
+      await downloadArticle(a, settingsRef.current, (done, total) => setDownload({ id: a.id, done, total }));
+      setDownloaded((d) => ({ ...d, [a.id]: true }));
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Couldn't save that article for offline.");
+    } finally {
+      setDownload(null);
+    }
+  }, []);
+
+  // ---- Render --------------------------------------------------------------------
+
   const openMeta = articles.find((a) => a.id === openId) ?? null;
+  const counts = useMemo(() => {
+    const archived = articles.filter((a) => state.articles[a.id]?.archived).length;
+    return { queue: articles.length - archived, archive: archived, feeds: state.feeds.length };
+  }, [articles, state]);
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
@@ -156,15 +338,27 @@ export default function App({ initialArticles, demo = false }: Props) {
               key={`reader-${openId}`}
               meta={openMeta}
               article={open?.id === openId ? open : null}
+              articleState={state.articles[openId]}
               player={player}
               onBack={() => openArticle(null)}
               onDelete={removeArticle}
+              onArchive={toggleArchive}
+              onHighlights={setHighlights}
+              download={download?.id === openId ? download : null}
+              downloaded={Boolean(downloaded[openId])}
+              onDownload={startDownload}
               demo={demo}
             />
           ) : (
             <Library
               key="library"
+              tab={tab}
+              onTab={setTab}
+              counts={counts}
               articles={articles}
+              states={state.articles}
+              feeds={state.feeds}
+              onFeeds={(feeds) => setState((s) => ({ ...s, feeds }))}
               saving={saving}
               notice={notice}
               onDismissNotice={() => setNotice("")}
@@ -181,6 +375,7 @@ export default function App({ initialArticles, demo = false }: Props) {
         player={player}
         settings={settings}
         candidate={openId && open?.id === openId ? open : null}
+        startFor={startFor}
         onSpeed={(speed) => updateSettings({ speed })}
         onVoice={() => setSheet(true)}
       />
@@ -191,8 +386,20 @@ export default function App({ initialArticles, demo = false }: Props) {
         onChange={updateSettings}
         onClose={() => setSheet(false)}
         onPreview={player.preview}
+        sleep={player.sleep}
+        onSleep={player.setSleep}
         demo={demo}
       />
     </MotionConfig>
   );
+}
+
+/** Take the server's copy, keeping anything this device changed more recently. */
+function mergeState(local: UserState, remote: UserState): UserState {
+  const articles = { ...remote.articles };
+  for (const [id, mine] of Object.entries(local.articles)) {
+    const theirs = remote.articles[id];
+    if (!theirs || Date.parse(mine.updatedAt ?? "0") > Date.parse(theirs.updatedAt ?? "0")) articles[id] = mine;
+  }
+  return { articles, feeds: remote.feeds };
 }

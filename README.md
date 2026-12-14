@@ -9,6 +9,18 @@ You save a link, it pulls out the article text, and it reads it to you paragraph
 
 Both use the same 30 voice names. Audio for each paragraph is generated once and cached, so listening again costs nothing. Playback speed is applied in the browser, so it doesn't create new audio.
 
+## What it does
+
+- **Queue and archive.** New saves go in the queue. When an article finishes it moves to the archive, and the next one in the queue starts. Turn that off under "Play the next article" in the Voice sheet. The archive button in the reader moves an article either way by hand.
+- **Progress.** Each row shows how far through you are, or Finished.
+- **Synced position.** Where you stopped is saved on the server, so the phone picks up where the laptop left off. The newer of the two positions wins.
+- **Word highlight.** The word being spoken is marked, and Back 30 seconds crosses into earlier paragraphs.
+- **Sleep timer.** 15, 30 or 60 minutes, or the end of the article. The volume fades out over the last few seconds.
+- **Highlights and notes.** Select text in an article and tap Highlight. Tap a highlight to add a note or remove it. The highlighter button lists them, copies them as Markdown or downloads a `.md` file. The library has a link to export every highlight at once.
+- **Offline.** The download button in the reader saves the article and all of its audio to the phone. Audio for the voice you have selected is generated first if it doesn't exist yet. The app shell is cached too, so a downloaded article opens and plays with no signal.
+- **Feeds.** Add a blog or news site under Feeds. Reader finds its RSS or Atom feed and lists the latest posts. Tapping one saves it and opens it.
+- **Lock screen.** Play, pause, next and previous paragraph, and back 30 seconds, through the Media Session API.
+
 ## Demo
 
 https://reader.robertfarrelly.com/demo is the real app on three sample articles, open to anyone without a password. Nothing is saved, saving links is switched off, and it never calls Google. Charon and Kore on Chirp, and Kore on Gemini, play recordings kept in `public/demo/audio`. Any other voice is read by the browser's own voice.
@@ -103,19 +115,27 @@ Pushing to `main` deploys again.
 
 ## Saving from your phone (iOS Shortcut)
 
+The Shortcut sends the page as Safari has it, so sites that block servers, or sit behind your own login, still save.
+
 Create a Shortcut called **Save to Reader**:
 
-1. In its details, turn on **Show in Share Sheet** and set it to receive URLs and Safari web pages.
-2. Add **Get Contents of URL** with:
+1. In its details, turn on **Show in Share Sheet** and set it to receive **Safari web pages**.
+2. Add **Run JavaScript on Web Page** with:
+
+   ```js
+   completion({ url: location.href, html: document.documentElement.outerHTML });
+   ```
+
+3. Add **Get Contents of URL** with:
    - URL: `https://reader.robertfarrelly.com/api/articles`
    - Method: `POST`
    - Headers: `Authorization` = `Bearer YOUR_APP_TOKEN`
-   - Request Body: JSON, with key `url` and value **Shortcut Input**
-3. Add **Show Notification** with the text "Saved".
+   - Request Body: **File**, with the **JavaScript Result** from step 2
+4. Add **Show Notification** with the text "Saved".
 
-In Safari, Share → Save to Reader.
+In Safari, Share → Save to Reader. The first run asks to allow the JavaScript; allow it for all sites.
 
-For pages behind a login, a second version of the Shortcut can use **Run JavaScript on Web Page** to return `document.documentElement.outerHTML` and send it as `html` alongside `url`. Reader then uses the page as you see it.
+To save links from other apps as well, make a second Shortcut that receives URLs and sends JSON with key `url` and value **Shortcut Input**. Reader then fetches the page itself.
 
 ## Saving from a desktop browser
 
@@ -132,7 +152,10 @@ On Android, the installed app appears in the share sheet without any setup.
 - `POST /api/articles` takes `{ url, html? }`, runs Defuddle, splits the result into blocks (paragraphs, headings, quotes, list items, images) and saves `articles/{id}.json` and `meta/{id}.json`. Paragraphs over about 2,800 bytes are split at sentence boundaries to stay inside Google's request limits.
 - `GET /api/tts?id&block&provider&voice&style` returns the cached MP3 URL for one block, or generates it first. The player fetches the next two paragraphs while one is playing.
 - The player is a single `<audio>` element. A silent clip plays on your first tap so iOS lets later paragraphs play. Lock screen and headphone controls go through the Media Session API (next/previous track = next/previous paragraph).
-- Voice, speed and where you stopped in each article are kept in the browser's local storage.
+- Voice and speed are kept in the browser's local storage. Positions, progress, archive, highlights and feeds are kept in `user/state.json` in storage, through `GET` and `PATCH /api/state`. Position writes are batched to one every 45 seconds while playing, plus one when the app goes to the background.
+- `GET /api/feeds` fetches every feed and returns the latest posts. `POST` with `{ url }` adds a feed, finding it from a site's address if needed. `DELETE ?url=` removes one.
+- `GET /api/highlights` returns all highlights as Markdown; `?id=` returns one article's.
+- `public/sw.js` is a service worker. It keeps the app shell and articles you have opened, and serves downloaded audio from the phone's cache, including the byte ranges iOS asks for.
 
 ## Files
 
@@ -144,12 +167,16 @@ app/
   api/articles/          save, list, get, delete
   api/tts/route.ts       both voice engines, cached
   api/files/             serves ./.data locally
+  api/state/             positions, progress, archive, highlights
+  api/feeds/             RSS and Atom
+  api/highlights/        Markdown export
 components/
-  App.tsx                view state, URL sync, transitions
-  Library.tsx  Reader.tsx  Player.tsx  VoiceSheet.tsx
+  App.tsx                view state, URL sync, synced state, transitions
+  Library.tsx  Reader.tsx  Player.tsx  VoiceSheet.tsx  Sheet.tsx
 lib/
   extract.ts  tts.ts  storage.ts  articles.ts  auth.ts
-  usePlayer.ts           playback, prefetch, Media Session
+  state.ts  feeds.ts  highlights.ts  offline.ts
+  usePlayer.ts           playback, prefetch, sleep timer, autoplay, Media Session
   voices.ts              voice list and defaults
   demo/                  sample articles and recorded-voice lookup
 scripts/

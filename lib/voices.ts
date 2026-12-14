@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: VoiceSettings = {
   voice: "Charon",
   speed: 1,
   style: DEFAULT_STYLE,
+  autoplay: true,
 };
 
 export const SPEEDS = [0.9, 1, 1.15, 1.3, 1.5, 1.75];

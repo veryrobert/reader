@@ -16,6 +16,8 @@
   --pill-ink-2: rgb(246 245 241 / 0.56);
   --mark: rgb(23 22 21 / 0.045);
   --mark-word: rgb(23 22 21 / 0.13);
+  --hl: rgb(245 196 66 / 0.32);
+  --hl-edge: rgb(214 160 20 / 0.7);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
   color-scheme: light;
 }
@@ -34,6 +36,8 @@
     --pill-ink-2: rgb(15 15 14 / 0.55);
     --mark: rgb(238 236 231 / 0.05);
     --mark-word: rgb(238 236 231 / 0.18);
+    --hl: rgb(245 196 66 / 0.24);
+    --hl-edge: rgb(245 196 66 / 0.6);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }

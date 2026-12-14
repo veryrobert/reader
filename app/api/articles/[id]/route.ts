@@ -1,5 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { deleteArticle, getArticle } from "@/lib/articles";
+import { patchArticle } from "@/lib/state";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,6 @@ export async function GET(req: Request, { params }: Ctx) {
 export async function DELETE(req: Request, { params }: Ctx) {
   if (!(await isAuthed(req))) return unauthorized();
   const { id } = await params;
-  await deleteArticle(id);
+  await Promise.all([deleteArticle(id), patchArticle(id, null)]);
   return new Response(null, { status: 204 });
 }

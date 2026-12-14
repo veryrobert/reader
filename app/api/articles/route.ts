@@ -16,13 +16,17 @@ export async function POST(req: Request) {
 
   let url = "";
   let html: string | undefined;
-  const type = req.headers.get("content-type") ?? "";
-  if (type.includes("application/json")) {
-    const body = (await req.json().catch(() => ({}))) as { url?: string; html?: string };
+  // The Shortcut may send JSON under any content type, so try JSON first.
+  const text = await req.text();
+  let body: { url?: string; html?: string } | null = null;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object") body = parsed;
+  } catch {}
+  if (body) {
     url = body.url ?? "";
-    html = body.html;
+    html = typeof body.html === "string" && body.html.length > 200 ? body.html : undefined;
   } else {
-    const text = await req.text();
     url = text.match(/https?:\/\/\S+/)?.[0] ?? "";
   }
 

@@ -33,4 +33,40 @@ export type VoiceSettings = {
   voice: string;
   speed: number;
   style: string;
+  autoplay: boolean; // carry on to the next article in the queue
+};
+
+export type Highlight = {
+  id: string;
+  block: number;
+  start: number; // character offsets within the block's text
+  end: number;
+  text: string;
+  note?: string;
+  createdAt: string;
+};
+
+export type ArticleState = {
+  pos?: number; // block index to resume from
+  progress?: number; // 0–1, share of spoken blocks reached
+  archived?: boolean;
+  finishedAt?: string;
+  highlights?: Highlight[];
+  updatedAt?: string;
+};
+
+export type Feed = { url: string; title: string; site?: string; addedAt: string };
+
+export type FeedItem = {
+  feed: string; // feed url
+  feedTitle: string;
+  title: string;
+  url: string;
+  published?: string;
+  summary?: string;
+};
+
+export type UserState = {
+  articles: Record<string, ArticleState>;
+  feeds: Feed[];
 };

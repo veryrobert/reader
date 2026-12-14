@@ -14,6 +14,7 @@ export async function save(
   pathname: string,
   body: string | Buffer,
   contentType: string,
+  cacheSeconds = 60 * 60 * 24 * 365,
 ): Promise<Stored> {
   if (useBlob()) {
     const blob = await put(pathname, body, {
@@ -21,7 +22,7 @@ export async function save(
       contentType,
       addRandomSuffix: false,
       allowOverwrite: true,
-      cacheControlMaxAge: 60 * 60 * 24 * 365,
+      cacheControlMaxAge: cacheSeconds,
     });
     return { pathname: blob.pathname, url: blob.url };
   }
@@ -60,6 +61,26 @@ export async function readText(pathname: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+const knownUrls = new Map<string, string>();
+
+/** Read a file that changes often, skipping the CDN cache. */
+export async function readFresh(pathname: string): Promise<string | null> {
+  if (!useBlob()) return readText(pathname);
+  let url = knownUrls.get(pathname);
+  if (!url) {
+    const found = await find(pathname);
+    if (!found) return null;
+    url = found.url;
+    knownUrls.set(pathname, url);
+  }
+  const res = await fetch(`${url}?cache=0&t=${Date.now()}`, { cache: "no-store" });
+  if (res.status === 404) {
+    knownUrls.delete(pathname);
+    return null;
+  }
+  return res.ok ? res.text() : null;
 }
 
 /** Read an item already returned by listPaths without another lookup. */

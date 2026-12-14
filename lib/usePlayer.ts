@@ -5,24 +5,28 @@ import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
 import { SAMPLE_TEXT } from "./voices";
 import { wordAt, wordAtChar, wordTimeline } from "./words";
+import { ttsPath } from "./offline";
 
 export type Status = "idle" | "loading" | "playing" | "paused" | "error";
 
 const posKey = (id: string) => `reader:pos:${id}`;
 
-export function savedPosition(id: string): number {
+/** Where you got to in an article on this device, and when. */
+export function localPosition(id: string): { index: number; at: number } {
   try {
-    const v = localStorage.getItem(posKey(id));
-    return v ? Number(v) : -1;
+    const [i, t] = (localStorage.getItem(posKey(id)) ?? "").split("|");
+    return i ? { index: Number(i), at: Number(t) || 0 } : { index: -1, at: 0 };
   } catch {
-    return -1;
+    return { index: -1, at: 0 };
   }
 }
+
+export const savedPosition = (id: string) => localPosition(id).index;
 
 function storePosition(id: string, index: number) {
   try {
     if (index < 0) localStorage.removeItem(posKey(id));
-    else localStorage.setItem(posKey(id), String(index));
+    else localStorage.setItem(posKey(id), `${index}|${Date.now()}`);
   } catch {}
 }
 
@@ -50,7 +54,17 @@ const stopSpeaking = () => {
 };
 
 /** In demo mode, audio comes from pre-made recordings in /public/demo/audio and the browser's voice. */
-export function usePlayer(settings: VoiceSettings, demo = false) {
+export type SleepMode = { kind: "off" } | { kind: "time"; until: number } | { kind: "end" };
+
+export type PlayerOptions = {
+  demo?: boolean;
+  /** Called when the paragraph being read changes. */
+  onPosition?: (a: Article, index: number, progress: number) => void;
+  /** Called when an article ends. Return the next article to play it straight on. */
+  onFinish?: (a: Article) => Promise<{ article: Article; start: number } | null>;
+};
+
+export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, onFinish }: PlayerOptions = {}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [article, setArticle] = useState<Article | null>(null);
   const [index, setIndex] = useState(-1);
@@ -58,6 +72,11 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
   const [error, setError] = useState("");
   const [word, setWord] = useState(-1);
   const durations = useRef(new Map<string, number>());
+  const [sleep, setSleepState] = useState<SleepMode>({ kind: "off" });
+  const sleepRef = useRef<SleepMode>(sleep);
+  sleepRef.current = sleep;
+  const callbacks = useRef({ onPosition, onFinish });
+  callbacks.current = { onPosition, onFinish };
   const timeline = useRef<number[]>([]);
   const urls = useRef(new Map<string, Promise<string | null>>());
   const run = useRef(0);
@@ -88,14 +107,7 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
       urls.current.set(key, p);
     }
     if (!p) {
-      const q = new URLSearchParams({
-        id: a.id,
-        block: String(i),
-        provider: s.provider,
-        voice: s.voice,
-      });
-      if (s.provider === "gemini") q.set("style", s.style);
-      p = fetch(`/api/tts?${q}`).then(async (r) => {
+      p = fetch(ttsPath(a.id, i, s)).then(async (r) => {
         const json = await r.json().catch(() => ({}));
         if (!r.ok || !json.url) throw new Error(json.error || "Couldn't load audio");
         return json.url as string;
@@ -136,6 +148,7 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
       setError("");
       setStatus("loading");
       storePosition(a.id, i);
+      callbacks.current.onPosition?.(a, i, (order.indexOf(i) + 1) / order.length);
 
       const s = state.current.settings;
       try {
@@ -184,6 +197,9 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     [urlFor],
   );
 
+  const playAtRef = useRef(playAt);
+  playAtRef.current = playAt;
+
   const step = useCallback(
     (dir: 1 | -1) => {
       const { article: a, index: i } = state.current;
@@ -197,6 +213,13 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
           setStatus("idle");
           setIndex(-1);
           storePosition(a.id, -1);
+          const stopHere = sleepRef.current.kind === "end";
+          if (stopHere) setSleepState({ kind: "off" });
+          const token = run.current;
+          callbacks.current.onFinish?.(a).then((nextUp) => {
+            if (!nextUp || stopHere || token !== run.current) return;
+            playAtRef.current(nextUp.article, nextUp.start);
+          });
         }
         return;
       }
@@ -320,6 +343,33 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     return () => cancelAnimationFrame(frame);
   }, [status, index]);
 
+  // Sleep timer: fade out and pause when the time is up.
+  useEffect(() => {
+    if (sleep.kind !== "time") return;
+    const id = setInterval(() => {
+      const left = sleep.until - Date.now();
+      const audio = audioRef.current;
+      if (audio && left < 8000 && left > 0) audio.volume = Math.max(0, left / 8000);
+      if (left <= 0) {
+        clearInterval(id);
+        run.current++;
+        stopSpeaking();
+        audio?.pause();
+        if (audio) audio.volume = 1;
+        setStatus((s) => (s === "playing" || s === "loading" ? "paused" : s));
+        setSleepState({ kind: "off" });
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [sleep]);
+
+  const setSleep = useCallback((minutes: number | "end" | "off") => {
+    if (audioRef.current) audioRef.current.volume = 1;
+    if (minutes === "off") setSleepState({ kind: "off" });
+    else if (minutes === "end") setSleepState({ kind: "end" });
+    else setSleepState({ kind: "time", until: Date.now() + minutes * 60_000 });
+  }, []);
+
   // Speed changes apply straight away.
   useEffect(() => {
     const audio = audioRef.current;
@@ -417,6 +467,8 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     article,
     index,
     word,
+    sleep,
+    setSleep,
     status,
     error,
     progress,
