@@ -56,3 +56,6 @@ export const DEFAULT_SETTINGS: VoiceSettings = {
 };
 
 export const SPEEDS = [0.9, 1, 1.15, 1.3, 1.5, 1.75];
+
+export const SAMPLE_TEXT =
+  "The river was low that summer, and the stones along the bank had turned pale in the sun. Nobody in the village could remember it looking quite like this.";

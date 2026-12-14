@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Loader2, Play } from "lucide-react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
+import { isRecorded } from "@/lib/demo";
 
 type Props = {
   open: boolean;
@@ -12,9 +13,10 @@ type Props = {
   onChange: (s: Partial<VoiceSettings>) => void;
   onClose: () => void;
   onPreview: (s: VoiceSettings) => Promise<void>;
+  demo?: boolean;
 };
 
-export default function VoiceSheet({ open, settings, onChange, onClose, onPreview }: Props) {
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, demo = false }: Props) {
   const [style, setStyle] = useState(settings.style);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
@@ -110,6 +112,13 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                   className="mt-3 px-1 text-[13px] leading-snug text-ink-3"
                 >
                   {PROVIDERS[settings.provider].note}
+                  {demo ? (
+                    <span className="mt-1 block text-ink-2">
+                      {isRecorded({ ...settings, style })
+                        ? `${settings.voice} is recorded for the demo.`
+                        : `${settings.voice} isn't recorded for the demo, so your browser's voice reads instead. Charon and Kore on Chirp, and Kore on Gemini, are recorded.`}
+                    </span>
+                  ) : null}
                 </motion.p>
               </AnimatePresence>
             </div>

@@ -15,12 +15,13 @@ type Props = {
   onSave: (url: string) => Promise<boolean>;
   onOpen: (id: string) => void;
   playingId: string | null;
+  demo?: boolean;
 };
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 
 const Library = forwardRef<HTMLDivElement, Props>(function Library(
-  { articles, saving, notice, onDismissNotice, onSave, onOpen, playingId },
+  { articles, saving, notice, onDismissNotice, onSave, onOpen, playingId, demo = false },
   ref,
 ) {
   const [value, setValue] = useState("");
@@ -49,10 +50,19 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
     >
       <header className="flex items-baseline justify-between pt-6">
         <h1 className="title-serif text-[34px] leading-none">Reader</h1>
-        <span className="text-[13px] tabular-nums text-ink-3">
-          {articles.length} {articles.length === 1 ? "piece" : "pieces"}
-        </span>
+        {demo ? (
+          <span className="rounded-full bg-sunk px-2.5 py-1 text-[12px] font-medium text-ink-2">Demo</span>
+        ) : (
+          <span className="text-[13px] tabular-nums text-ink-3">
+            {articles.length} {articles.length === 1 ? "piece" : "pieces"}
+          </span>
+        )}
       </header>
+      {demo ? (
+        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-2">
+          A personal read-later app that reads articles aloud. These are sample articles: open one and press Listen. Nothing you do here is saved.
+        </p>
+      ) : null}
 
       <form onSubmit={submit} className="mt-8">
         <div className="flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 ring-1 ring-line transition-shadow duration-200 focus-within:shadow-float">
@@ -63,7 +73,8 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="Paste a link to save"
+            placeholder={demo ? "Saving links is off in the demo" : "Paste a link to save"}
+            disabled={demo}
             className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-ink-3"
           />
           <motion.button

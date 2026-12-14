@@ -13,12 +13,13 @@ type Props = {
   player: Player;
   onBack: () => void;
   onDelete: (id: string) => void;
+  demo?: boolean;
 };
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "long", year: "numeric" });
 
 const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
-  { meta, article, player, onBack, onDelete },
+  { meta, article, player, onBack, onDelete, demo = false },
   ref,
 ) {
   const info = article ?? meta;
@@ -84,6 +85,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             Library
           </button>
           <div className="flex items-center gap-1">
+            {demo ? null : (
             <a
               href={info.url}
               target="_blank"
@@ -93,6 +95,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             >
               <ArrowUpRight size={18} strokeWidth={1.6} />
             </a>
+            )}
             <motion.button
               layout
               onClick={() => (confirm ? onDelete(info.id) : setConfirm(true))}

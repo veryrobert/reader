@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Article, VoiceSettings } from "./types";
+import { demoAudioUrl, demoSampleUrl } from "./demo";
+import { SAMPLE_TEXT } from "./voices";
 
 export type Status = "idle" | "loading" | "playing" | "paused" | "error";
 
@@ -26,15 +28,37 @@ function storePosition(id: string, index: number) {
 export const spokenIndices = (a: Article | null) =>
   a ? a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i])) : [];
 
-export function usePlayer(settings: VoiceSettings) {
+/** Reads text aloud with the browser's own voice. Used by the demo when no recording exists. */
+function speak(text: string, rate: number, onEnd: () => void) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-GB";
+  u.rate = rate;
+  const voice = synth.getVoices().find((v) => v.lang === "en-GB") ?? synth.getVoices().find((v) => v.lang.startsWith("en"));
+  if (voice) u.voice = voice;
+  u.onend = onEnd;
+  synth.speak(u);
+  return true;
+}
+
+const stopSpeaking = () => {
+  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+};
+
+/** In demo mode, audio comes from pre-made recordings in /public/demo/audio and the browser's voice. */
+export function usePlayer(settings: VoiceSettings, demo = false) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [article, setArticle] = useState<Article | null>(null);
   const [index, setIndex] = useState(-1);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const urls = useRef(new Map<string, Promise<string>>());
+  const urls = useRef(new Map<string, Promise<string | null>>());
   const run = useRef(0);
   const previewing = useRef(false);
+  const speaking = useRef(false);
+  const stepRef = useRef<(dir: 1 | -1) => void>(() => {});
   const state = useRef({ article, index, settings });
   state.current = { article, index, settings };
 
@@ -54,6 +78,10 @@ export function usePlayer(settings: VoiceSettings) {
   const urlFor = useCallback((a: Article, i: number, s: VoiceSettings) => {
     const key = keyFor(a, i, s);
     let p = urls.current.get(key);
+    if (!p && demo) {
+      p = demoAudioUrl(a.id, i, s);
+      urls.current.set(key, p);
+    }
     if (!p) {
       const q = new URLSearchParams({
         id: a.id,
@@ -71,7 +99,7 @@ export function usePlayer(settings: VoiceSettings) {
       urls.current.set(key, p);
     }
     return p;
-  }, []);
+  }, [demo]);
 
   /** Must be called inside a tap so iOS lets later audio play. */
   const unlock = useCallback(() => {
@@ -91,6 +119,8 @@ export function usePlayer(settings: VoiceSettings) {
 
       const token = ++run.current;
       previewing.current = false;
+      speaking.current = false;
+      stopSpeaking();
       setArticle(a);
       setIndex(i);
       setError("");
@@ -101,6 +131,17 @@ export function usePlayer(settings: VoiceSettings) {
       try {
         const url = await urlFor(a, i, s);
         if (token !== run.current) return;
+        if (!url) {
+          // Demo without a recording for this voice: the browser reads it instead.
+          audio.pause();
+          speaking.current = true;
+          const ok = speak(a.blocks[i].text, s.speed, () => {
+            if (token === run.current) stepRef.current(1);
+          });
+          if (!ok) throw new Error("This browser can't read aloud");
+          setStatus("playing");
+          return;
+        }
         audio.src = url;
         audio.defaultPlaybackRate = s.speed;
         audio.playbackRate = s.speed;
@@ -139,9 +180,11 @@ export function usePlayer(settings: VoiceSettings) {
     },
     [playAt],
   );
+  stepRef.current = step;
 
   const pause = useCallback(() => {
     run.current++;
+    stopSpeaking();
     audioRef.current?.pause();
     setStatus((s) => (s === "idle" ? s : "paused"));
   }, []);
@@ -150,7 +193,7 @@ export function usePlayer(settings: VoiceSettings) {
     const audio = audioRef.current;
     const { article: a, index: i } = state.current;
     if (!audio || !a) return;
-    if (!previewing.current && audio.src && !audio.src.endsWith("/silence.mp3") && audio.currentTime > 0 && !audio.ended && i >= 0) {
+    if (!speaking.current && !previewing.current && audio.src && !audio.src.endsWith("/silence.mp3") && audio.currentTime > 0 && !audio.ended && i >= 0) {
       audio.play().then(() => setStatus("playing")).catch(() => playAt(a, i));
     } else {
       playAt(a, Math.max(0, i));
@@ -244,7 +287,21 @@ export function usePlayer(settings: VoiceSettings) {
     unlock();
     run.current++;
     previewing.current = true;
+    speaking.current = false;
+    stopSpeaking();
     setStatus((st) => (st === "playing" || st === "loading" ? "paused" : st));
+    if (demo) {
+      const url = await demoSampleUrl(s);
+      if (!url) {
+        audio.pause();
+        if (!speak(SAMPLE_TEXT, s.speed, () => {})) throw new Error("This browser can't read aloud");
+        return;
+      }
+      audio.src = url;
+      audio.playbackRate = s.speed;
+      await audio.play();
+      return;
+    }
     const q = new URLSearchParams({ sample: "1", provider: s.provider, voice: s.voice });
     if (s.provider === "gemini") q.set("style", s.style);
     const res = await fetch(`/api/tts?${q}`);
@@ -253,7 +310,7 @@ export function usePlayer(settings: VoiceSettings) {
     audio.src = json.url;
     audio.playbackRate = s.speed;
     await audio.play();
-  }, [unlock]);
+  }, [unlock, demo]);
 
   const progress = useMemo(() => {
     const order = spokenIndices(article);

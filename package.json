@@ -7,7 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "demo:audio": "node scripts/demo-audio.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

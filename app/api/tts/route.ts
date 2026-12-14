@@ -3,14 +3,12 @@ import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
 import { find, save } from "@/lib/storage";
 import { modelFor, synthesize } from "@/lib/tts";
-import { VOICES } from "@/lib/voices";
+import { SAMPLE_TEXT as SAMPLE, VOICES } from "@/lib/voices";
 import type { Provider } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const SAMPLE =
-  "The river was low that summer, and the stones along the bank had turned pale in the sun. Nobody in the village could remember it looking quite like this.";
 
 /**
  * GET /api/tts?id=ARTICLE&block=INDEX&provider=chirp|gemini&voice=NAME&style=TEXT

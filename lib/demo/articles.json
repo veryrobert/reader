@@ -1,0 +1,167 @@
+[
+ {
+  "id": "river-town",
+  "title": "The slow return of the river town",
+  "site": "The Long Field",
+  "domain": "thelongfield.example",
+  "author": "Aoife Brennan",
+  "published": "2026-12-02T09:00:00Z",
+  "image": "/demo/river-town.jpg",
+  "savedAt": "2026-12-14T09:00:00Z",
+  "url": "https://thelongfield.example/river-town",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "On the western edge of the county, a town that once emptied every autumn is filling again. The reasons are ordinary: a bus that now runs on time, a primary school that kept its doors open, and a row of shopfronts let at a rent people could afford."
+   },
+   {
+    "type": "p",
+    "text": "Nobody planned this as a revival. The council's own documents from a decade ago describe the place in the language of managed decline, with services consolidated elsewhere and the main street left to find its own level."
+   },
+   {
+    "type": "h",
+    "text": "What changed",
+    "level": 2
+   },
+   {
+    "type": "p",
+    "text": "The first sign was the bakery. It opened in a unit that had been empty for six years, and for the first winter it sold out by eleven most mornings. The owner had moved back from Manchester with two children and a plan that fitted on a single page."
+   },
+   {
+    "type": "quote",
+    "text": "We didn't come back to save anything. We came back because the house was cheap and the school was good."
+   },
+   {
+    "type": "p",
+    "text": "Others followed for similar reasons. A carpenter took the old hardware shop. A physiotherapist rented the rooms above the credit union. None of them described what they were doing as a movement, and most of them would be embarrassed to hear it called one."
+   },
+   {
+    "type": "p",
+    "text": "The bus mattered more than anyone expected. When the route was re-timed to meet the train in the county town, commuting stopped being a daily gamble. People who had left for the city started doing the sums again."
+   },
+   {
+    "type": "h",
+    "text": "What hasn't",
+    "level": 2
+   },
+   {
+    "type": "p",
+    "text": "Housing is still the limit. Most of the new arrivals bought older houses that needed work, and that supply is close to gone. Planning permission for anything new takes longer than the people waiting for it can afford to wait."
+   },
+   {
+    "type": "p",
+    "text": "The town has also become the kind of place that gets written about, which brings its own problems. Weekend visitors are welcome in the bakery and less welcome in the car park outside the school."
+   },
+   {
+    "type": "p",
+    "text": "Ask people what comes next and the answers are cautious. Nobody wants to promise a future on the strength of a few good years. But the shutters that used to stay down from October to March are up, and on a wet Tuesday in December the main street has people on it."
+   }
+  ],
+  "wordCount": 367,
+  "minutes": 2
+ },
+ {
+  "id": "good-forms",
+  "title": "Why good forms feel like nothing at all",
+  "site": "Field Notes",
+  "domain": "fieldnotes.example",
+  "author": "Tomás Hayes",
+  "published": "2026-11-20T09:00:00Z",
+  "image": "/demo/good-forms.jpg",
+  "savedAt": "2026-12-13T18:00:00Z",
+  "url": "https://fieldnotes.example/good-forms",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The best form you filled in this year is one you have already forgotten. It asked for what it needed, in the order you expected, and it told you what would happen next."
+   },
+   {
+    "type": "p",
+    "text": "That absence of friction is the result of work that the person using the service never sees. Somebody decided which questions could be dropped. Somebody else checked whether the answer to one question already existed in another system."
+   },
+   {
+    "type": "h",
+    "text": "The questions nobody asks",
+    "level": 2
+   },
+   {
+    "type": "p",
+    "text": "Most bad forms are long because nobody was given permission to remove anything. Each field has an owner somewhere, and each owner has a reason. The form becomes a record of every decision that was easier to add than to argue about."
+   },
+   {
+    "type": "p",
+    "text": "Good teams start from the other end. They ask what the service needs to know to make a decision, and they work backwards from that. Everything else has to justify its place."
+   },
+   {
+    "type": "li",
+    "text": "Ask one thing at a time when the answers change what comes next."
+   },
+   {
+    "type": "li",
+    "text": "Say why you need something before you ask for it."
+   },
+   {
+    "type": "li",
+    "text": "Tell people what happens after they press submit, and when."
+   },
+   {
+    "type": "p",
+    "text": "None of this is new. What is new is how often it is still ignored, and how much patience people have lost for services that make them do the work."
+   },
+   {
+    "type": "p",
+    "text": "A form that feels like nothing is a form where the effort has been moved from the person to the organisation. That is the whole trick, and it is harder than it sounds."
+   }
+  ],
+  "wordCount": 245,
+  "minutes": 1
+ },
+ {
+  "id": "listening",
+  "title": "Notes on listening to long-form writing",
+  "site": "Quiet Hours",
+  "domain": "quiethours.example",
+  "author": "Sinéad Walsh",
+  "published": "2026-11-02T09:00:00Z",
+  "image": "/demo/listening.jpg",
+  "savedAt": "2026-12-12T20:30:00Z",
+  "url": "https://quiethours.example/listening",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Listening to an essay is a different act from reading it. You can't skim, and you can't glance back up the page. The writer's sentences arrive in the order they were written, at the speed of a voice."
+   },
+   {
+    "type": "p",
+    "text": "That turns out to suit some writing better than others. Pieces built on argument hold up well. Pieces built on lists and tables fall apart, because the structure that made them readable on a page is invisible to the ear."
+   },
+   {
+    "type": "h",
+    "text": "The walk and the washing up",
+    "level": 2
+   },
+   {
+    "type": "p",
+    "text": "Most of my listening happens in two places: on the road out of the village in the morning, and at the sink in the evening. Neither is a place where I could read, and both are long enough for one piece."
+   },
+   {
+    "type": "p",
+    "text": "I've started saving things with that in mind. A three-thousand-word essay is a walk. A short report is the washing up. Anything longer gets split across a few days, and I've been surprised by how well that works."
+   },
+   {
+    "type": "quote",
+    "text": "A good voice doesn't perform the text. It gets out of the way."
+   },
+   {
+    "type": "p",
+    "text": "The voices have improved to the point where I notice them less than I used to. What still gives them away is emphasis: a word stressed in the wrong place, a question read as a statement. Small things, but they add up over half an hour."
+   },
+   {
+    "type": "p",
+    "text": "I still read on paper when I want to argue with something. But for the pieces I'd otherwise never get to, listening has made the difference between saving and finishing."
+   }
+  ],
+  "wordCount": 252,
+  "minutes": 1
+ }
+]

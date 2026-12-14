@@ -9,6 +9,31 @@ You save a link, it pulls out the article text, and it reads it to you paragraph
 
 Both use the same 30 voice names. Audio for each paragraph is generated once and cached, so listening again costs nothing. Playback speed is applied in the browser, so it doesn't create new audio.
 
+## Demo
+
+https://reader.robertfarrelly.com/demo is the real app on three sample articles, open to anyone without a password. Nothing is saved, saving links is switched off, and it never calls Google. Charon and Kore on Chirp, and Kore on Gemini, play recordings kept in `public/demo/audio`. Any other voice is read by the browser's own voice.
+
+The recordings are made once with your Google login, then committed:
+
+```bash
+npm run demo:audio
+```
+
+That costs a few cents at most. Run it again after changing `lib/demo/articles.json`, which holds the sample articles; it skips recordings that already exist.
+
+## Where it lives
+
+| | |
+| --- | --- |
+| Live | https://reader.robertfarrelly.com |
+| Demo | https://reader.robertfarrelly.com/demo |
+| Local | https://reader.test |
+| Code | https://github.com/veryrobert/reader (private) |
+| Hosting | Vercel, team `veryroberts-projects`, project `reader`, Hobby plan |
+| DNS | Cloudflare, `robertfarrelly.com` |
+| Voices | Google Cloud project `project-c13d02ac-5ebd-4102-9c6` |
+| Listed on | https://index.robertfarrelly.com |
+
 ## Stack
 
 - Next.js 16 (App Router), React 19, TypeScript
@@ -20,15 +45,22 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 
 ## Run it locally
 
+Reader runs alongside the other projects in `~/Sites` at https://reader.test. It is listed in `~/Sites/.local-dev/sites.config.cjs` on port 5117, Caddy proxies the `.test` name to it, and pm2 keeps the dev server running.
+
+First time:
+
 ```bash
+cd ~/Sites/reader
 npm install
-cp .env.example .env.local
-npm run dev
+gcloud auth application-default login
+gcloud auth application-default set-quota-project project-c13d02ac-5ebd-4102-9c6
+printf 'GOOGLE_PROJECT_ID=project-c13d02ac-5ebd-4102-9c6\n' > .env.local
+~/Sites/.local-dev/setup.sh
 ```
 
-Open http://localhost:3000. If `APP_TOKEN` is empty, local dev skips the password.
+After that, `pm2 restart reader` restarts it and `pm2 logs reader` shows its output. `npm run dev` on its own also works, at http://localhost:3000.
 
-Saving and reading work without Google credentials. Listening needs them (see below).
+Locally there is no password when `APP_TOKEN` is empty, and files are kept in `./.data`. Saving and reading work without Google. Listening uses your own Google login from the `gcloud` step.
 
 ## Google Cloud setup
 
@@ -46,7 +78,7 @@ Your Google organisation blocks service account keys, so the app doesn't use one
 
 ## Deploy to Vercel
 
-1. Push this folder to a GitHub repo and import it in Vercel.
+1. Push to GitHub (`veryrobert/reader`) and import the repo in Vercel.
 2. In the project, go to Storage → Create → Blob and connect it. That adds `BLOB_READ_WRITE_TOKEN` for you.
 3. Keep the project name `reader`, because Google trusts that exact name. Add these environment variables:
    ```
@@ -57,7 +89,15 @@ Your Google organisation blocks service account keys, so the app doesn't use one
    GCP_WORKLOAD_IDENTITY_POOL_ID=vercel
    GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID=vercel
    ```
-4. Deploy, open the site on your phone, sign in with `APP_TOKEN`, then use Share → Add to Home Screen.
+4. Deploy.
+5. Add the domain. In the Vercel project, go to Settings → Domains and add `reader.robertfarrelly.com`. In Cloudflare, add a DNS record for `robertfarrelly.com`:
+   - Type: `CNAME`
+   - Name: `reader`
+   - Target: the value Vercel shows for the domain
+   - Proxy status: DNS only (grey cloud), so Vercel can issue the HTTPS certificate
+6. Open https://reader.robertfarrelly.com on your phone, sign in with `APP_TOKEN`, then use Share → Add to Home Screen.
+
+Pushing to `main` deploys again.
 
 `APP_TOKEN` is your password. Make it long. Your browser stores a hash of it in a cookie that lasts about a year.
 
@@ -67,7 +107,7 @@ Create a Shortcut called **Save to Reader**:
 
 1. In its details, turn on **Show in Share Sheet** and set it to receive URLs and Safari web pages.
 2. Add **Get Contents of URL** with:
-   - URL: `https://YOUR-APP.vercel.app/api/articles`
+   - URL: `https://reader.robertfarrelly.com/api/articles`
    - Method: `POST`
    - Headers: `Authorization` = `Bearer YOUR_APP_TOKEN`
    - Request Body: JSON, with key `url` and value **Shortcut Input**
@@ -82,7 +122,7 @@ For pages behind a login, a second version of the Shortcut can use **Run JavaScr
 Add this as a bookmark:
 
 ```
-javascript:location.href='https://YOUR-APP.vercel.app/?save='+encodeURIComponent(location.href)
+javascript:location.href='https://reader.robertfarrelly.com/?save='+encodeURIComponent(location.href)
 ```
 
 On Android, the installed app appears in the share sheet without any setup.
@@ -100,6 +140,7 @@ On Android, the installed app appears in the share sheet without any setup.
 app/
   page.tsx               library (server: auth and list)
   login/page.tsx
+  demo/page.tsx          public demo, sample articles
   api/articles/          save, list, get, delete
   api/tts/route.ts       both voice engines, cached
   api/files/             serves ./.data locally
@@ -110,4 +151,7 @@ lib/
   extract.ts  tts.ts  storage.ts  articles.ts  auth.ts
   usePlayer.ts           playback, prefetch, Media Session
   voices.ts              voice list and defaults
+  demo/                  sample articles and recorded-voice lookup
+scripts/
+  demo-audio.mjs         records the demo audio
 ```
