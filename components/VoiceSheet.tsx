@@ -6,7 +6,7 @@ import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { SIZES, type Display, type Theme } from "@/lib/display";
 import VoiceCarousel from "./VoiceCarousel";
-import { DEFAULT_STYLE, PROVIDERS } from "@/lib/voices";
+import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
 
 type Props = {
@@ -57,6 +57,17 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
       setTrying((t) => (t === voice ? null : t));
     }
   };
+
+  // Get the samples either side ready, so swiping to them plays at once.
+  const warmNeighbours = (name: string) => {
+    if (demo) return;
+    const i = VOICES.findIndex((v) => v.name === name);
+    [VOICES[i - 1], VOICES[i + 1]].forEach((v) => v && warmSample({ ...settings, voice: v.name, style }));
+  };
+  useEffect(() => {
+    if (open) warmNeighbours(settings.voice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, settings.provider]);
 
   const close = () => {
     if (style !== settings.style) onChange({ style });
@@ -255,6 +266,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     // Settling on a voice also plays a short sample of it.
                     if (name !== settings.voice) onChange({ voice: name });
                     preview(name);
+                    warmNeighbours(name);
                   }}
                 />
               </div>
@@ -314,4 +326,28 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
       ) : null}
     </AnimatePresence>
   );
+}
+
+const warmed = new Set<string>();
+const held: HTMLAudioElement[] = [];
+
+/** Ask the server for a voice's sample (made once, then kept) and pull the audio into the browser's cache. */
+function warmSample(s: VoiceSettings) {
+  const q = new URLSearchParams({ sample: "1", provider: s.provider, voice: s.voice });
+  if (s.provider === "gemini") q.set("style", s.style);
+  const url = `/api/tts?${q}`;
+  if (warmed.has(url)) return;
+  warmed.add(url);
+  fetch(url)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j: { url?: string } | null) => {
+      if (!j?.url) return;
+      const a = new Audio();
+      a.preload = "auto";
+      a.src = j.url;
+      a.load();
+      held.push(a);
+      if (held.length > 6) held.shift();
+    })
+    .catch(() => warmed.delete(url));
 }
