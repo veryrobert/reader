@@ -54,7 +54,14 @@ async function bearer(): Promise<string | null> {
     return (await auth.getAccessToken()) ?? null;
   }
   const federated = vercelFederation();
-  if (federated) return tokenOf(await federated.getAccessToken());
+  if (federated) {
+    try {
+      return tokenOf(await federated.getAccessToken());
+    } catch (err) {
+      const text = err instanceof Error ? err.message : String(err);
+      throw new Error(`Couldn't sign in to Google: ${text.split(/ Enable it by visiting| If you enabled/)[0]}`);
+    }
+  }
   if (adcUnavailable) return null;
   try {
     auth ??= new GoogleAuth({ scopes: SCOPES });
@@ -123,7 +130,11 @@ export async function synthesize({ provider, voice, text, style }: SynthInput): 
   const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
   if (!res.ok) {
     const detail = await res.text();
-    throw new Error(`Google TTS ${res.status}: ${detail.slice(0, 400)}`);
+    let message = detail.slice(0, 300);
+    try {
+      message = (JSON.parse(detail) as { error?: { message?: string } }).error?.message ?? message;
+    } catch {}
+    throw new Error(`Google voice error ${res.status}: ${message.split(/ Enable it by visiting| If you enabled/)[0]}`);
   }
   const json = (await res.json()) as { audioContent?: string };
   if (!json.audioContent) throw new Error("Google TTS returned no audio");

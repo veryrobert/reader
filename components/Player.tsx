@@ -127,7 +127,7 @@ export default function Player({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-none absolute bottom-[calc(max(env(safe-area-inset-bottom),14px)+72px)] max-w-[320px] text-center text-[13px] text-ink-2"
+            className="pointer-events-none absolute bottom-[calc(max(env(safe-area-inset-bottom),14px)+76px)] line-clamp-4 max-w-[340px] break-words rounded-2xl bg-surface px-4 py-3 text-[13px] leading-snug text-ink-2 shadow-float ring-1 ring-line"
           >
             {player.error}
           </motion.p>
