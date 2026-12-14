@@ -31,7 +31,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const [tab, setTab] = useState<Tab>("queue");
   const [booting, setBooting] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 700);
+    const t = setTimeout(() => setBooting(false), 1100);
     return () => clearTimeout(t);
   }, []);
   const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
