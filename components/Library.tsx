@@ -5,6 +5,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform, type Va
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
@@ -63,6 +64,7 @@ const Library = memo(
 
   const [adding, setAdding] = useState(false);
   const [addingFeed, setAddingFeed] = useState(false);
+  useScrollChrome();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -256,7 +258,7 @@ const Library = memo(
 
       <nav
         aria-label="Library sections"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
+        className="chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
         <div className="mx-auto grid h-[52px] max-w-[520px] grid-cols-[1fr_auto_1fr] items-stretch px-2">
           <div className="flex items-stretch justify-around">{left.map(tabButton)}</div>

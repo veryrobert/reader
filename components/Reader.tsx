@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
@@ -87,50 +88,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(null);
   const swiping = useRef(false);
 
-  // While reading, the bars fade after a few seconds of stillness or when scrolling down,
-  // and come back with a touch, scrolling up, or near the top or end of the page.
-  useEffect(() => {
-    const root = document.documentElement;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let lastY = window.scrollY;
-    const show = () => {
-      root.dataset.chrome = "shown";
-      clearTimeout(timer);
-      timer = setTimeout(hide, 3500);
-    };
-    const hide = () => {
-      const y = window.scrollY;
-      const nearEnd = y + window.innerHeight > document.documentElement.scrollHeight - 160;
-      if (y < 80 || nearEnd || menuOpen.current) return show();
-      root.dataset.chrome = "hidden";
-    };
-    // Only scrolling you do yourself counts, not the page following the voice.
-    let touched = 0;
-    const onTouch = () => (touched = Date.now());
-    const onScroll = () => {
-      const y = window.scrollY;
-      if (Date.now() - touched < 1200) {
-        if (y < lastY - 12 || y < 80) show();
-        else if (y > lastY + 12) hide();
-      }
-      lastY = y;
-    };
-    window.addEventListener("touchmove", onTouch, { passive: true });
-    window.addEventListener("wheel", onTouch, { passive: true });
-    show();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("pointerdown", show, { passive: true });
-    window.addEventListener("keydown", show);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("pointerdown", show);
-      window.removeEventListener("keydown", show);
-      window.removeEventListener("touchmove", onTouch);
-      window.removeEventListener("wheel", onTouch);
-      delete root.dataset.chrome;
-    };
-  }, []);
+  useScrollChrome();
   // Which side this article came in from, when reached by swiping.
   const [enterFrom] = useState(() => takeSwipeDirection());
   const [menu, setMenu] = useState(false);

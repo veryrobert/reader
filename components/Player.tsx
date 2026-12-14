@@ -40,7 +40,7 @@ export default function Player({
   };
 
   return (
-    <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+60px)] z-40 flex justify-center px-3">
+    <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)] z-40 flex justify-center px-3">
       <AnimatePresence mode="popLayout">
         {visible ? (
           <motion.div
@@ -52,12 +52,12 @@ export default function Player({
             className="pointer-events-auto relative overflow-hidden rounded-full bg-pill text-pill-ink shadow-float"
           >
             {active ? (
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center p-1.5">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center p-1">
                 <div className="flex items-center justify-end gap-0.5">
                   <button
                     onClick={cycleSpeed}
                     aria-label="Playback speed"
-                    className="size-11 rounded-full text-[13px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
+                    className="size-10 rounded-full text-[12.5px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
                   >
                     {settings.speed}×
                   </button>
@@ -68,7 +68,7 @@ export default function Player({
                 <button
                   onClick={player.toggle}
                   aria-label={playing || busy ? "Pause" : "Play"}
-                  className="mx-1.5 grid size-12 place-items-center rounded-full bg-pill-ink text-pill transition-transform duration-150 active:scale-95"
+                  className="mx-1 grid size-10 place-items-center rounded-full bg-pill-ink text-pill transition-transform duration-150 active:scale-95"
                 >
                   <motion.span
                     key={busy ? "busy" : playing ? "pause" : "play"}
@@ -78,20 +78,20 @@ export default function Player({
                     className="grid place-items-center"
                   >
                     {busy ? (
-                      <CircleNotch size={18} className="animate-spin" />
+                      <CircleNotch size={15} className="animate-spin" />
                     ) : playing ? (
-                      <Pause size={17} weight="fill" />
+                      <Pause size={14} weight="fill" />
                     ) : (
-                      <Play size={17} weight="fill" className="translate-x-[1px]" />
+                      <Play size={14} weight="fill" className="translate-x-[1px]" />
                     )}
                   </motion.span>
                 </button>
                 <div className="flex items-center justify-start gap-0.5">
                   <IconButton label="Next paragraph" onClick={player.next}>
-                    <SkipForward size={21} weight="fill" />
+                    <SkipForward size={18} weight="fill" />
                   </IconButton>
                   <IconButton label="Sleep timer" onClick={() => setSleepMenu((v) => !v)} on={sleepOn}>
-                    <Moon size={21} weight={sleepOn ? "fill" : "regular"} />
+                    <Moon size={18} weight={sleepOn ? "fill" : "regular"} />
                   </IconButton>
                 </div>
 
@@ -110,7 +110,7 @@ export default function Player({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.15 } }}
               transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
-              className="pointer-events-auto absolute bottom-[66px] w-[220px] origin-bottom overflow-hidden rounded-2xl bg-pill p-1.5 text-pill-ink shadow-float"
+              className="pointer-events-auto absolute bottom-[56px] w-[220px] origin-bottom overflow-hidden rounded-2xl bg-pill p-1.5 text-pill-ink shadow-float"
             >
               <p className="px-3 pb-1 pt-2 text-[12px] text-pill-ink-2">
                 {player.sleep.kind === "time"
@@ -180,7 +180,7 @@ function IconButton({
     <button
       onClick={onClick}
       aria-label={label}
-      className={`grid size-11 place-items-center rounded-full transition-colors hover:text-pill-ink active:scale-95 ${
+      className={`grid size-10 place-items-center rounded-full transition-colors hover:text-pill-ink active:scale-95 ${
         on ? "text-pill-ink" : "text-pill-ink-2"
       }`}
     >
@@ -191,9 +191,9 @@ function IconButton({
 
 function Back30() {
   return (
-    <span className="relative grid size-[22px] place-items-center">
-      <ArrowCounterClockwise size={26} className="absolute -inset-[2px]" />
-      <span className="relative mt-[1px] text-[8px] font-semibold tabular-nums leading-none">30</span>
+    <span className="relative grid size-[20px] place-items-center">
+      <ArrowCounterClockwise size={23} className="absolute -inset-[1.5px]" />
+      <span className="relative mt-[1px] text-[7px] font-semibold tabular-nums leading-none">30</span>
     </span>
   );
 }
