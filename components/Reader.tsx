@@ -86,9 +86,56 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [copied, setCopied] = useState(false);
   const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(null);
   const swiping = useRef(false);
+
+  // While reading, the bars fade after a few seconds of stillness or when scrolling down,
+  // and come back with a touch, scrolling up, or near the top or end of the page.
+  useEffect(() => {
+    const root = document.documentElement;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastY = window.scrollY;
+    const show = () => {
+      root.dataset.chrome = "shown";
+      clearTimeout(timer);
+      timer = setTimeout(hide, 3500);
+    };
+    const hide = () => {
+      const y = window.scrollY;
+      const nearEnd = y + window.innerHeight > document.documentElement.scrollHeight - 160;
+      if (y < 80 || nearEnd || menuOpen.current) return show();
+      root.dataset.chrome = "hidden";
+    };
+    // Only scrolling you do yourself counts, not the page following the voice.
+    let touched = 0;
+    const onTouch = () => (touched = Date.now());
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Date.now() - touched < 1200) {
+        if (y < lastY - 12 || y < 80) show();
+        else if (y > lastY + 12) hide();
+      }
+      lastY = y;
+    };
+    window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("wheel", onTouch, { passive: true });
+    show();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointerdown", show, { passive: true });
+    window.addEventListener("keydown", show);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointerdown", show);
+      window.removeEventListener("keydown", show);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("wheel", onTouch);
+      delete root.dataset.chrome;
+    };
+  }, []);
   // Which side this article came in from, when reached by swiping.
   const [enterFrom] = useState(() => takeSwipeDirection());
   const [menu, setMenu] = useState(false);
+  const menuOpen = useRef(false);
+  menuOpen.current = menu;
   const [shared, setShared] = useState(false);
   const [lastColor, setLastColor] = useState<HlColor>("yellow");
   useEffect(() => {
@@ -267,7 +314,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       exit={{ opacity: 0, transition: { duration: 0.18 } }}
       className="pb-48"
     >
-      <nav className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
+      <nav className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
           <button
             onClick={onBack}
@@ -464,7 +511,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <nav
         aria-label="Article"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
+        className="chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
           <ToolButton
@@ -756,12 +803,10 @@ const BlockView = memo(function BlockView({
       <Words text={block.text} word={-1} ranges={ranges} links={links} onHighlightTap={onHighlightTap} />
     );
   // Plain colour changes, no transitions: a fade on every paragraph at once is costly on iPhone.
-  const tone = state === "dim" ? "text-ink-3" : "";
+  // The paragraph being read stays full strength; the others fade back a little. No box around it.
+  const tone = state === "dim" ? "text-ink/55" : "";
   const common = `relative ${tone} ${onTap ? "cursor-pointer" : ""}`;
-  const markClass =
-    state === "active"
-      ? "before:pointer-events-none before:absolute before:-inset-x-4 before:-inset-y-1.5 before:rounded-xl before:bg-mark"
-      : "";
+  const markClass = "";
 
   switch (block.type) {
     case "h":

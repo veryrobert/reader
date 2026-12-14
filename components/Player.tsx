@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowCounterClockwise, Check, CircleNotch, Moon, Pause, Play, SkipForward } from "@phosphor-icons/react";
 import type { VoiceSettings } from "@/lib/types";
@@ -40,7 +40,7 @@ export default function Player({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+60px)] z-40 flex justify-center px-3">
+    <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+60px)] z-40 flex justify-center px-3">
       <AnimatePresence mode="popLayout">
         {visible ? (
           <motion.div
@@ -95,12 +95,6 @@ export default function Player({
                   </IconButton>
                 </div>
 
-                <motion.span
-                  className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-pill-ink/50"
-                  initial={false}
-                  animate={{ scaleX: player.progress }}
-                  transition={{ type: "spring", bounce: 0, duration: 0.8 }}
-                />
               </div>
             ) : null}
           </motion.div>
@@ -201,5 +195,38 @@ function Back30() {
       <ArrowCounterClockwise size={26} className="absolute -inset-[2px]" />
       <span className="relative mt-[1px] text-[8px] font-semibold tabular-nums leading-none">30</span>
     </span>
+  );
+}
+
+/** A hairline across the very top of the screen showing how far through the article the voice is. */
+export function TopProgress({ player }: { player: PlayerState }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const active = Boolean(player.article);
+  const progressNow = player.progressNow;
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    const tick = () => {
+      if (bar.current) bar.current.style.transform = `scaleX(${progressNow()})`;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active, progressNow]);
+  return (
+    <AnimatePresence>
+      {active ? (
+        <motion.div
+          key="top-progress"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="pointer-events-none fixed inset-x-0 top-0 z-[41] h-[2px]"
+          aria-hidden
+        >
+          <div ref={bar} className="h-full w-full origin-left bg-ink/55" style={{ transform: "scaleX(0)" }} />
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }

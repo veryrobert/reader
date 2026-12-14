@@ -198,3 +198,15 @@
 html {
   background: var(--bg);
 }
+
+/* Reading: the bars fade out of the way and come back on a touch (set from the reader). */
+.chrome {
+  transition: opacity 0.45s cubic-bezier(0.33, 0, 0.2, 1);
+}
+:root[data-chrome="hidden"] .chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-chrome="hidden"] .chrome * {
+  pointer-events: none !important;
+}

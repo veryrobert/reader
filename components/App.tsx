@@ -9,7 +9,7 @@ import { DEMO_ARTICLES } from "@/lib/demo";
 import { downloadArticle, isDownloaded, registerOffline } from "@/lib/offline";
 import Library, { type Tab } from "./Library";
 import Reader, { setSwipeDirection } from "./Reader";
-import Player from "./Player";
+import Player, { TopProgress } from "./Player";
 import VoiceSheet from "./VoiceSheet";
 import Loader from "./Loader";
 import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
@@ -426,6 +426,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
+      <TopProgress player={player} />
       {/* First in the page, so it covers everything from the very first paint. */}
       <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
       <LayoutGroup>

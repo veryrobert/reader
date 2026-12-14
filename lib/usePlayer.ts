@@ -385,13 +385,52 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     return () => audio.removeEventListener("loadedmetadata", onMeta);
   }, []);
 
+  // The next paragraph's audio, fetched into the browser ahead of time.
+  const warmAudio = useRef<HTMLAudioElement | null>(null);
+  const warmNext = () => {
+    const { article: a, index: i, settings: s } = state.current;
+    if (!a) return;
+    const order = spokenIndices(a);
+    const n = order[order.indexOf(i) + 1];
+    if (n === undefined) return;
+    urlFor(a, n, s)
+      .then((u) => {
+        if (!u) return;
+        const el = new Audio();
+        el.preload = "auto";
+        el.src = u;
+        el.load();
+        warmAudio.current = el;
+        if (exactOn.current) exactTimings(a.id, n, s);
+        else alignWords(u, a.blocks[n].text);
+      })
+      .catch(() => {});
+  };
+
+  /** How far through the article the voice is right now, 0 to 1, read straight from the audio. */
+  const progressNow = useCallback((): number => {
+    const a = state.current.article;
+    const audio = audioRef.current;
+    if (!a) return 0;
+    const order = spokenIndices(a);
+    const pos = Math.max(0, order.indexOf(now.current.index));
+    const within = audio && audio.duration > 0 && !previewing.current ? Math.min(1, audio.currentTime / audio.duration) : 0;
+    return order.length ? (pos + within) / order.length : 0;
+  }, []);
+
   // Follow the spoken word while audio plays.
   useEffect(() => {
     if (status !== "playing") return;
     let frame = 0;
     let last = -2;
+    let warmed = false;
     const tick = () => {
       const audio = audioRef.current;
+      // With a few seconds of this paragraph left, load the next one's audio so it starts without a gap.
+      if (!warmed && audio && !demo && audio.duration > 0 && audio.duration - audio.currentTime < 5 * audio.playbackRate) {
+        warmed = true;
+        warmNext();
+      }
       if (audio && !speaking.current && !previewing.current && audio.duration > 0) {
         // A few hundredths ahead, so the mark lands as the word is heard rather than after.
         const t = audio.currentTime + 0.04 * audio.playbackRate;
@@ -405,6 +444,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, index]);
 
   // Sleep timer: fade out and pause when the time is up.
@@ -581,6 +621,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       index,
       words,
       wordNow,
+      progressNow,
       prefetch,
       sleep,
       setSleep,
@@ -599,7 +640,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       exact,
       setExact,
     }),
-    [article, index, words, wordNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview, exact, setExact],
+    [article, index, words, wordNow, progressNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview, exact, setExact],
   );
 }
 
