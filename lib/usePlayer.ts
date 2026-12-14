@@ -449,13 +449,14 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     const audio = audioRef.current;
     if (!audio) return;
     unlock();
-    run.current++;
+    const token = ++run.current;
     previewing.current = true;
     speaking.current = false;
     stopSpeaking();
     setStatus((st) => (st === "playing" || st === "loading" ? "paused" : st));
     if (demo) {
       const url = await demoSampleUrl(s);
+      if (token !== run.current) return;
       if (!url) {
         audio.pause();
         if (!speak(SAMPLE_TEXT, s.speed, () => {})) throw new Error("This browser can't read aloud");
@@ -471,6 +472,8 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     const res = await fetch(`/api/tts?${q}`);
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.url) throw new Error(json.error || "Couldn't load the sample");
+    // A later tap on another voice wins.
+    if (token !== run.current) return;
     audio.src = json.url;
     audio.playbackRate = s.speed;
     await audio.play();

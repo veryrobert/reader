@@ -11,7 +11,7 @@ Both use the same 30 voice names. Audio for each paragraph is generated once and
 
 ## What it does
 
-- **Queue and archive.** New saves go in the queue. When an article finishes it moves to the archive, and the next one in the queue starts. Turn that off under "Play the next article" in Settings (the button at the top of the library), which is also where you pick the voice. The archive button in the reader moves an article either way by hand.
+- **Queue and archive.** New saves go in the queue. When an article finishes it moves to the archive, and the next one in the queue starts. Turn that off under "Play the next article" in Settings (the button at the top of the library), which is also where you pick the voice: swipe through the voice cards, each named with Google's one-word description of it, and the one that settles in the middle is chosen and plays a short sample. The archive button in the reader moves an article either way by hand.
 - **Progress.** Each row shows how far through you are, or Finished.
 - **Synced position.** Where you stopped is saved on the server, so the phone picks up where the laptop left off. The newer of the two positions wins.
 - **Word highlight.** The word being spoken is marked, and Back 30 seconds crosses into earlier paragraphs. Google's voices don't give word timings, so `lib/align.ts` decodes each paragraph's audio, finds the pauses, matches them to the punctuation, and spreads the words between by length.

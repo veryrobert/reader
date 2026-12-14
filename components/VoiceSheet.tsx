@@ -5,7 +5,8 @@ import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { SIZES, type Display, type Theme } from "@/lib/display";
-import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
+import VoiceCarousel from "./VoiceCarousel";
+import { DEFAULT_STYLE, PROVIDERS } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
 
 type Props = {
@@ -40,15 +41,20 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const preview = async () => {
+  const [trying, setTrying] = useState<string | null>(null);
+  const preview = async (voice = settings.voice) => {
     setPreviewing(true);
+    setTrying(voice);
     setError("");
     try {
-      await onPreview({ ...settings, style });
+      await onPreview({ ...settings, voice, style });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't play the sample");
+      // Keep the card's wave moving for about the length of the sample.
+      await new Promise((r) => setTimeout(r, 4500));
     } finally {
       setPreviewing(false);
+      setTrying((t) => (t === voice ? null : t));
     }
   };
 
@@ -241,31 +247,16 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                 </motion.p>
               </AnimatePresence>
             
-              <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {VOICES.map((v) => {
-                  const on = settings.voice === v.name;
-                  return (
-                    <button
-                      key={v.name}
-                      onClick={() => onChange({ voice: v.name })}
-                      className={`relative flex h-11 items-center justify-between rounded-xl px-3.5 text-left text-[14px] transition-colors duration-200 ${
-                        on ? "text-pill-ink" : "text-ink hover:bg-mark"
-                      }`}
-                    >
-                      {on ? (
-                        <motion.span
-                          layoutId="voice-pill"
-                          className="absolute inset-0 rounded-xl bg-pill"
-                          transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-                        />
-                      ) : null}
-                      <span className="relative">{v.name}</span>
-                      <span className={`relative text-[11px] ${on ? "text-pill-ink-2" : "text-ink-3"}`}>
-                        {v.tone === "f" ? "F" : "M"}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="mt-4">
+                <VoiceCarousel
+                  voice={settings.voice}
+                  playing={trying}
+                  onPick={(name) => {
+                    // Settling on a voice also plays a short sample of it.
+                    if (name !== settings.voice) onChange({ voice: name });
+                    preview(name);
+                  }}
+                />
               </div>
 
               <AnimatePresence initial={false}>
@@ -305,7 +296,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               </AnimatePresence>
 
               <button
-                onClick={preview}
+                onClick={() => preview()}
                 disabled={previewing}
                 className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-pill text-[15px] font-medium text-pill-ink transition-transform active:scale-[0.98]"
               >
