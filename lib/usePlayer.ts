@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
 import { SAMPLE_TEXT } from "./voices";
+import { wordAt, wordAtChar, wordTimeline } from "./words";
 
 export type Status = "idle" | "loading" | "playing" | "paused" | "error";
 
@@ -29,7 +30,7 @@ export const spokenIndices = (a: Article | null) =>
   a ? a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i])) : [];
 
 /** Reads text aloud with the browser's own voice. Used by the demo when no recording exists. */
-function speak(text: string, rate: number, onEnd: () => void) {
+function speak(text: string, rate: number, onEnd: () => void, onWord?: (word: number) => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   const synth = window.speechSynthesis;
   synth.cancel();
@@ -39,6 +40,7 @@ function speak(text: string, rate: number, onEnd: () => void) {
   const voice = synth.getVoices().find((v) => v.lang === "en-GB") ?? synth.getVoices().find((v) => v.lang.startsWith("en"));
   if (voice) u.voice = voice;
   u.onend = onEnd;
+  if (onWord) u.onboundary = (e) => e.name === "word" && onWord(wordAtChar(text, e.charIndex + 1));
   synth.speak(u);
   return true;
 }
@@ -54,6 +56,9 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
   const [index, setIndex] = useState(-1);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
+  const [word, setWord] = useState(-1);
+  const durations = useRef(new Map<string, number>());
+  const timeline = useRef<number[]>([]);
   const urls = useRef(new Map<string, Promise<string | null>>());
   const run = useRef(0);
   const previewing = useRef(false);
@@ -108,9 +113,12 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     audio.src = "/silence.mp3";
     audio.play().catch(() => {});
   }, []);
+  const unlockRef = useRef(unlock);
+  unlockRef.current = unlock;
 
+  /** Plays block i. With fromEnd, starts that many seconds before the block's end. */
   const playAt = useCallback(
-    async (a: Article, i: number) => {
+    async (a: Article, i: number, fromEnd?: number) => {
       const audio = audioRef.current;
       if (!audio) return;
       const order = spokenIndices(a);
@@ -123,6 +131,8 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
       stopSpeaking();
       setArticle(a);
       setIndex(i);
+      setWord(-1);
+      timeline.current = wordTimeline(a.blocks[i].text);
       setError("");
       setStatus("loading");
       storePosition(a.id, i);
@@ -135,9 +145,14 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
           // Demo without a recording for this voice: the browser reads it instead.
           audio.pause();
           speaking.current = true;
-          const ok = speak(a.blocks[i].text, s.speed, () => {
-            if (token === run.current) stepRef.current(1);
-          });
+          const ok = speak(
+            a.blocks[i].text,
+            s.speed,
+            () => {
+              if (token === run.current) stepRef.current(1);
+            },
+            (w) => token === run.current && setWord(w),
+          );
           if (!ok) throw new Error("This browser can't read aloud");
           setStatus("playing");
           return;
@@ -145,6 +160,15 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
         audio.src = url;
         audio.defaultPlaybackRate = s.speed;
         audio.playbackRate = s.speed;
+        if (fromEnd !== undefined) {
+          await new Promise<void>((resolve) => {
+            if (audio.readyState >= 1) return resolve();
+            audio.addEventListener("loadedmetadata", () => resolve(), { once: true });
+            audio.load();
+          });
+          if (token !== run.current) return;
+          audio.currentTime = Math.max(0, audio.duration - fromEnd);
+        }
         await audio.play();
         if (token !== run.current) return;
         setStatus("playing");
@@ -181,6 +205,35 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     [playAt],
   );
   stepRef.current = step;
+
+  /** Skip back by time, crossing into earlier paragraphs when needed. */
+  const back = useCallback(
+    (seconds = 30) => {
+      const audio = audioRef.current;
+      const { article: a, index: i } = state.current;
+      if (!audio || !a || i < 0) return;
+      unlockRef.current();
+      const speed = state.current.settings.speed;
+      if (!speaking.current && audio.currentTime >= seconds * speed) {
+        audio.currentTime -= seconds * speed;
+        if (audio.paused) audio.play().then(() => setStatus("playing")).catch(() => {});
+        return;
+      }
+      // Seconds of listening map to more audio time at higher speeds.
+      let remaining = seconds * speed - (speaking.current ? 0 : audio.currentTime);
+      const order = spokenIndices(a);
+      let pos = order.indexOf(i) - 1;
+      if (pos < 0) return void playAt(a, order[0]);
+      while (pos > 0) {
+        const d = durations.current.get(`${a.id}|${order[pos]}`);
+        if (d === undefined || remaining <= d) break;
+        remaining -= d;
+        pos--;
+      }
+      playAt(a, order[pos], remaining);
+    },
+    [playAt],
+  );
 
   const pause = useCallback(() => {
     run.current++;
@@ -233,6 +286,40 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     return () => audio.removeEventListener("ended", onEnded);
   }, [step]);
 
+  // Remember each paragraph's length, for skipping back across paragraphs.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onMeta = () => {
+      const { article: a, index: i } = state.current;
+      if (a && i >= 0 && !previewing.current && Number.isFinite(audio.duration)) {
+        durations.current.set(`${a.id}|${i}`, audio.duration);
+      }
+    };
+    audio.addEventListener("loadedmetadata", onMeta);
+    return () => audio.removeEventListener("loadedmetadata", onMeta);
+  }, []);
+
+  // Follow the spoken word while audio plays.
+  useEffect(() => {
+    if (status !== "playing") return;
+    let frame = 0;
+    let last = -2;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio && !speaking.current && !previewing.current && audio.duration > 0) {
+        const w = wordAt(timeline.current, audio.currentTime / audio.duration);
+        if (w !== last) {
+          last = w;
+          setWord(w);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [status, index]);
+
   // Speed changes apply straight away.
   useEffect(() => {
     const audio = audioRef.current;
@@ -267,12 +354,15 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     ms.setActionHandler("pause", () => pause());
     ms.setActionHandler("nexttrack", () => step(1));
     ms.setActionHandler("previoustrack", () => step(-1));
+    try {
+      ms.setActionHandler("seekbackward", () => back(30));
+    } catch {}
     return () => {
-      (["play", "pause", "nexttrack", "previoustrack"] as const).forEach((a) =>
+      (["play", "pause", "nexttrack", "previoustrack", "seekbackward"] as const).forEach((a) =>
         ms.setActionHandler(a, null),
       );
     };
-  }, [article, resume, pause, step]);
+  }, [article, resume, pause, step, back]);
 
   useEffect(() => {
     if ("mediaSession" in navigator) {
@@ -326,6 +416,7 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
   return {
     article,
     index,
+    word,
     status,
     error,
     progress,
@@ -335,6 +426,7 @@ export function usePlayer(settings: VoiceSettings, demo = false) {
     pause,
     next: () => step(1),
     prev: () => step(-1),
+    back,
     preview,
     setArticle,
   };

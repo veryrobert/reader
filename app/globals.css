@@ -15,6 +15,7 @@
   --pill-ink: #f6f5f1;
   --pill-ink-2: rgb(246 245 241 / 0.56);
   --mark: rgb(23 22 21 / 0.045);
+  --mark-word: rgb(23 22 21 / 0.13);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
   color-scheme: light;
 }
@@ -32,6 +33,7 @@
     --pill-ink: #0f0f0e;
     --pill-ink-2: rgb(15 15 14 / 0.55);
     --mark: rgb(238 236 231 / 0.05);
+    --mark-word: rgb(238 236 231 / 0.18);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
@@ -49,6 +51,7 @@
   --color-pill-ink: var(--pill-ink);
   --color-pill-ink-2: var(--pill-ink-2);
   --color-mark: var(--mark);
+  --color-mark-word: var(--mark-word);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Newsreader Variable", ui-serif, Georgia, serif;
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);

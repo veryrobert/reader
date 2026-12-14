@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronLeft, Trash2 } from "lucide-react";
 import Favicon from "./Favicon";
 import type { Article, ArticleMeta, Block } from "@/lib/types";
 import type { Player } from "@/lib/usePlayer";
+import { tokenize } from "@/lib/words";
 
 type Props = {
   meta: ArticleMeta | null;
@@ -157,6 +158,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                     blockRefs.current[i] = el;
                   }}
                   state={active < 0 ? "rest" : i === active ? "active" : "dim"}
+                  word={i === active ? player.word : -1}
                   onTap={b.type === "img" ? undefined : () => player.listen(article, i)}
                 />
               ),
@@ -173,10 +175,35 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 type BlockProps = {
   block: Block;
   state: "rest" | "active" | "dim";
+  word?: number;
   onTap?: () => void;
 };
 
-const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block, state, onTap }, ref) {
+/** The paragraph's text, with the word being spoken marked. */
+function Words({ text, word }: { text: string; word: number }) {
+  if (word < 0) return <>{text}</>;
+  return (
+    <>
+      {tokenize(text).map((t, k) =>
+        t.word < 0 ? (
+          t.text
+        ) : (
+          <span
+            key={k}
+            className={`-mx-[2px] rounded-[5px] px-[2px] transition-colors duration-150 ${
+              t.word === word ? "bg-mark-word" : "bg-transparent"
+            }`}
+          >
+            {t.text}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block, state, word = -1, onTap }, ref) {
+  const content = state === "active" ? <Words text={block.text} word={word} /> : block.text;
   const tone = state === "dim" ? "opacity-[0.42]" : "opacity-100";
   const common = `relative transition-[opacity,background-color] duration-500 ease-out-soft ${tone} ${
     onTap ? "cursor-pointer" : ""
@@ -192,7 +219,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block
           onClick={onTap}
           className={`${common} ${markClass} title-serif mb-4 mt-12 text-[26px] leading-[1.2]`}
         >
-          {block.text}
+          {content}
         </h2>
       );
     case "quote":
@@ -202,7 +229,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block
           onClick={onTap}
           className={`${common} ${markClass} my-7 border-l border-ink/20 pl-5 italic text-ink-2`}
         >
-          {block.text}
+          {content}
         </blockquote>
       );
     case "li":
@@ -212,7 +239,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block
           onClick={onTap}
           className={`${common} ${markClass} mb-3 pl-6 after:absolute after:left-1 after:top-[0.78em] after:size-[5px] after:rounded-full after:bg-ink-3`}
         >
-          {block.text}
+          {content}
         </p>
       );
     case "pre":
@@ -239,7 +266,7 @@ const BlockView = forwardRef<HTMLElement, BlockProps>(function BlockView({ block
           onClick={onTap}
           className={`${common} ${markClass} mb-6`}
         >
-          {block.text}
+          {content}
         </p>
       );
   }

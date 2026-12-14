@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, Loader2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { AudioLines, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { Article, VoiceSettings } from "@/lib/types";
 import type { Player as PlayerState } from "@/lib/usePlayer";
 import { SPEEDS } from "@/lib/voices";
@@ -79,6 +79,9 @@ export default function Player({
                 >
                   {settings.speed}×
                 </button>
+                <IconButton label="Back 30 seconds" onClick={() => player.back(30)}>
+                  <Back30 />
+                </IconButton>
                 <IconButton label="Previous paragraph" onClick={player.prev}>
                   <SkipBack size={17} fill="currentColor" strokeWidth={1.6} />
                 </IconButton>
@@ -154,5 +157,14 @@ function IconButton({
     >
       {children}
     </button>
+  );
+}
+
+function Back30() {
+  return (
+    <span className="relative grid size-[22px] place-items-center">
+      <RotateCcw size={22} strokeWidth={1.5} className="absolute inset-0" />
+      <span className="relative mt-[1px] text-[8px] font-semibold tabular-nums leading-none">30</span>
+    </span>
   );
 }
