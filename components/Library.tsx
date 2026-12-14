@@ -83,6 +83,11 @@ const Library = forwardRef<HTMLDivElement, Props>(function Library(
           </motion.button>
         </div>
       </form>
+      {demo ? (
+        <p className="mt-3 px-5 text-[13px] leading-snug text-ink-3">
+          The live app reads with Google’s Chirp 3 HD and Gemini voices. The demo plays recordings of a few of them, and your browser’s voice for the rest.
+        </p>
+      ) : null}
 
       <AnimatePresence initial={false}>
         {notice ? (
