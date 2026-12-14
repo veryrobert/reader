@@ -28,16 +28,20 @@ async function readLegacy(): Promise<UserState> {
   }
 }
 
-async function readAll<T>(prefix: string): Promise<{ key: string; value: T }[]> {
+async function readAll<T>(prefix: string, { strict = false } = {}): Promise<{ key: string; value: T }[]> {
   const files = await listPaths(prefix);
   const out = await Promise.all(
     files.map(async (f) => {
-      // Straight from storage rather than a cached copy: these files change.
-      const raw = f.url.startsWith("http")
+      // Straight from storage rather than a cached copy: these files change. One retry through the
+      // ordinary address if the uncached read fails.
+      let raw = f.url.startsWith("http")
         ? await fetch(`${f.url}?cache=0&t=${Date.now()}`, { cache: "no-store" })
             .then((r) => (r.ok ? r.text() : null))
             .catch(() => null)
-        : await readStored(f).catch(() => null);
+        : null;
+      if (raw === null) raw = await readStored(f).catch(() => null);
+      // A feed that can't be read is an error, not a feed that's gone: the app keeps what it has.
+      if (raw === null && strict) throw new Error(`Couldn't read ${f.pathname}`);
       try {
         return raw ? { key: f.pathname.slice(prefix.length).replace(/\.json$/, ""), value: JSON.parse(raw) as T } : null;
       } catch {
@@ -49,7 +53,7 @@ async function readAll<T>(prefix: string): Promise<{ key: string; value: T }[]> 
 }
 
 export async function readFeeds(): Promise<Feed[]> {
-  const [files, legacy, removed] = await Promise.all([readAll<Feed>(FEEDS), readLegacy(), readRemovedFeeds()]);
+  const [files, legacy, removed] = await Promise.all([readAll<Feed>(FEEDS, { strict: true }), readLegacy(), readRemovedFeeds()]);
   const byUrl = new Map<string, Feed>();
   for (const f of legacy.feeds) if (!removed.has(f.url)) byUrl.set(f.url, f);
   for (const { value } of files) byUrl.set(value.url, value);
@@ -91,7 +95,7 @@ export async function removeFeed(url: string) {
 }
 
 async function readRemovedFeeds(): Promise<Set<string>> {
-  const files = await readAll<{ url: string }>(REMOVED);
+  const files = await readAll<{ url: string }>(REMOVED, { strict: true });
   return new Set(files.map((f) => f.value.url));
 }
 

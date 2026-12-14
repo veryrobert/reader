@@ -110,20 +110,26 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [flush]);
 
-  // Pick up changes made on another device when you come back to the app.
+  // Fetch the state when the app starts, since the page may have opened from the saved offline copy,
+  // and again when you come back to it, to pick up changes made on another device.
   useEffect(() => {
     if (demo) return;
-    let last = Date.now();
+    let last = 0;
     const refresh = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 30_000) return;
+      if (document.visibilityState !== "visible" || Date.now() - last < 15_000) return;
       last = Date.now();
       fetch("/api/state")
         .then((r) => (r.ok ? r.json() : null))
         .then((s: UserState | null) => s && setState((cur) => mergeState(cur, s)))
         .catch(() => {});
     };
+    refresh();
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
   }, [demo]);
 
   /** Where to start an article: the most recent position from this or any other device. */
@@ -506,5 +512,8 @@ function mergeState(local: UserState, remote: UserState): UserState {
     const theirs = remote.articles[id];
     if (!theirs || Date.parse(mine.updatedAt ?? "0") > Date.parse(theirs.updatedAt ?? "0")) articles[id] = mine;
   }
-  return { articles, feeds: remote.feeds };
+  // A feed added on this device in the last few minutes stays even if the server's list hasn't caught up.
+  const known = new Set(remote.feeds.map((f) => f.url));
+  const recent = local.feeds.filter((f) => !known.has(f.url) && Date.now() - Date.parse(f.addedAt ?? "0") < 10 * 60_000);
+  return { articles, feeds: [...remote.feeds, ...recent] };
 }
