@@ -42,6 +42,6 @@ export async function POST(req: Request) {
     return Response.json(meta, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn't save that page.";
-    return Response.json({ error: message }, { status: 502 });
+    return Response.json({ error: message }, { status: 422 });
   }
 }

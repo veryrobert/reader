@@ -119,8 +119,8 @@ export default function App({ initialArticles, demo = false }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Couldn't save that page.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);
       setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
       return true;
     } catch (err) {

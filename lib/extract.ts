@@ -9,13 +9,37 @@ const UA =
 // Google TTS limits: 5,000 bytes for Chirp, 4,000 for Gemini. Keep blocks well under.
 const MAX_BYTES = 2800;
 
-export async function fetchPage(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml" },
-    redirect: "follow",
-  });
+const HEADERS = {
+  "user-agent": UA,
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "en-GB,en;q=0.9",
+};
+
+async function direct(url: string): Promise<string> {
+  const res = await fetch(url, { headers: HEADERS, redirect: "follow" });
   if (!res.ok) throw new Error(`The page returned ${res.status}`);
   return res.text();
+}
+
+/**
+ * Some sites turn away requests from servers. Jina Reader (r.jina.ai) loads the page
+ * in a real browser and hands back its HTML, which Defuddle then cleans as usual.
+ */
+async function viaReader(url: string): Promise<string> {
+  const res = await fetch(`https://r.jina.ai/${url}`, {
+    headers: { "x-return-format": "html", accept: "text/html" },
+  });
+  if (!res.ok) throw new Error(`The page couldn't be loaded (${res.status})`);
+  return res.text();
+}
+
+export async function fetchPage(url: string, preferReader = false): Promise<string> {
+  if (preferReader) return viaReader(url);
+  try {
+    return await direct(url);
+  } catch {
+    return viaReader(url);
+  }
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -94,14 +118,36 @@ function toBlocks(html: string, baseUrl: string): Block[] {
   return blocks;
 }
 
+function absolute(value: string | undefined, base: string) {
+  if (!value) return undefined;
+  try {
+    return new URL(value, base).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function newId() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export async function extract(url: string, providedHtml?: string): Promise<Article> {
-  const html = providedHtml || (await fetchPage(url));
-  const result = await Defuddle(html, url);
-  const blocks = toBlocks(result.content ?? "", url);
+  let html = providedHtml || (await fetchPage(url));
+  let result = await Defuddle(html, url);
+  let blocks = toBlocks(result.content ?? "", url);
+
+  // A page that loaded but had nothing readable (a bot check, a script-only page): try the reader.
+  if (!providedHtml && blocks.filter((b) => b.type !== "img").length < 2) {
+    try {
+      html = await fetchPage(url, true);
+      const retry = await Defuddle(html, url);
+      const retryBlocks = toBlocks(retry.content ?? "", url);
+      if (retryBlocks.length > blocks.length) {
+        result = retry;
+        blocks = retryBlocks;
+      }
+    } catch {}
+  }
 
   // Drop a leading heading that repeats the title.
   const title = clean(result.title || "") || new URL(url).hostname;
@@ -121,8 +167,8 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
     domain,
     author: clean(result.author || "") || undefined,
     published: result.published || undefined,
-    image: result.image || undefined,
-    favicon: result.favicon || undefined,
+    image: absolute(result.image, url),
+    favicon: absolute(result.favicon, url),
     description: clean(result.description || "") || undefined,
     wordCount,
     minutes: Math.max(1, Math.round(wordCount / 230)),

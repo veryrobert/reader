@@ -58,6 +58,6 @@ export async function GET(req: Request) {
     return Response.json({ url: stored.url, cached: false });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn't generate audio";
-    return Response.json({ error: message }, { status: 502 });
+    return Response.json({ error: message }, { status: 500 });
   }
 }
