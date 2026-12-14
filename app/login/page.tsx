@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import PasswordField from "@/components/PasswordField";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +15,8 @@ export default async function Login({
         <p className="title-serif text-[40px] leading-none">Reader</p>
         <p className="mt-3 text-[15px] text-ink-2">Enter your password to open your library.</p>
         <input type="hidden" name="next" value={next ?? "/"} />
-        <div className="mt-8 flex items-center gap-2 rounded-full bg-surface p-1.5 pl-5 shadow-float ring-1 ring-line">
-          <input
-            name="token"
-            type="password"
-            autoFocus
-            autoComplete="current-password"
-            placeholder="Password"
-            className="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none placeholder:text-ink-3"
-          />
+        <div className="mt-8 flex items-center gap-1 rounded-full bg-surface p-1.5 pl-5 shadow-float ring-1 ring-line">
+          <PasswordField />
           <button
             aria-label="Sign in"
             className="grid size-10 place-items-center rounded-full bg-pill text-pill-ink transition-transform duration-150 active:scale-95"
