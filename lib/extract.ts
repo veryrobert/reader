@@ -45,7 +45,7 @@ export async function fetchPage(url: string, preferReader = false): Promise<stri
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 
-function splitLong(text: string): string[] {
+export function splitLong(text: string): string[] {
   if (bytes(text) <= MAX_BYTES) return [text];
   const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [text];
   const out: string[] = [];

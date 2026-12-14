@@ -193,3 +193,8 @@
 :root[data-theme="dark"] {
   --launch: #000000;
 }
+
+/* Unlayered, so it takes over from the black first-paint colour in the page head once this file has loaded. */
+html {
+  background: var(--bg);
+}

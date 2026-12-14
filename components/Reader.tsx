@@ -156,7 +156,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [fetchedLinks, setFetchedLinks] = useState<Record<number, Link[]>>({});
   useEffect(() => {
     setFetchedLinks({});
-    if (!article || demo || article.blocks.some((b) => b.links)) return;
+    if (!article || demo || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
     let gone = false;
     fetch(`/api/articles/${article.id}/links`)
       .then((r) => (r.ok ? r.json() : null))
@@ -222,6 +222,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const share = async () => {
     if (!info) return;
     try {
+      if (!info.url) return navigator.share?.({ title: info.title, text: info.title });
       if (navigator.share) return await navigator.share({ title: info.title, url: info.url });
       await navigator.clipboard.writeText(info.url);
       setShared(true);
@@ -302,7 +303,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   {downloaded ? "Saved for offline" : download ? "Saving for offline" : "Save for offline"}
                 </MenuItem>
               ) : null}
-              {demo ? null : (
+              {demo || !info.url ? null : (
                 <MenuItem icon={<ArrowUpRight size={17} />} href={info.url}>
                   Open original
                 </MenuItem>

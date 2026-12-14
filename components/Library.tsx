@@ -2,7 +2,7 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Archive, ArrowUp, SlidersHorizontal, Plus, Queue, RssSimple, ClipboardText, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, SlidersHorizontal, Plus, Queue, RssSimple, ClipboardText, FilePdf, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
@@ -21,6 +21,7 @@ type Props = {
   notice: string;
   onDismissNotice: () => void;
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
+  onSaveFile: (file: File) => Promise<boolean>;
   onOpen: (id: string) => void;
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
@@ -45,6 +46,7 @@ const Library = memo(
     notice,
     onDismissNotice,
     onSave,
+    onSaveFile,
     onOpen,
     onArchive,
     onDelete,
@@ -273,13 +275,31 @@ const Library = memo(
           </p>
         ) : (
           <>
-            <button
-              onClick={pasteClipboard}
-              className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] text-ink-2 ring-1 ring-line hover:text-ink"
-            >
-              <ClipboardText size={17} />
-              Paste from clipboard
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                onClick={pasteClipboard}
+                className="flex h-11 items-center justify-center gap-2 rounded-full text-[14px] text-ink-2 ring-1 ring-line hover:text-ink"
+              >
+                <ClipboardText size={17} />
+                Paste link
+              </button>
+              <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full text-[14px] text-ink-2 ring-1 ring-line hover:text-ink">
+                <FilePdf size={17} />
+                Add a PDF
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setAdding(false);
+                    onSaveFile(file);
+                  }}
+                />
+              </label>
+            </div>
             <p className="mt-4 px-1 pb-2 text-[13px] leading-snug text-ink-3">
               In Safari you can also use Share, then Save to Reader.
             </p>
@@ -642,7 +662,7 @@ function hostOf(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
   } catch {
-    return "Saving";
+    return url.replace(/\.pdf$/i, "");
   }
 }
 

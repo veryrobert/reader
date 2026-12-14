@@ -1,5 +1,7 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
-import { extract } from "@/lib/extract";
+import { extract, newId, splitLong } from "@/lib/extract";
+import { save } from "@/lib/storage";
+import type { Article, Block } from "@/lib/types";
 import { listArticles, saveArticle } from "@/lib/articles";
 
 export const runtime = "nodejs";
@@ -18,11 +20,12 @@ export async function POST(req: Request) {
   let html: string | undefined;
   // The Shortcut may send JSON under any content type, so try JSON first.
   const text = await req.text();
-  let body: { url?: string; html?: string } | null = null;
+  let body: { url?: string; html?: string; document?: UploadedDocument } | null = null;
   try {
     const parsed = JSON.parse(text);
     if (parsed && typeof parsed === "object") body = parsed;
   } catch {}
+  if (body?.document) return saveDocument(body.document);
   if (body) {
     url = body.url ?? "";
     html = typeof body.html === "string" && body.html.length > 200 ? body.html : undefined;
@@ -48,4 +51,51 @@ export async function POST(req: Request) {
     const message = err instanceof Error ? err.message : "Couldn't save that page.";
     return Response.json({ error: message }, { status: 422 });
   }
+}
+
+type UploadedDocument = {
+  title?: string;
+  author?: string;
+  name?: string;
+  blocks?: { type?: string; text?: string; level?: number }[];
+  cover?: string;
+};
+
+/** A document read in the browser (a PDF): its title and paragraphs arrive ready, with the first page as a cover. */
+async function saveDocument(doc: UploadedDocument) {
+  const blocks: Block[] = [];
+  for (const b of (doc.blocks ?? []).slice(0, 5000)) {
+    const text = typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim() : "";
+    if (!text) continue;
+    if (b.type === "h") blocks.push({ type: "h", text: text.slice(0, 300), level: b.level === 1 ? 1 : 2 });
+    else for (const part of splitLong(text)) blocks.push({ type: "p", text: part });
+  }
+  if (!blocks.some((b) => b.type === "p")) {
+    return Response.json({ error: "There's no text to read in that PDF. It may be a scan." }, { status: 422 });
+  }
+
+  const id = newId();
+  let image: string | undefined;
+  const cover = doc.cover?.match(/^data:image\/jpeg;base64,(.+)$/)?.[1];
+  if (cover && cover.length < 1_500_000) {
+    image = (await save(`images/${id}.jpg`, Buffer.from(cover, "base64"), "image/jpeg")).url;
+  }
+
+  const wordCount = blocks.map((b) => b.text).join(" ").split(/\s+/).length;
+  const article: Article = {
+    id,
+    url: "",
+    title: (doc.title || doc.name || "Untitled PDF").replace(/\s+/g, " ").trim().slice(0, 300),
+    site: "PDF",
+    domain: "pdf",
+    author: doc.author?.slice(0, 200) || undefined,
+    image,
+    wordCount,
+    minutes: Math.max(1, Math.round(wordCount / 230)),
+    savedAt: new Date().toISOString(),
+    blocks,
+  };
+  await saveArticle(article);
+  const { blocks: _b, ...meta } = article;
+  return Response.json(meta, { status: 201 });
 }

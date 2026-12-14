@@ -242,6 +242,39 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     openArticle(to, false);
   };
 
+  /** A PDF from the phone: read in the browser, then saved like an article. */
+  const saveFile = useCallback(
+    async (file: File) => {
+      if (demo) {
+        setNotice("The demo can't save files. Everything here is sample text.");
+        return false;
+      }
+      setSaving(file.name);
+      setNotice("");
+      setTab("queue");
+      try {
+        const { readPdf } = await import("@/lib/pdf");
+        const doc = await readPdf(file);
+        if (!doc.blocks.length) throw new Error("There's no text to read in that PDF. It may be a scan.");
+        const res = await fetch("/api/articles", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ document: { ...doc, name: file.name } }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || `Couldn't save that PDF (error ${res.status}).`);
+        setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
+        return true;
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : "Couldn't read that PDF.");
+        return false;
+      } finally {
+        setSaving(null);
+      }
+    },
+    [demo],
+  );
+
   const saveLink = useCallback(
     async (url: string, { openAfter = false } = {}) => {
       if (demo) {
@@ -401,6 +434,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               notice={notice}
               onDismissNotice={clearNotice}
               onSave={saveLink}
+              onSaveFile={saveFile}
               onOpen={openArticle}
               onArchive={toggleArchive}
               onDelete={removeArticle}
