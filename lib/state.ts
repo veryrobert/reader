@@ -1,43 +1,106 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { ArticleState, Feed, UserState } from "./types";
-import { readFresh, save } from "./storage";
+import { listPaths, readFresh, readStored, remove, save } from "./storage";
 
-// Everything that changes as you read: positions, archive, highlights and feeds.
-// One small JSON file, read fresh on every request and merged before each write.
+// Everything that changes as you read: positions, archive, highlights, and your feeds.
+//
+// Each article's state and each feed is its own small file. Nothing is read, changed and written back:
+// the app sends an article's whole state and it replaces the file, and a feed is a file that's added or
+// deleted. Reading a file back through the storage CDN can be up to a minute stale, so a read-change-write
+// of one shared file could quietly drop a change made moments before (a second feed added straight after
+// the first, say). Separate files written whole can't.
 
-const PATH = "user/state.json";
-const empty = (): UserState => ({ articles: {}, feeds: [] });
+const ARTICLES = "state/articles/";
+const FEEDS = "state/feeds/";
+const REMOVED = "state/feeds-removed/";
+const LEGACY = "user/state.json"; // the single file used before, read for anything not yet moved across
 
-export async function readState(): Promise<UserState> {
-  const raw = await readFresh(PATH);
-  if (!raw) return empty();
+const feedPath = (url: string) => `${FEEDS}${createHash("sha256").update(url).digest("hex").slice(0, 20)}.json`;
+
+async function readLegacy(): Promise<UserState> {
+  const raw = await readFresh(LEGACY);
   try {
-    const data = JSON.parse(raw) as Partial<UserState>;
+    const data = raw ? (JSON.parse(raw) as Partial<UserState>) : {};
     return { articles: data.articles ?? {}, feeds: data.feeds ?? [] };
   } catch {
-    return empty();
+    return { articles: {}, feeds: [] };
   }
 }
 
-async function writeState(state: UserState) {
-  await save(PATH, JSON.stringify(state), "application/json", 60);
+async function readAll<T>(prefix: string): Promise<{ key: string; value: T }[]> {
+  const files = await listPaths(prefix);
+  const out = await Promise.all(
+    files.map(async (f) => {
+      // Straight from storage rather than a cached copy: these files change.
+      const raw = f.url.startsWith("http")
+        ? await fetch(`${f.url}?cache=0&t=${Date.now()}`, { cache: "no-store" })
+            .then((r) => (r.ok ? r.text() : null))
+            .catch(() => null)
+        : await readStored(f).catch(() => null);
+      try {
+        return raw ? { key: f.pathname.slice(prefix.length).replace(/\.json$/, ""), value: JSON.parse(raw) as T } : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return out.filter((x): x is { key: string; value: T } => Boolean(x));
 }
 
-export async function patchArticle(id: string, patch: Partial<ArticleState> | null) {
-  const state = await readState();
-  if (patch === null) {
-    delete state.articles[id];
-  } else {
-    const current = state.articles[id] ?? {};
-    state.articles[id] = { ...current, ...patch, updatedAt: new Date().toISOString() };
+export async function readFeeds(): Promise<Feed[]> {
+  const [files, legacy, removed] = await Promise.all([readAll<Feed>(FEEDS), readLegacy(), readRemovedFeeds()]);
+  const byUrl = new Map<string, Feed>();
+  for (const f of legacy.feeds) if (!removed.has(f.url)) byUrl.set(f.url, f);
+  for (const { value } of files) byUrl.set(value.url, value);
+  return [...byUrl.values()].sort((a, b) => (a.addedAt ?? "").localeCompare(b.addedAt ?? ""));
+}
+
+export async function readState(): Promise<UserState> {
+  const [files, legacy, feeds] = await Promise.all([readAll<ArticleState>(ARTICLES), readLegacy(), readFeeds()]);
+  const articles: Record<string, ArticleState> = { ...legacy.articles };
+  for (const { key, value } of files) articles[key] = value;
+  for (const [id, a] of Object.entries(articles)) if ((a as { removed?: boolean }).removed) delete articles[id];
+  return { articles, feeds };
+}
+
+/** Replace an article's state with what the app sends (null clears it). */
+export async function writeArticle(id: string, state: ArticleState | null) {
+  if (state === null) {
+    // A marker rather than a delete, so an older copy in the previous single file can't come back.
+    await save(`${ARTICLES}${id}.json`, JSON.stringify({ removed: true }), "application/json", 60);
+    return null;
   }
-  await writeState(state);
-  return state.articles[id] ?? null;
+  const value = { ...state, updatedAt: new Date().toISOString() };
+  await save(`${ARTICLES}${id}.json`, JSON.stringify(value), "application/json", 60);
+  return value;
 }
 
-export async function setFeeds(update: (feeds: Feed[]) => Feed[]) {
-  const state = await readState();
-  state.feeds = update(state.feeds);
-  await writeState(state);
-  return state.feeds;
+export async function addFeed(feed: Feed) {
+  await save(feedPath(feed.url), JSON.stringify(feed), "application/json");
+  await forgetRemoval(feed.url);
+  return readFeedsWith(feed);
+}
+
+export async function removeFeed(url: string) {
+  await remove(feedPath(url));
+  // Feeds from the previous single file are hidden with a marker, since that file isn't rewritten.
+  await save(`${REMOVED}${feedPath(url).slice(FEEDS.length)}`, JSON.stringify({ url }), "application/json");
+  const feeds = await readFeeds();
+  return feeds.filter((f) => f.url !== url);
+}
+
+async function readRemovedFeeds(): Promise<Set<string>> {
+  const files = await readAll<{ url: string }>(REMOVED);
+  return new Set(files.map((f) => f.value.url));
+}
+
+async function forgetRemoval(url: string) {
+  await remove(`${REMOVED}${feedPath(url).slice(FEEDS.length)}`).catch(() => {});
+}
+
+/** The feed list including one just added, in case the listing hasn't caught up with it yet. */
+async function readFeedsWith(feed: Feed) {
+  const feeds = await readFeeds();
+  return feeds.some((f) => f.url === feed.url) ? feeds : [...feeds, feed];
 }

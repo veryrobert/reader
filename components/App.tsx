@@ -72,10 +72,12 @@ export default function App({ initialArticles, initialState = emptyState, demo =
       if (!patch || demo) return;
       pending.current.delete(id);
       lastSync.current.set(id, Date.now());
+      // The whole state for this article goes, and replaces what's stored, so nothing depends on the server's copy.
+      const { updatedAt: _u, ...whole } = { ...stateRef.current.articles[id], ...patch };
       fetch("/api/state", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, patch }),
+        body: JSON.stringify({ id, patch: whole }),
         keepalive: true,
       }).catch(() => {});
     },

@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { loadFeed } from "@/lib/feeds";
-import { readState, setFeeds } from "@/lib/state";
+import { addFeed, readFeeds, removeFeed } from "@/lib/state";
 import type { FeedItem } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ export const maxDuration = 30;
 /** Your feeds and their latest items, newest first. */
 export async function GET(req: Request) {
   if (!(await isAuthed(req))) return unauthorized();
-  const { feeds } = await readState();
+  const feeds = await readFeeds();
   const results = await Promise.allSettled(feeds.map((f) => loadFeed(f.url)));
   const items: FeedItem[] = [];
   const errors: string[] = [];
@@ -38,10 +38,7 @@ export async function POST(req: Request) {
   try {
     const feed = await loadFeed(target);
     const site = feed.site ? new URL(feed.site).hostname.replace(/^www\./, "") : undefined;
-    const feeds = await setFeeds((list) => [
-      ...list.filter((f) => f.url !== feed.url),
-      { url: feed.url, title: feed.title || site || feed.url, site, addedAt: new Date().toISOString() },
-    ]);
+    const feeds = await addFeed({ url: feed.url, title: feed.title || site || feed.url, site, addedAt: new Date().toISOString() });
     // Send the new feed's posts back straight away, so they show without a second request.
     const title = feed.title || site || feed.url;
     const items = feed.items
@@ -57,6 +54,6 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!(await isAuthed(req))) return unauthorized();
   const url = new URL(req.url).searchParams.get("url");
-  const feeds = await setFeeds((list) => list.filter((f) => f.url !== url));
+  const feeds = url ? await removeFeed(url) : await readFeeds();
   return Response.json({ feeds });
 }
