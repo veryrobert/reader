@@ -5,7 +5,7 @@
 import type { BlockType } from "./types";
 
 export type PdfBlock = { type: BlockType; text: string; level?: number };
-export type PdfDocument = { title: string; author?: string; blocks: PdfBlock[]; cover?: string };
+export type PdfDocument = { title: string; author?: string; blocks: PdfBlock[] };
 
 type Line = { text: string; y: number; x: number; size: number; width: number; page: number; top: boolean; bottom: boolean };
 
@@ -101,23 +101,7 @@ export async function readPdf(file: File, onProgress?: (done: number, total: num
       : firstHeading || fileTitle;
   if (blocks[0]?.type === "h" && norm(blocks[0].text) === norm(title)) blocks.shift();
 
-  const cover = await renderCover(doc).catch(() => undefined);
-  return { title, author: clean(meta?.Author ?? "") || undefined, blocks, cover };
-}
-
-/** The first page as a small JPEG, for the library thumbnail. */
-async function renderCover(doc: { getPage: (n: number) => Promise<unknown> }): Promise<string | undefined> {
-  const page = (await doc.getPage(1)) as {
-    getViewport: (o: { scale: number }) => { width: number; height: number };
-    render: (o: { canvas: HTMLCanvasElement; viewport: unknown }) => { promise: Promise<void> };
-  };
-  const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: 480 / base.width });
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(viewport.width);
-  canvas.height = Math.round(viewport.height);
-  await page.render({ canvas, viewport }).promise;
-  return canvas.toDataURL("image/jpeg", 0.72);
+  return { title, author: clean(meta?.Author ?? "") || undefined, blocks };
 }
 
 function norm(s: string) {

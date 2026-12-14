@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
@@ -351,7 +352,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.p>
         </header>
 
-        {info.image ? (
+        {usesCoverArt(info) ? (
+          <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">
+            <CoverArt seed={info.id} />
+          </motion.div>
+        ) : info.image ? (
           <motion.div
             layoutId={`image-${info.id}`}
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"

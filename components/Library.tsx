@@ -5,6 +5,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "
 import { Archive, ArrowUp, SlidersHorizontal, Plus, Queue, RssSimple, ClipboardText, FilePdf, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import CoverArt, { usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 
 export type Tab = "queue" | "archive" | "feeds";
@@ -451,7 +452,11 @@ const Row = memo(function Row({
               ) : null}
             </p>
           </div>
-          {a.image ? (
+          {usesCoverArt(a) ? (
+            <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl">
+              <CoverArt seed={a.id} />
+            </motion.div>
+          ) : a.image ? (
             <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
