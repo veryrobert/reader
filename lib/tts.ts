@@ -96,7 +96,9 @@ export function audioKey(provider: Provider, voice: string, style: string, text:
 export function modelFor(provider: Provider) {
   return provider === "gemini"
     ? process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-tts"
-    : "chirp3-hd";
+    : provider === "elevenlabs"
+      ? process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2"
+      : "chirp3-hd";
 }
 
 /** How to call a Google API: a bearer token with the project, or the API key as a fallback. */

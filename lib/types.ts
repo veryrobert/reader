@@ -32,7 +32,7 @@ export type ArticleMeta = {
 
 export type Article = ArticleMeta & { blocks: Block[] };
 
-export type Provider = "chirp" | "gemini";
+export type Provider = "chirp" | "gemini" | "elevenlabs";
 
 export type VoiceSettings = {
   provider: Provider;

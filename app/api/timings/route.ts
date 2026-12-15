@@ -4,6 +4,7 @@ import { find, readLocal, readText, save } from "@/lib/storage";
 import { audioKey } from "@/lib/tts";
 import { wordTimings } from "@/lib/timings";
 import type { Provider } from "@/lib/types";
+import { providerOf } from "@/lib/voices";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const id = q.get("id") ?? "";
   const index = Number(q.get("block"));
-  const provider = (q.get("provider") === "gemini" ? "gemini" : "chirp") as Provider;
+  const provider: Provider = providerOf(q.get("provider"));
   const voice = q.get("voice") ?? "Charon";
   const style = provider === "gemini" ? (q.get("style") ?? "").slice(0, 1200) : "";
 
@@ -34,6 +35,8 @@ export async function GET(req: Request) {
   const saved = await readText(timingsPath);
   if (saved) return json(JSON.parse(saved));
 
+  // ElevenLabs' timings are saved with its audio; there's nothing to work out.
+  if (provider === "elevenlabs") return Response.json({ error: "No timings yet" }, { status: 404 });
   const audio = await find(`audio/${id}/${key}.mp3`);
   if (!audio) return Response.json({ error: "No audio yet" }, { status: 404 });
 

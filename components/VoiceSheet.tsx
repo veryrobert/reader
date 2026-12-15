@@ -11,7 +11,7 @@ const FEED_SORTS: { id: FeedSort; label: string }[] = [
   { id: "latest", label: "Latest post" },
   { id: "az", label: "A–Z" },
 ];
-import VoiceCarousel from "./VoiceCarousel";
+import VoiceCarousel, { type CarouselVoice } from "./VoiceCarousel";
 import { useKeyboardInset } from "./Sheet";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
@@ -49,6 +49,41 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  // ElevenLabs' voices come from the account, along with how much of the month's allowance is left.
+  const [eleven, setEleven] = useState<{ voices?: CarouselVoice[]; left?: number; limit?: number; error?: string } | null>(null);
+  useEffect(() => {
+    if (!open || settings.provider !== "elevenlabs" || demo) return;
+    let gone = false;
+    fetch("/api/voices")
+      .then((r) => r.json())
+      .then((j) => {
+        if (gone) return;
+        setEleven(j);
+        // A voice from the list, if the one remembered isn't on it.
+        if (j.voices?.length && !j.voices.some((v: CarouselVoice) => v.id === settings.voice)) onChange({ voice: j.voices[0].id });
+      })
+      .catch(() => !gone && setEleven({ error: "Couldn't reach ElevenLabs." }));
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, settings.provider, demo]);
+  const voiceName =
+    settings.provider === "elevenlabs" ? (eleven?.voices?.find((v) => v.id === settings.voice)?.name ?? "this voice") : settings.voice;
+
+  /** Each provider keeps its own voice, so switching back finds the one you had. */
+  const switchProvider = (p: Provider) => {
+    if (p === settings.provider) return;
+    try {
+      localStorage.setItem(`reader:voice:${settings.provider}`, settings.voice);
+    } catch {}
+    let voice: string | null = null;
+    try {
+      voice = localStorage.getItem(`reader:voice:${p}`);
+    } catch {}
+    onChange({ provider: p, voice: voice ?? (p === "elevenlabs" ? "" : "Charon") });
+  };
+
   const [trying, setTrying] = useState<string | null>(null);
   const preview = async (voice = settings.voice) => {
     setPreviewing(true);
@@ -68,7 +103,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
 
   // Get the samples either side ready, so swiping to them plays at once.
   const warmNeighbours = (name: string) => {
-    if (demo) return;
+    if (demo || settings.provider === "elevenlabs") return;
     const i = VOICES.findIndex((v) => v.name === name);
     [VOICES[i - 1], VOICES[i + 1]].forEach((v) => v && warmSample({ ...settings, voice: v.name, style }));
   };
@@ -255,11 +290,11 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               <div className="my-6 h-px bg-line" />
 
               <p className="px-1 text-[13px] text-ink-3">Voice</p>
-              <div className="relative mt-2 grid grid-cols-2 rounded-full bg-sunk p-1">
-                {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
+              <div className={`relative mt-2 grid rounded-full bg-sunk p-1 ${demo ? "grid-cols-2" : "grid-cols-3"}`}>
+                {(Object.keys(PROVIDERS) as Provider[]).filter((p) => !demo || p !== "elevenlabs").map((p) => (
                   <button
                     key={p}
-                    onClick={() => onChange({ provider: p })}
+                    onClick={() => switchProvider(p)}
                     className={`relative z-10 h-9 rounded-full text-[14px] transition-colors duration-200 ${
                       settings.provider === p ? "text-ink" : "text-ink-3 hover:text-ink-2"
                     }`}
@@ -285,6 +320,15 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                   className="mt-3 px-1 text-[13px] leading-snug text-ink-3"
                 >
                   {PROVIDERS[settings.provider].note}
+                  {settings.provider === "elevenlabs" && eleven ? (
+                    <span className="mt-1 block text-ink-2">
+                      {eleven.error
+                        ? eleven.error
+                        : eleven.left !== undefined
+                          ? `About ${Math.floor(eleven.left / 1000)} of ${Math.round((eleven.limit ?? 0) / 1000)} minutes left this month.`
+                          : null}
+                    </span>
+                  ) : null}
                   {demo ? (
                     <span className="mt-1 block text-ink-2">
                       {isRecorded({ ...settings, style })
@@ -296,7 +340,10 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               </AnimatePresence>
             
               <div className="mt-4">
+                {settings.provider === "elevenlabs" && !eleven?.voices?.length ? null : (
                 <VoiceCarousel
+                  key={settings.provider}
+                  voices={settings.provider === "elevenlabs" ? eleven?.voices : undefined}
                   voice={settings.voice}
                   playing={trying}
                   onPick={(name) => {
@@ -306,6 +353,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     warmNeighbours(name);
                   }}
                 />
+                )}
               </div>
 
               <AnimatePresence initial={false}>
@@ -354,7 +402,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                 ) : (
                   <Play size={14} weight="fill" />
                 )}
-                Hear {settings.voice}
+                Hear {voiceName}
               </button>
               {error ? <p className="mt-3 text-center text-[13px] text-ink-2">{error}</p> : null}
             </div>

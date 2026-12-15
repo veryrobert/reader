@@ -244,7 +244,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         // Time the words once playback has started, so it doesn't hold up the first sound.
         // Exact times from Speech-to-Text win; the estimate from the audio's pauses covers until they arrive.
         // Exact timing costs money per minute, so it only runs when switched on (the sync button in the speed reader).
-        if (!demo && exactOn.current) applyExact(a, i, s, token);
+        if (!demo && (exactOn.current || s.provider === "elevenlabs")) applyExact(a, i, s, token);
         alignWords(url, a.blocks[i].text).then((t) => {
           if (token === run.current && exactRun.current !== token) starts.current = t;
         });
@@ -256,7 +256,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
             urlFor(a, n, s)
               .then((u) => {
                 // Time the next paragraphs' words when the phone is idle, not at the paragraph change.
-                if (u) idle(() => (!demo && exactOn.current ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)));
+                if (u) idle(() => (!demo && (exactOn.current || s.provider === "elevenlabs") ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)));
               })
               .catch(() => {}),
           );
@@ -413,8 +413,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         el.load();
         warmAudio.current = el;
         nextReady.current = `${a.id}|${n}`;
-        if (exactOn.current) exactTimings(a.id, n, s);
-        else alignWords(u, a.blocks[n].text);
+        // ElevenLabs sends exact word times with its audio, so they cost nothing.
+        if (exactOn.current || s.provider === "elevenlabs") exactTimings(a.id, n, s);
+        alignWords(u, a.blocks[n].text); // also finds where the speech starts and stops
       })
       .catch(() => {});
   };
@@ -619,7 +620,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       if (n === undefined) return;
       const s = state.current.settings;
       urlFor(a, n, s)
-        .then((u) => (u ? (exactOn.current ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)) : null))
+        .then((u) => (u ? (exactOn.current || s.provider === "elevenlabs" ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)) : null))
         .catch(() => {});
     },
     [urlFor, demo],

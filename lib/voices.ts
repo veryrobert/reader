@@ -43,7 +43,15 @@ export const PROVIDERS: Record<Provider, { label: string; note: string }> = {
     label: "Gemini",
     note: "Follows a written direction for tone and pace. Slower to generate.",
   },
+  elevenlabs: {
+    label: "ElevenLabs",
+    note: "For comparing. Uses only ElevenLabs' free monthly allowance, about 10 minutes, and stops when it runs out.",
+  },
 };
+
+/** Parse a provider from a query string; Chirp unless another is named. */
+export const providerOf = (value: string | null): Provider =>
+  value === "gemini" || value === "elevenlabs" ? value : "chirp";
 
 export const DEFAULT_STYLE =
   "Read this aloud as a calm, attentive narrator reading a long-form article to one listener. Natural pace, clear diction, no performance.";
