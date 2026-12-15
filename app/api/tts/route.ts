@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { exists, save } from "@/lib/storage";
+import { findAudio, save, saveAudio } from "@/lib/storage";
 import { audioKey, synthesize } from "@/lib/tts";
 import { SAMPLE_TEXT as SAMPLE, VOICES, providerOf } from "@/lib/voices";
 import { elevenSynthesize, elevenVoices } from "@/lib/eleven";
@@ -57,13 +57,13 @@ export async function GET(req: Request) {
 
   const pathname = `${folder}/${audioKey(provider, voice, style, text)}.mp3`;
 
-  const cached = await exists(pathname); // through the CDN, free once cached
+  const cached = await findAudio(pathname);
   if (cached) return Response.json({ url: cached.url, cached: true });
 
   try {
     if (provider === "elevenlabs") {
       const { audio, starts } = await elevenSynthesize(voice, text);
-      const stored = await save(pathname, audio, "audio/mpeg");
+      const stored = await saveAudio(pathname, audio);
       // Its word times come with it; kept where the timings route looks.
       if (starts && folder.startsWith("audio/")) {
         await save(`timings/${id}/${audioKey(provider, voice, style, text)}.json`, JSON.stringify({ starts }), "application/json");
@@ -71,7 +71,7 @@ export async function GET(req: Request) {
       return Response.json({ url: stored.url, cached: false });
     }
     const audio = await synthesize({ provider, voice, text, style });
-    const stored = await save(pathname, audio, "audio/mpeg");
+    const stored = await saveAudio(pathname, audio);
     return Response.json({ url: stored.url, cached: false });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn't generate audio";

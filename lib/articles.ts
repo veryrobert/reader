@@ -1,7 +1,7 @@
 import "server-only";
 import type { Article, ArticleMeta } from "./types";
 import { sameUrl } from "./urls";
-import { save, readText, readStored, listPaths, readDoc, remove, removePrefix, updateDoc } from "./storage";
+import { save, readText, readStored, listPaths, readDoc, remove, removeAudio, removePrefix, updateDoc } from "./storage";
 
 const validId = (id: string) => /^[a-z0-9]{6,24}$/.test(id);
 
@@ -91,7 +91,7 @@ export async function deleteArticle(id: string) {
     remove(`meta/${id}.json`),
     remove(`links/${id}.json`),
     remove(`images/${id}.jpg`),
-    removePrefix(`audio/${id}/`),
+    removeAudio(`audio/${id}/`),
     removePrefix(`timings/${id}/`),
   ]);
 }

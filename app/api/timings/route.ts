@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { exists, readLocal, readText, save } from "@/lib/storage";
+import { findAudio, readAudio, readText, save } from "@/lib/storage";
 import { audioKey } from "@/lib/tts";
 import { wordTimings } from "@/lib/timings";
 import type { Provider } from "@/lib/types";
@@ -37,13 +37,11 @@ export async function GET(req: Request) {
 
   // ElevenLabs' timings are saved with its audio; there's nothing to work out.
   if (provider === "elevenlabs") return Response.json({ error: "No timings yet" }, { status: 404 });
-  const audio = await exists(`audio/${id}/${key}.mp3`);
+  const audio = await findAudio(`audio/${id}/${key}.mp3`);
   if (!audio) return Response.json({ error: "No audio yet" }, { status: 404 });
 
   try {
-    const bytes = audio.url.startsWith("http")
-      ? Buffer.from(await (await fetch(audio.url)).arrayBuffer())
-      : await readLocal(audio.pathname);
+    const bytes = await readAudio(audio);
     if (!bytes) return Response.json({ error: "Couldn't read the audio" }, { status: 500 });
     const starts = await wordTimings(bytes, block.text);
     if (!starts) return Response.json({ error: "Nothing heard" }, { status: 422 });

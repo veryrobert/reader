@@ -112,6 +112,18 @@ Your Google organisation blocks service account keys, so the app doesn't use one
 - **Locally:** your own Google login, through `gcloud auth application-default login`.
 - **On Vercel:** Vercel's OIDC token, exchanged for short-lived Google credentials. Only the production deployment of a Vercel project named `reader` is trusted. To let preview deployments use voices too, add a second principal in the pool's Grant access panel, ending in `environment:preview`.
 
+## Audio in Cloud Storage
+
+Each new paragraph of audio is one stored file. On Vercel's free plan that's one of about 2,000 writes a month, so heavy listening would use the allowance up. With `GCS_BUCKET` set, new audio goes to a Google Cloud Storage bucket instead, where writes cost a fraction of a cent per thousand (`lib/gcs.ts`). The bucket stays private: the app reads it with the same keyless Google sign-in the voices use and passes the audio on through `/api/audio/…`, in the byte ranges Safari asks for. Audio already made stays in Blob storage and is still used.
+
+To switch it on:
+
+1. In the Google Cloud console, create a bucket in the same project as the voices: Standard storage, a single region (`us-east1`, near Vercel's servers and in the free tier), uniform access, public access prevention on.
+2. In the bucket's Permissions, grant the service account the voices use the **Storage Object Admin** role on that bucket only.
+3. In Vercel, add `GCS_BUCKET` with the bucket's name, and redeploy.
+
+Without `GCS_BUCKET`, everything stays in Blob storage as before.
+
 ## Deploy to Vercel
 
 1. Push to GitHub (`veryrobert/reader`) and import the repo in Vercel.

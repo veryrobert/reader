@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { put, del, list, head, get, BlobPreconditionFailedError } from "@vercel/blob";
 import { createHash } from "node:crypto";
+import { bucket, gcsExists, gcsRead, gcsRemovePrefix, gcsSave } from "./gcs";
 
 // Vercel Blob in production. A local ./.data folder when no Blob token is set.
 
@@ -195,4 +196,39 @@ export async function remove(pathname: string): Promise<void> {
     return;
   }
   await fs.rm(path.join(LOCAL_ROOT, pathname), { force: true });
+}
+
+// ---- Audio --------------------------------------------------------------------------------------
+// Paragraph audio goes to Google Cloud Storage when GCS_BUCKET is set (see lib/gcs.ts), and is served
+// through /api/audio. Audio made before that stays in Blob storage and is still used.
+
+
+const audioUrl = (pathname: string) => `/api/audio/${pathname.split("/").map(encodeURIComponent).join("/")}`;
+
+/** Where a paragraph's audio is, if it has been made. */
+export async function findAudio(pathname: string): Promise<Stored | null> {
+  if (bucket() && (await gcsExists(pathname).catch(() => false))) return { pathname, url: audioUrl(pathname) };
+  return exists(pathname);
+}
+
+export async function saveAudio(pathname: string, body: Buffer): Promise<Stored> {
+  if (bucket()) {
+    await gcsSave(pathname, body, "audio/mpeg");
+    return { pathname, url: audioUrl(pathname) };
+  }
+  return save(pathname, body, "audio/mpeg");
+}
+
+/** The bytes of a paragraph's audio, wherever it is. */
+export async function readAudio(found: Stored): Promise<Buffer | null> {
+  if (found.url.startsWith("/api/audio/")) {
+    const res = await gcsRead(found.pathname);
+    return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+  }
+  if (found.url.startsWith("http")) return Buffer.from(await (await fetch(found.url)).arrayBuffer());
+  return readLocal(found.pathname);
+}
+
+export async function removeAudio(prefix: string) {
+  await Promise.all([removePrefix(prefix), bucket() ? gcsRemovePrefix(prefix).catch(() => {}) : null]);
 }

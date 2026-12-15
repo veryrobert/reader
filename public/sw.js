@@ -15,7 +15,8 @@ self.addEventListener("activate", (event) =>
 );
 
 const isAudio = (url) =>
-  url.pathname.endsWith(".mp3") && (url.hostname.endsWith(".blob.vercel-storage.com") || url.pathname.startsWith("/api/files/"));
+  url.pathname.endsWith(".mp3") &&
+  (url.hostname.endsWith(".blob.vercel-storage.com") || url.pathname.startsWith("/api/files/") || url.pathname.startsWith("/api/audio/"));
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
