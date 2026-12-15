@@ -1,13 +1,15 @@
-import { createHash } from "node:crypto";
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { fetchPage } from "@/lib/extract";
 import { shareImage } from "@/lib/feeds";
-import { readText, save } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-/** GET /api/og?url=… → { image } — a page's own share picture, looked up once and kept. */
+// Kept in memory on a warm server, and by the phone for a month. Not written to storage: a write per
+// post would use up the free plan's monthly allowance.
+const known = new Map<string, string | null>();
+
+/** GET /api/og?url=… → { image } — a page's own share picture. */
 export async function GET(req: Request) {
   if (!(await isAuthed(req))) return unauthorized();
   const raw = new URL(req.url).searchParams.get("url") ?? "";
@@ -19,14 +21,14 @@ export async function GET(req: Request) {
     return Response.json({ error: "That isn't a link." }, { status: 400 });
   }
 
-  const path = `og/${createHash("sha256").update(url.toString()).digest("hex").slice(0, 24)}.json`;
-  const saved = await readText(path);
-  if (saved) return reply(JSON.parse(saved));
+  const key = url.toString();
+  if (known.has(key)) return reply({ image: known.get(key) });
 
   try {
-    const html = await fetchPage(url.toString());
-    const body = { image: shareImage(html, url.toString()) ?? null };
-    await save(path, JSON.stringify(body), "application/json");
+    const html = await fetchPage(key);
+    const body = { image: shareImage(html, key) ?? null };
+    known.set(key, body.image);
+    if (known.size > 2000) known.delete(known.keys().next().value!);
     return reply(body);
   } catch {
     return Response.json({ image: null }, { status: 502 });
@@ -34,4 +36,4 @@ export async function GET(req: Request) {
 }
 
 const reply = (body: unknown) =>
-  Response.json(body, { headers: { "cache-control": "private, max-age=604800" } });
+  Response.json(body, { headers: { "cache-control": "private, max-age=2592000" } });
