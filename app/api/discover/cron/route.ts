@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
- * Vercel's scheduled job calls this on Monday and Friday mornings (vercel.json). It only rebuilds the
+ * Vercel's scheduled job calls this every morning (vercel.json). It only rebuilds the
  * picks and returns nothing from them, and does nothing if they were built in the last six hours.
  * With CRON_SECRET set, Vercel sends it and anything without it is turned away; without it, only Vercel's
  * scheduler (by its user agent) or you, signed in, can run it.

@@ -2,12 +2,14 @@
 
 import Img from "./Img";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowClockwise, Check, CircleNotch, EyeSlash, Plus, Shuffle } from "@phosphor-icons/react";
-import type { ArticleMeta, DiscoverPick } from "@/lib/types";
+import { ArrowClockwise, Check, CircleNotch, EyeSlash, Play, Plus, Shuffle } from "@phosphor-icons/react";
+import type { ArticleMeta, DiscoverPick, FeedItem } from "@/lib/types";
+import VideoSheet from "./VideoSheet";
+import AddButton from "./AddButton";
 import { sameUrl } from "@/lib/urls";
 import FeedThumb from "./FeedThumb";
 import CoverArt from "./CoverArt";
-import { THEME_NAMES } from "@/lib/themes";
+import { FIXED_ORDER, THEME_NAMES } from "@/lib/themes";
 
 type Data = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
 
@@ -17,8 +19,9 @@ let cache: Data | null = null; // kept while the app is open, so coming back to 
 let fetchedAt = 0;
 
 /**
- * Articles you haven't saved, closest to what you read first. Picked again on Monday and Friday
- * mornings, or when you pull down at the top. Tap one to read it; + Add keeps it for later.
+ * Articles, videos and episodes you haven't saved, closest to what you read first, then the news,
+ * Hacker News and history in sections of their own. Picked again every morning, or when you pull down
+ * at the top. Tap an article to read it first, or a video or episode to play it; + Add keeps it.
  */
 export default memo(function Discover({
   articles,
@@ -28,7 +31,7 @@ export default memo(function Discover({
   demo = false,
 }: {
   articles: ArticleMeta[];
-  onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
   onOpen: (id: string) => void;
   onPreview: (item: { url: string; title: string; site?: string; image?: string }) => void;
   demo?: boolean;
@@ -39,6 +42,7 @@ export default memo(function Discover({
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [badImage, setBadImage] = useState(false);
+  const [watching, setWatching] = useState<FeedItem | null>(null);
   const saved = new Map(articles.map((a) => [sameUrl(a.url), a.id]));
 
   const take = useCallback((d: Data) => {
@@ -80,11 +84,14 @@ export default memo(function Discover({
 
   const open = async (p: DiscoverPick, openAfter: boolean) => {
     // Tapping a pick opens it to read first; + Add keeps it.
+    // A video or episode plays in a sheet instead.
+    if (openAfter && (p.video || p.audio)) return setWatching(asItem(p));
     if (openAfter) return onPreview({ url: p.url, title: p.title, site: p.site, image: p.image });
     const id = saved.get(sameUrl(p.url));
     if (id) return openAfter ? onOpen(id) : undefined;
     setSavingUrl(p.url);
-    await onSave(p.url, { openAfter });
+    // An episode is looked up in its feed, which has its audio.
+    await onSave(p.url, { openAfter, feed: p.audio ? p.source : undefined });
     setSavingUrl(null);
   };
   const hide = (p: DiscoverPick) => {
@@ -97,15 +104,19 @@ export default memo(function Discover({
   const [lead, ...rest] = picks;
   // The next three closest, then the rest by theme: themes with more than one piece get a section,
   // closest themes first; the odd ones out and the wildcards go together at the end.
-  const top = rest.filter((p) => !p.wildcard).slice(0, 3);
+  const top = rest.filter((p) => !p.wildcard && !FIXED_ORDER.includes(p.theme ?? "")).slice(0, 3);
   const others = rest.filter((p) => !top.includes(p));
   const byTheme = new Map<string, DiscoverPick[]>();
   for (const p of others.filter((p) => !p.wildcard)) byTheme.set(p.theme ?? "ideas", [...(byTheme.get(p.theme ?? "ideas") ?? []), p]);
   const avg = (list: DiscoverPick[]) => list.reduce((n, p) => n + p.match, 0) / list.length;
-  const themed = [...byTheme.entries()].filter(([, list]) => list.length > 1).sort((a, b) => avg(b[1]) - avg(a[1]));
-  const loose = [...[...byTheme.values()].filter((l) => l.length === 1).flat(), ...others.filter((p) => p.wildcard)];
+  // The news, Hacker News and history always come first, in that order; then the subjects, closest first.
+  const rank = (id: string) => (FIXED_ORDER.includes(id) ? FIXED_ORDER.indexOf(id) : FIXED_ORDER.length);
+  const themed = [...byTheme.entries()]
+    .filter(([id, list]) => list.length > 1 || FIXED_ORDER.includes(id))
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || avg(b[1]) - avg(a[1]));
+  const loose = [...[...byTheme.entries()].filter(([id, l]) => l.length === 1 && !FIXED_ORDER.includes(id)).flatMap(([, l]) => l), ...others.filter((p) => p.wildcard)];
   const sections = [
-    ...themed.map(([id, items]) => ({ id, title: THEME_NAMES[id] ?? "More", items })),
+    ...themed.map(([id, items]) => ({ id, title: THEME_NAMES[id] ?? "More", items: mixKinds(items) })),
     ...(loose.length ? [{ id: "different", title: "Something different", items: loose }] : []),
   ];
 
@@ -142,9 +153,10 @@ export default memo(function Discover({
         <article className="mt-6">
           <button onClick={() => open(lead, true)} className="block w-full text-left">
             {lead.image && !badImage ? (
-              <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-sunk">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-sunk">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <Img src={lead.image} alt="" loading="eager" onError={() => setBadImage(true)} className="size-full object-cover" />
+                {lead.video || lead.audio ? <PlayBadge /> : null}
               </div>
             ) : null}
             <Meta p={lead} className="mt-4" />
@@ -173,7 +185,7 @@ export default memo(function Discover({
                     <Actions p={p} saved={saved.has(sameUrl(p.url))} saving={savingUrl === p.url} onAdd={() => open(p, false)} onHide={() => hide(p)} />
                   </div>
                   <button onClick={() => open(p, true)} tabIndex={-1} aria-hidden className="shrink-0">
-                    <FeedThumb url={p.url} image={p.image} />
+                    <FeedThumb url={p.url} image={p.image} video={Boolean(p.video || p.audio)} />
                   </button>
                 </div>
               </li>
@@ -201,13 +213,25 @@ export default memo(function Discover({
         </section>
       ))}
 
+      <VideoSheet
+        item={watching}
+        onClose={() => setWatching(null)}
+        saved={Boolean(watching && saved.has(sameUrl(watching.url)))}
+        saving={Boolean(watching && savingUrl === watching.url)}
+        onAdd={async (it) => {
+          setSavingUrl(it.url);
+          await onSave(it.url, { feed: it.audio ? it.feed : undefined });
+          setSavingUrl(null);
+        }}
+      />
+
       {data && !picks.length ? (
         <p className="mt-6 text-[15px] leading-relaxed text-ink-3">Nothing new to suggest. Pull down to look again.</p>
       ) : null}
       {data ? (
         <p className="mt-8 text-[12.5px] leading-snug text-ink-3">
           Based on the {data.basedOn} {data.basedOn === 1 ? "article" : "articles"} you’ve saved, counting most what you finished and
-          highlighted. Picked again every Monday and Friday morning. The eye hides one that isn’t for you.
+          highlighted. The news is the latest from each paper. Picked again every morning. The eye hides one that isn’t for you.
         </p>
       ) : null}
     </div>
@@ -243,13 +267,14 @@ function Card({
   return (
     <article className="w-[236px] shrink-0 snap-start">
       <button onClick={onOpen} className="block w-full text-left">
-        <div className="aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
           {p.image && !bad ? (
             // eslint-disable-next-line @next/next/no-img-element
             <Img src={p.image} alt="" onError={() => setBad(true)} className="size-full object-cover" />
           ) : (
             <CoverArt seed={p.url} />
           )}
+          {p.video || p.audio ? <PlayBadge /> : null}
         </div>
         <Meta p={p} className="mt-2.5" />
         <h3 className="title-serif mt-1 line-clamp-3 text-[17px] leading-[1.25]">{p.title}</h3>
@@ -266,10 +291,15 @@ function Because({ p }: { p: DiscoverPick }) {
 }
 
 function Meta({ p, className = "" }: { p: DiscoverPick; className?: string }) {
-  const when = p.published && !Number.isNaN(Date.parse(p.published)) ? dateFmt.format(new Date(p.published)) : "";
+  const at = p.published ? Date.parse(p.published) : NaN;
+  // The news says how long ago; everything else gives the date.
+  const when = Number.isNaN(at) ? "" : p.fixed ? ago(at) : dateFmt.format(new Date(at));
+  const kind = p.video ? "Video" : p.audio ? "Podcast" : "";
+  const length = p.duration ? `${Math.round(p.duration / 60)} min` : "";
+  const parts = [p.site, [kind, length].filter(Boolean).join(" "), when].filter(Boolean);
   return (
     <p className={`flex items-center gap-1.5 text-[12px] text-ink-3 ${className}`}>
-      {p.wildcard ? (
+      {p.fixed ? null : p.wildcard ? (
         <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-ink-2">
           <Shuffle size={12} weight="bold" /> Different
         </span>
@@ -277,36 +307,59 @@ function Meta({ p, className = "" }: { p: DiscoverPick; className?: string }) {
         <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-ink-2">{p.match}%</span>
       )}
       <span className="min-w-0 truncate">
-        · {p.site}
-        {when ? ` · ${when}` : ""}
+        {p.fixed ? "" : "· "}
+        {parts.join(" · ")}
       </span>
     </p>
   );
 }
 
+/** Videos, episodes and articles taken in turn, each kind keeping its own order, so a row is a mix. */
+function mixKinds(items: DiscoverPick[]): DiscoverPick[] {
+  const kinds = [items.filter((p) => p.video), items.filter((p) => p.audio), items.filter((p) => !p.video && !p.audio)].filter((k) => k.length);
+  const out: DiscoverPick[] = [];
+  for (let i = 0; out.length < items.length; i++) for (const k of kinds) if (k[i]) out.push(k[i]);
+  return out;
+}
+
+function ago(t: number) {
+  const mins = Math.max(1, Math.round((Date.now() - t) / 60_000));
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  return hours < 24 ? `${hours}h ago` : dateFmt.format(new Date(t));
+}
+
+function PlayBadge() {
+  return (
+    <span className="absolute inset-0 grid place-items-center">
+      <span className="grid size-9 place-items-center rounded-full bg-black/55 text-white">
+        <Play size={14} weight="fill" className="ml-px" />
+      </span>
+    </span>
+  );
+}
+
+/** A video or episode pick, in the shape the player sheet takes. */
+function asItem(p: DiscoverPick): FeedItem {
+  return {
+    feed: p.source,
+    feedTitle: p.site,
+    title: p.title,
+    url: p.url,
+    published: p.published,
+    summary: p.summary,
+    image: p.image,
+    video: p.video,
+    audio: p.audio,
+    duration: p.duration,
+    description: p.description,
+  };
+}
+
 function Actions({ p, saved, saving, onAdd, onHide }: { p: DiscoverPick; saved: boolean; saving: boolean; onAdd: () => void; onHide: () => void }) {
   return (
     <div className="mt-2.5 flex items-center gap-2">
-      <button
-        onClick={onAdd}
-        disabled={saved || saving}
-        aria-label={saved ? "In your queue" : "Add to queue"}
-        className={`flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors ${
-          saved ? "pl-0 text-ink-3" : "text-ink-2 ring-1 ring-line hover:text-ink active:scale-95"
-        }`}
-      >
-        {saved ? (
-          <>
-            <Check size={12} weight="bold" /> In queue
-          </>
-        ) : saving ? (
-          "Adding…"
-        ) : (
-          <>
-            <Plus size={12} weight="bold" /> Add
-          </>
-        )}
-      </button>
+      <AddButton saved={saved} saving={saving} onAdd={onAdd} />
       {saved ? null : (
         <button onClick={onHide} aria-label="Not for me" title="Not for me" className="grid size-7 place-items-center rounded-full text-ink-3 hover:text-ink-2 active:scale-95">
           <EyeSlash size={14} />

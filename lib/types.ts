@@ -97,5 +97,10 @@ export type DiscoverPick = {
   match: number; // 55–98: how close it is to what you read
   because?: string; // the title of the saved article it's most like
   wildcard?: boolean; // something different, mixed in on purpose
-  theme?: string; // the section it goes in: "ai", "science", "society", "culture", "history", "design", "life", "ideas"
+  theme?: string; // the section it goes in: a subject ("ai", "science", "history"…) or a fixed section ("irish-news"…)
+  fixed?: boolean; // from a section that isn't picked by taste (the news), so it has no match
+  video?: string; // a YouTube video id
+  audio?: string; // a podcast episode's audio
+  duration?: number; // a video's or episode's length in seconds
+  description?: string; // its full description or show notes
 };

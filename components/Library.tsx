@@ -6,6 +6,7 @@ import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionVa
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import AddButton from "./AddButton";
 import VideoSheet from "./VideoSheet";
 import FeedThumb from "./FeedThumb";
 import Discover from "./Discover";
@@ -940,26 +941,7 @@ function Feeds({
                           ) : null}
                         </button>
                         {/* Add to the queue without opening it. */}
-                        <button
-                          onClick={() => save(it, false)}
-                          disabled={saved || savingUrl === it.url}
-                          aria-label={saved ? "In your queue" : "Add to queue"}
-                          className={`mt-2.5 flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors ${
-                            saved ? "pl-0 text-ink-3" : "text-ink-2 ring-1 ring-line hover:text-ink active:scale-95"
-                          }`}
-                        >
-                          {saved ? (
-                            <>
-                              <Check size={12} weight="bold" /> In queue
-                            </>
-                          ) : savingUrl === it.url ? (
-                            "Adding…"
-                          ) : (
-                            <>
-                              <Plus size={12} weight="bold" /> Add
-                            </>
-                          )}
-                        </button>
+                        <AddButton saved={saved} saving={savingUrl === it.url} onAdd={() => save(it, false)} className="mt-2.5" />
                       </div>
                       <button
                         onClick={() => (it.video || it.audio ? setWatching(it) : save(it, true))}

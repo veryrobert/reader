@@ -42,7 +42,7 @@ Episodes and videos play right in the feed. Add one to the queue to come back to
 
 ## Discover
 
-Articles you haven’t saved, picked to match what you read and highlight, in sections by theme. Tap one to read it first. It refreshes on Monday and Friday mornings, or when you pull down.
+Articles, videos and podcasts you haven’t saved, picked to match what you read and highlight, in sections by theme, with Irish and world news, Hacker News, and history lectures and podcasts in sections of their own. Tap an article to read it first, or a video or episode to play it. It refreshes every morning, when you open it after a few hours, or when you pull down.
 
 <img src="https://raw.githubusercontent.com/veryrobert/reader/HEAD/docs/discover.png" width="280" alt="Discover">
 

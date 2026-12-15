@@ -7,14 +7,15 @@ import { readState } from "./state";
 import { sameUrl } from "./urls";
 import type { ArticleMeta, DiscoverPick } from "./types";
 
-// Discover: articles you haven't saved, ranked by how close they are to what you read.
+// Discover: articles, videos and episodes you haven't saved, ranked by how close they are to what you read,
+// with the news, Hacker News and history in sections of their own.
 //
 // The pool is the recent posts from your own feeds plus a set of long-form sources you don't follow.
 // Your taste is what you've saved, weighted up by what you finished and highlighted and by how
 // recently you saved it. Each candidate's title and summary are compared with that, word by word
 // (TF-IDF, worked out here, so it costs nothing), and the closest come first, a few to a source,
-// with a couple of wildcards so it doesn't only ever show more of the same. It's rebuilt on Monday
-// and Friday mornings, and whenever you pull to refresh.
+// with a couple of wildcards so it doesn't only ever show more of the same. It's rebuilt every morning,
+// when you open it and it's more than four hours old, and whenever you pull to refresh.
 
 /** Long-form sources outside your feeds. */
 const SOURCES = [
@@ -27,15 +28,78 @@ const SOURCES = [
   "https://www.vox.com/rss/the-highlight/index.xml",
   "https://restofworld.org/feed/latest/",
   "https://www.lrb.co.uk/feeds/rss",
-  "https://publicdomainreview.org/rss.xml",
   "https://www.construction-physics.com/feed",
   "https://www.programmablemutter.com/feed",
   "https://www.oneusefulthing.org/feed",
   "https://importai.substack.com/feed",
   "https://www.interconnects.ai/feed",
   "https://simonwillison.net/atom/entries/",
-  "https://hnrss.org/best",
 ];
+
+const yt = (channel: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`;
+
+/**
+ * Sections that aren't picked by taste alone. The news is simply the latest, a few from each paper;
+ * Hacker News and history are the closest to what you read from their own sources. History mixes
+ * lectures (YouTube) and podcasts with articles, and goes back further, since a lecture doesn't date.
+ */
+const GROUPS: { id: string; sources: string[]; take: number; latest?: boolean; maxDays: number; perSource: number }[] = [
+  {
+    id: "irish-news",
+    sources: [
+      "https://www.rte.ie/feeds/rss/?index=/news/",
+      "https://www.irishtimes.com/arc/outboundfeeds/feed-irish-news/?outputType=xml",
+      "https://www.thejournal.ie/feed/",
+    ],
+    take: 10,
+    latest: true,
+    maxDays: 2,
+    perSource: 4,
+  },
+  {
+    id: "world-news",
+    sources: [
+      "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      "https://www.theguardian.com/world/rss",
+      "https://feeds.bbci.co.uk/news/world/rss.xml",
+    ],
+    take: 10,
+    latest: true,
+    maxDays: 2,
+    perSource: 3,
+  },
+  { id: "hacker-news", sources: ["https://hnrss.org/best"], take: 8, maxDays: 10, perSource: 8 },
+  {
+    id: "history",
+    sources: [
+      yt("UC1t6kKXoBvjdr8m9KJ2Fx7A"), // Gresham College lectures
+      yt("UCT6Y5JJPKe_JDMivpKgVXew"), // Fall of Civilizations
+      yt("UCZwU2G-KVl-P-O-B35chZOQ"), // History Hit
+      "https://podcasts.files.bbci.co.uk/b006qykl.rss", // In Our Time
+      "https://feeds.megaphone.fm/GLT4787413333", // The Rest Is History
+      "https://feeds.feedburner.com/dancarlin/history?format=xml", // Hardcore History
+      "https://www.historyextra.com/feed/",
+      "https://publicdomainreview.org/rss.xml",
+    ],
+    take: 12,
+    maxDays: 365,
+    perSource: 2,
+  },
+];
+/** Names for feeds whose own titles don't say who they are. */
+const NAMES: Record<string, string> = {
+  "https://www.rte.ie/feeds/rss/?index=/news/": "RTÉ News",
+  "https://www.irishtimes.com/arc/outboundfeeds/feed-irish-news/?outputType=xml": "The Irish Times",
+  "https://www.thejournal.ie/feed/": "TheJournal.ie",
+  "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml": "The New York Times",
+  "https://rss.nytimes.com/services/xml/rss/nyt/World.xml": "The New York Times",
+  "https://www.theguardian.com/world/rss": "The Guardian",
+  "https://feeds.bbci.co.uk/news/world/rss.xml": "BBC News",
+  "https://hnrss.org/best": "Hacker News",
+  "https://podcasts.files.bbci.co.uk/b006qykl.rss": "In Our Time",
+};
+const GROUP_OF = new Map(GROUPS.flatMap((g) => g.sources.map((u) => [u, g] as const)));
 
 const FILE = "state/discover.json";
 const HIDDEN = "state/discover-hidden.json";
@@ -120,7 +184,7 @@ function dot(a: Vec, b: Vec) {
 
 // ---- Build -----------------------------------------------------------------------------------
 
-type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard"> & { text: string };
+type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard" | "fixed"> & { text: string };
 
 export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
   const [articles, state, hidden] = await Promise.all([listArticles(), readState(), readHidden()]);
@@ -167,23 +231,27 @@ export async function pick({
   const now = Date.now();
   const feeds = feedUrls.map((url) => ({ url }));
   // The pool: your feeds' recent posts and the wider sources.
-  const sources = [...new Set([...feedUrls, ...SOURCES])];
+  const sources = [...new Set([...feedUrls, ...SOURCES, ...GROUPS.flatMap((g) => g.sources)])];
   const loaded = await Promise.allSettled(sources.map((u) => loadFeed(u, { fresh })));
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
   loaded.forEach((r, i) => {
     if (r.status !== "fulfilled") return;
     const feed = r.value;
-    let site = feed.title;
+    let site = NAMES[sources[i]] ?? feed.title;
     try {
       site = site || new URL(feed.site || sources[i]).hostname.replace(/^www\./, "");
     } catch {}
-    for (const it of feed.items.slice(0, 25)) {
-      if (!it.url?.startsWith("http") || it.video || it.audio) continue;
+    const group = GROUP_OF.get(sources[i]);
+    for (const it of feed.items.slice(0, group?.latest ? 40 : 25)) {
+      if (!it.url?.startsWith("http")) continue;
       const key = sameUrl(it.url);
       if (seen.has(key) || exclude.has(key)) continue;
       const published = it.published && !Number.isNaN(Date.parse(it.published)) ? Date.parse(it.published) : 0;
-      if (published && now - published > MAX_AGE_DAYS * 86_400_000) continue;
+      if (published && now - published > (group?.maxDays ?? MAX_AGE_DAYS) * 86_400_000) continue;
+      if (group?.latest && !published) continue;
+      // Episodes under 20 minutes are trailers and bonus clips.
+      if (it.audio && it.duration && it.duration < 20 * 60) continue;
       seen.add(key);
       candidates.push({
         url: it.url,
@@ -194,6 +262,10 @@ export async function pick({
         image: it.image,
         published: it.published,
         yours: feeds.some((f) => f.url === sources[i]),
+        video: it.video,
+        audio: it.audio,
+        duration: it.duration,
+        description: it.description,
         text: `${it.title} ${it.title} ${it.summary ?? ""}`,
       });
     }
@@ -234,28 +306,48 @@ export async function pick({
   });
   scored.sort((a, b) => b.score - a.score);
 
-  // A few per source, the closest first, then two wildcards from further down.
-  const top = scored[0]?.score || 1;
-  const perSource = new Map<string, number>();
+  // The fixed sections take their own sources' pieces: the latest news, the closest of the rest.
   const picks: DiscoverPick[] = [];
+  const grouped = new Set<string>();
+  for (const g of GROUPS) {
+    const mine = scored.filter((s) => g.sources.includes(s.c.source) && !grouped.has(s.c.url));
+    if (g.latest) mine.sort((a, b) => Date.parse(b.c.published ?? "0") - Date.parse(a.c.published ?? "0"));
+    const per = new Map<string, number>();
+    let n = 0;
+    for (const s of mine) {
+      if (n >= g.take) break;
+      const k = per.get(s.c.source) ?? 0;
+      if (k >= g.perSource) continue;
+      per.set(s.c.source, k + 1);
+      grouped.add(s.c.url);
+      n++;
+      picks.push({ ...toPick(s, scored[0]?.score || 1), theme: g.id, fixed: g.latest || undefined, because: g.latest ? undefined : s.because });
+    }
+  }
+  const general = scored.filter((s) => !GROUP_OF.has(s.c.source) || (s.c.yours && !grouped.has(s.c.url)));
+
+  // From the rest, a few per source, the closest first, then wildcards from further down.
+  const top = general[0]?.score || 1;
+  const perSource = new Map<string, number>();
+  const chosen: DiscoverPick[] = [];
   const rest: typeof scored = [];
-  for (const s of scored) {
+  for (const s of general) {
     const n = perSource.get(s.c.source) ?? 0;
-    if (picks.length < PICKS - 4 && n < PER_SOURCE) {
+    if (chosen.length < PICKS - 4 && n < PER_SOURCE) {
       perSource.set(s.c.source, n + 1);
-      picks.push(toPick(s, top));
+      chosen.push(toPick(s, top));
     } else rest.push(s);
   }
-  const wild = rest.filter((s) => !picks.some((p) => p.source === s.c.source));
+  const wild = rest.filter((s) => !chosen.some((p) => p.source === s.c.source));
   for (let k = 0; k < 4 && wild.length; k++) {
     const s = wild.splice(Math.floor(Math.random() * Math.min(wild.length, 30)), 1)[0];
-    picks.push({ ...toPick(s, top), wildcard: true, because: undefined });
+    chosen.push({ ...toPick(s, top), wildcard: true, because: undefined });
   }
   // The first card is the big one, so lead with a piece that has a picture.
-  const lead = picks.findIndex((p) => p.image && !p.wildcard);
-  if (lead > 0 && lead < 4) picks.unshift(...picks.splice(lead, 1));
+  const lead = chosen.findIndex((p) => p.image && !p.wildcard);
+  if (lead > 0 && lead < 4) chosen.unshift(...chosen.splice(lead, 1));
 
-  return picks;
+  return [...chosen, ...picks];
 }
 
 // ---- Themes ----------------------------------------------------------------------------------
