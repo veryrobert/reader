@@ -68,9 +68,14 @@ export default function EpisodePlayer({
 
   const done = length ? Math.min(1, time / length) : 0;
   return (
-    <motion.div layoutId={inArticle ? `image-${id}` : undefined} className={`rounded-2xl bg-ink/[0.035] p-3 ${inArticle ? "mt-8" : ""}`}>
-      {/* The show's artwork, whole and square, with the same margin on every side. */}
-      {image ? <Img src={image} alt="" loading="eager" className="aspect-square w-full rounded-xl bg-sunk object-cover" /> : null}
+    <div className={`rounded-2xl bg-ink/[0.035] p-3 ${inArticle ? "mt-8" : ""}`}>
+      {/* The show's artwork, whole and square, with the same margin on every side. Only the artwork grows
+          from the queue's thumbnail; the controls round it just appear. */}
+      {image ? (
+        <motion.div layoutId={inArticle ? `image-${id}` : undefined} className="aspect-square w-full overflow-hidden rounded-xl bg-sunk">
+          <Img layout src={image} alt="" loading="eager" className="size-full object-cover" />
+        </motion.div>
+      ) : null}
       <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{show}</p>
 
       <div
@@ -128,7 +133,7 @@ export default function EpisodePlayer({
         </button>
         <span />
       </div>
-    </motion.div>
+    </div>
   );
 }
 

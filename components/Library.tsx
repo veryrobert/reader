@@ -507,7 +507,7 @@ const Row = memo(function Row({
             </motion.div>
           ) : a.image ? (
             <motion.div layoutId={`image-${a.id}`} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
-              <Img src={a.image} alt="" draggable={false} width={76} height={76} className="size-full object-cover" />
+              <Img layout src={a.image} alt="" draggable={false} width={76} height={76} className="size-full object-cover" />
               {a.video || a.audio ? (
                 <span className="absolute inset-0 grid place-items-center">
                   <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">

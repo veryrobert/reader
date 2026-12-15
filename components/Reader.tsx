@@ -425,7 +425,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <Img src={info.image} alt="" loading="eager" className="size-full object-cover" />
+            <Img layout src={info.image} alt="" loading="eager" className="size-full object-cover" />
           </motion.div>
         ) : null}
 
