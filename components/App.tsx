@@ -284,7 +284,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   );
 
   const saveLink = useCallback(
-    async (url: string, { openAfter = false } = {}) => {
+    async (url: string, { openAfter = false, feed }: { openAfter?: boolean; feed?: string } = {}) => {
       if (demo) {
         setNotice("The demo can't save links. Everything here is sample text.");
         return false;
@@ -295,7 +295,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
         const res = await fetch("/api/articles", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url }),
+          body: JSON.stringify({ url, feed }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);

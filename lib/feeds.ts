@@ -27,6 +27,32 @@ async function get(url: string) {
   }
 }
 
+/** "1:02:03", "62:03" or "3723" as seconds. */
+function seconds(value: string): number | undefined {
+  if (!value) return undefined;
+  const parts = value.split(":").map(Number);
+  if (parts.some(Number.isNaN)) return undefined;
+  const total = parts.reduce((sum, n) => sum * 60 + n, 0);
+  return total > 0 ? Math.round(total) : undefined;
+}
+
+/** Show notes as plain paragraphs, keeping the breaks between them and the addresses of their links. */
+function notes(html: string): string {
+  if (!html) return "";
+  if (!/<[a-z][\s\S]*>/i.test(html)) return html.trim();
+  const { document } = parseHTML(`<div>${html}</div>`);
+  const root = document.querySelector("div")!;
+  // A link whose text isn't its address keeps the address after it, so it can still be tapped.
+  root.querySelectorAll("a[href]").forEach((a) => {
+    const href = a.getAttribute("href") ?? "";
+    const label = (a.textContent ?? "").trim();
+    if (/^https?:/.test(href) && !label.includes(href.replace(/^https?:\/\//, "").replace(/\/$/, ""))) a.textContent = `${label} (${href})`;
+  });
+  root.querySelectorAll("br").forEach((br) => br.replaceWith(document.createTextNode("\n")));
+  root.querySelectorAll("p, li, h1, h2, h3, h4, div, blockquote").forEach((el) => el.append(document.createTextNode("\n\n")));
+  return (root.textContent ?? "").replace(/[ \t]+/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 /** The video id in a YouTube watch, short or youtu.be address. */
 export function youTubeId(url: string): string | undefined {
   try {
@@ -73,13 +99,35 @@ function parse(xml: string, base: string): Parsed | null {
   };
   const channel = doc.querySelector("channel");
   if (channel) {
-    const items = Array.from(doc.querySelectorAll("item")).map((it) => ({
-      title: strip(text(it.querySelector("title"))) || "Untitled",
-      url: abs(text(it.querySelector("link")) || text(it.querySelector("guid"))),
-      published: text(it.querySelector("pubDate")) || text(it.getElementsByTagName("dc:date")[0]) || undefined,
-      summary: strip(text(it.querySelector("description"))).slice(0, 220) || undefined,
-      image: imageOf(it, text(it.getElementsByTagName("content:encoded")[0]) || text(it.querySelector("description")), abs),
-    }));
+    // A podcast's own artwork, for episodes without their own.
+    const showArt =
+      Array.from(channel.children).find((c) => c.tagName.toLowerCase() === "itunes:image")?.getAttribute("href") ||
+      text(channel.querySelector("image > url")) ||
+      undefined;
+    const items = Array.from(doc.querySelectorAll("item")).map((it) => {
+      const html = text(it.getElementsByTagName("content:encoded")[0]) || text(it.querySelector("description"));
+      const enclosure = Array.from(it.getElementsByTagName("enclosure")).find((e) => /^audio\//.test(e.getAttribute("type") ?? "") || /\.(mp3|m4a|aac|ogg|opus)(\?|$)/i.test(e.getAttribute("url") ?? ""));
+      const audio = enclosure ? abs(enclosure.getAttribute("url") ?? "") : "";
+      const link = abs(text(it.querySelector("link"))) || (/^https?:/.test(text(it.querySelector("guid"))) ? abs(text(it.querySelector("guid"))) : "");
+      return {
+        title: strip(text(it.querySelector("title"))) || "Untitled",
+        url: link || audio,
+        published: text(it.querySelector("pubDate")) || text(it.getElementsByTagName("dc:date")[0]) || undefined,
+        summary: strip(text(it.querySelector("description")) || html).slice(0, 220) || undefined,
+        image: imageOf(it, html, abs) || (audio && showArt ? abs(showArt) : undefined),
+        ...(audio
+          ? {
+              audio,
+              duration: seconds(text(it.getElementsByTagName("itunes:duration")[0])),
+              description: notes(html).slice(0, 6000) || undefined,
+            }
+          : {}),
+      };
+    });
+    // Some podcasts give every episode the show's home page as its link; those episodes go by their audio instead.
+    const count = new Map<string, number>();
+    items.forEach((it) => count.set(it.url, (count.get(it.url) ?? 0) + 1));
+    for (const it of items) if (it.audio && (count.get(it.url) ?? 0) > 1) it.url = it.audio;
     return { title: strip(text(channel.querySelector("title"))), site: abs(text(channel.querySelector("link"))), items };
   }
   const feed = doc.querySelector("feed");

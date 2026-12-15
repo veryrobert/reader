@@ -24,7 +24,7 @@ type Props = {
   saving: string | null;
   notice: string;
   onDismissNotice: () => void;
-  onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
   onSaveFile: (file: File) => Promise<boolean>;
   onOpen: (id: string) => void;
   onArchive: (id: string) => void;
@@ -468,7 +468,7 @@ const Row = memo(function Row({
             </motion.h2>
             <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
               <span>
-                {a.video ? "Video" : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
+                {a.video ? "Video" : a.audio ? `${a.minutes} min episode` : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
                 {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
               </span>
               {finished ? (
@@ -500,7 +500,7 @@ const Row = memo(function Row({
                 decoding="async"
                 className="size-full object-cover transition-transform duration-500 ease-out-soft [@media(hover:hover)]:group-hover:scale-[1.04]"
               />
-              {a.video ? (
+              {a.video || a.audio ? (
                 <span className="absolute inset-0 grid place-items-center">
                   <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">
                     <Play size={12} weight="fill" className="ml-px" />
@@ -701,7 +701,7 @@ function Feeds({
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
   articles: ArticleMeta[];
-  onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
   onOpen: (id: string) => void;
   adding: boolean;
   onAdding: (open: boolean) => void;
@@ -801,7 +801,8 @@ function Feeds({
     const savedId = savedByUrl.get(sameUrl(it.url));
     if (savedId) return openAfter ? onOpen(savedId) : undefined;
     setSavingUrl(it.url);
-    await onSave(it.url, { openAfter });
+    // A podcast episode is looked up in its feed, which has its audio.
+    await onSave(it.url, { openAfter, feed: it.audio ? it.feed : undefined });
     setSavingUrl(null);
   };
 
@@ -849,7 +850,11 @@ function Feeds({
                     <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
                       <div className="min-w-0 flex-1">
                         <button onClick={() => (it.video ? setWatching(it) : save(it, true))} className="block w-full text-left">
-                          {time(it.published) ? <p className="text-[12px] text-ink-3">{time(it.published)}</p> : null}
+                          {time(it.published) || it.duration ? (
+                            <p className="text-[12px] text-ink-3">
+                              {[time(it.published), it.duration ? `${Math.max(1, Math.round(it.duration / 60))} min` : ""].filter(Boolean).join(" · ")}
+                            </p>
+                          ) : null}
                           <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
                           {it.summary ? (
                             <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
@@ -883,7 +888,7 @@ function Feeds({
                         aria-hidden
                         className="shrink-0"
                       >
-                        <FeedThumb url={it.url} image={it.image} video={Boolean(it.video)} />
+                        <FeedThumb url={it.url} image={it.image} video={Boolean(it.video || it.audio)} />
                       </button>
                     </div>
                   </li>

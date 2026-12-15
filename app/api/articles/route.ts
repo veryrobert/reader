@@ -4,6 +4,7 @@ import { save } from "@/lib/storage";
 import type { Article, Block } from "@/lib/types";
 import { findSaved, listArticles, saveArticle } from "@/lib/articles";
 import { youTubeArticle } from "@/lib/youtube";
+import { podcastArticle } from "@/lib/podcast";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   let html: string | undefined;
   // The Shortcut may send JSON under any content type, so try JSON first.
   const text = await req.text();
-  let body: { url?: string; html?: string; document?: UploadedDocument } | null = null;
+  let body: { url?: string; html?: string; feed?: string; document?: UploadedDocument } | null = null;
   try {
     const parsed = JSON.parse(text);
     if (parsed && typeof parsed === "object") body = parsed;
@@ -44,7 +45,9 @@ export async function POST(req: Request) {
     // Already saved: hand back the copy you have rather than adding it again.
     const before = await findSaved(url);
     if (before) return Response.json({ ...before, existing: true });
-    const article = (await youTubeArticle(url)) ?? (await extract(url, html));
+    // From a feed: a podcast episode comes with its audio. Otherwise a video, or a page to read.
+    const fromFeed = typeof body?.feed === "string" ? await podcastArticle(url, body.feed).catch(() => null) : null;
+    const article = fromFeed ?? (await youTubeArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }

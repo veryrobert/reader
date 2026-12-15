@@ -8,6 +8,7 @@ import Sheet from "./Sheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
+import EpisodePlayer from "./EpisodePlayer";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -181,7 +182,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [fetchedLinks, setFetchedLinks] = useState<Record<number, Link[]>>({});
   useEffect(() => {
     setFetchedLinks({});
-    if (!article || demo || article.video || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
+    if (!article || demo || article.video || article.audio || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
     let gone = false;
     fetch(`/api/articles/${article.id}/links`)
       .then((r) => (r.ok ? r.json() : null))
@@ -405,7 +406,18 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.p>
         </header>
 
-        {info.video ? (
+        {info.audio ? (
+          <EpisodePlayer
+            id={info.id}
+            src={info.audio}
+            image={info.image}
+            title={info.title}
+            show={info.site}
+            duration={info.duration}
+            voicePlaying={player.status === "playing"}
+            onPlay={player.pause}
+          />
+        ) : info.video ? (
           <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={player.pause} />
         ) : usesCoverArt(info) ? (
           <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">

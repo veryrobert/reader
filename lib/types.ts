@@ -23,6 +23,8 @@ export type ArticleMeta = {
   favicon?: string;
   description?: string;
   video?: string; // a YouTube video id: the article plays it, with its description as the text
+  audio?: string; // a podcast episode: the article plays it, with its show notes as the text
+  duration?: number; // the episode's length in seconds
   wordCount: number;
   minutes: number;
   savedAt: string;
@@ -71,7 +73,9 @@ export type FeedItem = {
   summary?: string;
   image?: string;
   video?: string; // a YouTube video id: these play in the app rather than being saved as text
-  description?: string; // a video's full description
+  audio?: string; // a podcast episode's audio file
+  duration?: number; // an episode's length in seconds
+  description?: string; // a video's or episode's full description
 };
 
 export type UserState = {
