@@ -2,7 +2,7 @@ import { isAuthed, unauthorized } from "@/lib/auth";
 import { extract, newId, splitLong } from "@/lib/extract";
 import { save } from "@/lib/storage";
 import type { Article, Block } from "@/lib/types";
-import { listArticles, saveArticle } from "@/lib/articles";
+import { findSaved, listArticles, saveArticle } from "@/lib/articles";
 import { youTubeArticle } from "@/lib/youtube";
 
 export const runtime = "nodejs";
@@ -41,10 +41,16 @@ export async function POST(req: Request) {
   }
 
   try {
+    // Already saved: hand back the copy you have rather than adding it again.
+    const before = await findSaved(url);
+    if (before) return Response.json({ ...before, existing: true });
     const article = (await youTubeArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }
+    // The page may name itself differently from the link that led to it.
+    const after = article.url && article.url !== url ? await findSaved(article.url) : null;
+    if (after) return Response.json({ ...after, existing: true });
     await saveArticle(article);
     const { blocks: _b, ...meta } = article;
     return Response.json(meta, { status: 201 });

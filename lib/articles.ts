@@ -1,5 +1,6 @@
 import "server-only";
 import type { Article, ArticleMeta } from "./types";
+import { sameUrl } from "./urls";
 import { save, readText, readStored, listPaths, remove, removePrefix } from "./storage";
 
 const validId = (id: string) => /^[a-z0-9]{6,24}$/.test(id);
@@ -39,9 +40,24 @@ export async function listArticles(): Promise<ArticleMeta[]> {
         }
       }),
   );
+  // The same page saved twice shows once: the first copy, which holds your place and highlights.
+  const seen = new Set<string>();
   return metas
     .filter((m): m is ArticleMeta => Boolean(m))
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+    .sort((a, b) => a.savedAt.localeCompare(b.savedAt))
+    .filter((m) => {
+      const key = m.url ? sameUrl(m.url) : m.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .reverse();
+}
+
+/** An article already saved from this link, if there is one. */
+export async function findSaved(url: string): Promise<ArticleMeta | null> {
+  const key = sameUrl(url);
+  return (await listArticles()).find((m) => m.url && sameUrl(m.url) === key) ?? null;
 }
 
 export async function deleteArticle(id: string) {

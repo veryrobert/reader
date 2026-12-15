@@ -6,6 +6,7 @@ import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf,
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import VideoSheet from "./VideoSheet";
+import { sameUrl } from "@/lib/urls";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
@@ -793,11 +794,11 @@ function Feeds({
     }
   };
 
-  const savedByUrl = new Map(articles.map((a) => [a.url, a.id]));
+  const savedByUrl = new Map(articles.map((a) => [sameUrl(a.url), a.id]));
   const time = (s?: string) => (s && !Number.isNaN(Date.parse(s)) ? dateFmt.format(new Date(s)) : "");
 
   const save = async (it: FeedItem, openAfter: boolean) => {
-    const savedId = savedByUrl.get(it.url);
+    const savedId = savedByUrl.get(sameUrl(it.url));
     if (savedId) return openAfter ? onOpen(savedId) : undefined;
     setSavingUrl(it.url);
     await onSave(it.url, { openAfter });
@@ -842,7 +843,7 @@ function Feeds({
                 </li>
               ))
             : posts.map((it) => {
-                const saved = savedByUrl.has(it.url);
+                const saved = savedByUrl.has(sameUrl(it.url));
                 return (
                   <li key={it.url} className="border-t border-line first:border-t-0">
                     <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
