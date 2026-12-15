@@ -21,6 +21,9 @@ export default async function Home({
     redirect(`/login?next=${encodeURIComponent(params ? `/?${params}` : "/")}`);
   }
   // If the state can't be read, open anyway; the app fetches it again as soon as it starts.
-  const [articles, state] = await Promise.all([listArticles(), readState().catch(() => undefined)]);
+  const [articles, state] = await Promise.all([
+    listArticles().catch((err) => (console.error("Library read failed:", err), [])),
+    readState().catch(() => undefined),
+  ]);
   return <App initialArticles={articles} initialState={state} renderedAt={Date.now()} />;
 }

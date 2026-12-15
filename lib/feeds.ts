@@ -168,7 +168,37 @@ export async function loadFeed(url: string, { fresh = false } = {}): Promise<Par
   return feed;
 }
 
+/**
+ * A YouTube channel's feed lists Shorts and live streams along with its videos. Each channel also has an
+ * uploads list of full-length videos only (its id is the channel's with "UC" swapped for "UULF"), so
+ * that's read instead. The channel's own address is still the one kept.
+ */
+function longFormOnly(url: string): string | null {
+  try {
+    const u = new URL(url);
+    const channel = u.searchParams.get("channel_id");
+    if (!u.hostname.endsWith("youtube.com") || !u.pathname.startsWith("/feeds/videos.xml") || !channel?.startsWith("UC")) return null;
+    return `https://www.youtube.com/feeds/videos.xml?playlist_id=UULF${channel.slice(2)}`;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchFeed(url: string): Promise<Parsed & { url: string }> {
+  const feed = await findFeed(url);
+  const long = longFormOnly(feed.url);
+  if (long) {
+    const res = await get(long).catch(() => null);
+    const parsed = res ? parse(res.body, res.url) : null;
+    // The uploads list is titled "Videos"; the channel's name is its author.
+    const channel = res?.body.match(/<author>\s*<name>([^<]+)<\/name>/)?.[1];
+    if (parsed) return { ...parsed, title: channel ? strip(channel) : feed.title, site: feed.site, url: feed.url };
+  }
+  // Anything left that's a Short goes too.
+  return { ...feed, items: feed.items.filter((it) => !/youtube\.com\/shorts\//.test(it.url)) };
+}
+
+async function findFeed(url: string): Promise<Parsed & { url: string }> {
   const first = await get(url);
   const direct = parse(first.body, first.url);
   if (direct) return { ...direct, url: first.url };

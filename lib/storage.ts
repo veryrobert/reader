@@ -84,10 +84,18 @@ export async function readDoc(pathname: string): Promise<{ text: string | null; 
     // The SDK's useCache:false only skips the CDN for private stores, so for this public one the
     // address is asked for directly with the cache bypassed; otherwise a copy up to a minute old (and
     // its old version tag) comes back, and every conditional write after a change fails.
-    const res = await fetch(freshUrl(pathname), { cache: "no-store" });
-    if (res.status === 404) return { text: null, etag: null };
-    if (!res.ok) throw new Error(`Couldn't read ${pathname} (${res.status})`);
-    return { text: await res.text(), etag: res.headers.get("etag") };
+    try {
+      const res = await fetch(freshUrl(pathname), { cache: "no-store" });
+      if (res.status === 404) return { text: null, etag: null };
+      if (res.ok) return { text: await res.text(), etag: res.headers.get("etag") };
+      console.error(`Fresh read of ${pathname} failed: ${res.status}`);
+    } catch (err) {
+      console.error(`Fresh read of ${pathname} failed:`, err);
+    }
+    // Fall back to the SDK's read, which may be a little stale but works.
+    const r = await get(pathname, { access: "public", useCache: false });
+    if (!r || r.statusCode !== 200) return { text: null, etag: null };
+    return { text: await new Response(r.stream).text(), etag: r.blob.etag };
   }
   try {
     const text = await fs.readFile(path.join(LOCAL_ROOT, pathname), "utf8");
