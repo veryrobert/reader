@@ -83,3 +83,17 @@ export type UserState = {
   articles: Record<string, ArticleState>;
   feeds: Feed[];
 };
+
+export type DiscoverPick = {
+  url: string;
+  title: string;
+  site: string;
+  source: string; // the feed it came from
+  summary?: string;
+  image?: string;
+  published?: string;
+  yours: boolean; // from one of your feeds
+  match: number; // 55–98: how close it is to what you read
+  because?: string; // the title of the saved article it's most like
+  wildcard?: boolean; // something different, mixed in on purpose
+};

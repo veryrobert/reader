@@ -426,7 +426,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const openMeta = articles.find((a) => a.id === openId) ?? null;
   const counts = useMemo(() => {
     const archived = articles.filter((a) => state.articles[a.id]?.archived).length;
-    return { queue: articles.length - archived, archive: archived, feeds: state.feeds.length };
+    return { queue: articles.length - archived, archive: archived, discover: 0, feeds: state.feeds.length };
   }, [articles, state]);
 
   const setFeedSort = useCallback((feedSort: Display["feedSort"]) => changeDisplay({ ...displayRef.current, feedSort }), [changeDisplay]);

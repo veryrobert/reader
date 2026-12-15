@@ -2,17 +2,19 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
-import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import VideoSheet from "./VideoSheet";
+import FeedThumb from "./FeedThumb";
+import Discover from "./Discover";
 import { sameUrl } from "@/lib/urls";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 import type { FeedSort } from "@/lib/display";
 
-export type Tab = "queue" | "archive" | "feeds";
+export type Tab = "queue" | "archive" | "discover" | "feeds";
 
 type Props = {
   tab: Tab;
@@ -95,11 +97,13 @@ const Library = memo(
   };
 
   const tabButton = (t: Tab) => (
-    <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : "Feeds"}>
+    <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : t === "discover" ? "Discover" : "Feeds"}>
       {t === "queue" ? (
         <Queue size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "archive" ? (
         <Archive size={23} weight={tab === t ? "fill" : "regular"} />
+      ) : t === "discover" ? (
+        <Compass size={23} weight={tab === t ? "fill" : "regular"} />
       ) : (
         <RssSimple size={22} weight={tab === t ? "bold" : "regular"} />
       )}
@@ -111,10 +115,10 @@ const Library = memo(
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
   const left: Tab[] = demo ? ["queue"] : counts.archive ? ["queue", "archive"] : ["queue"];
-  const right: Tab[] = demo ? (counts.archive ? ["archive"] : []) : ["feeds"];
+  const right: Tab[] = demo ? (counts.archive ? ["archive"] : []) : ["discover", "feeds"];
 
   // Tabs slide toward the side they sit on in the bar.
-  const order: Tab[] = ["queue", "archive", "feeds"];
+  const order: Tab[] = ["queue", "archive", "discover", "feeds"];
   const prevTab = useRef(tab);
   const tabDirection = Math.sign(order.indexOf(tab) - order.indexOf(prevTab.current)) || 0;
   useEffect(() => {
@@ -138,7 +142,7 @@ const Library = memo(
             exit={{ opacity: 0, y: -3, transition: { duration: 0.2, ease: EASE_OUT } }}
             className="title-serif text-[34px] leading-none"
           >
-            {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : "Feeds"}
+            {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : tab === "discover" ? "Discover" : "Feeds"}
           </motion.h1>
         </AnimatePresence>
         <div className="flex items-center gap-2">
@@ -185,7 +189,9 @@ const Library = memo(
           animate="center"
           exit="leave"
         >
-        {tab === "feeds" ? (
+        {tab === "discover" ? (
+          <Discover articles={articles} onSave={onSave} onOpen={onOpen} />
+        ) : tab === "feeds" ? (
           <Feeds
             feeds={feeds}
             onFeeds={onFeeds}
@@ -642,59 +648,6 @@ function FeedSearch({
 }
 
 const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | null } = { items: null, errors: [], only: null };
-const ogCache = new Map<string, string | null>();
-
-/** A post's picture: from the feed when it has one, otherwise the page's own share image, looked up once it's on screen. */
-function FeedThumb({ url, image, video = false }: { url: string; image?: string; video?: boolean }) {
-  const [src, setSrc] = useState<string | null | undefined>(image ?? ogCache.get(url));
-  const [failed, setFailed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (src !== undefined || !ref.current) return;
-    const el = ref.current;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        fetch(`/api/og?url=${encodeURIComponent(url)}`)
-          .then((r) => (r.ok ? r.json() : { image: null }))
-          .then((j: { image?: string | null }) => {
-            ogCache.set(url, j.image ?? null);
-            setSrc(j.image ?? null);
-          })
-          .catch(() => setSrc(null));
-      },
-      { rootMargin: "200px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [src, url]);
-  if (src === null || failed) return null;
-  return (
-    <div ref={ref} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          width={76}
-          height={76}
-          onError={() => setFailed(true)}
-          className="size-full object-cover"
-        />
-      ) : null}
-      {video ? (
-        <span className="absolute inset-0 grid place-items-center">
-          <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">
-            <Play size={12} weight="fill" className="ml-px" />
-          </span>
-        </span>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * A feed in the list. Tap to open it; press and hold, then drag, to move it. No handle: the hold

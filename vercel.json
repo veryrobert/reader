@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [{ "path": "/api/discover/cron", "schedule": "0 6 * * 1,5" }]
+}

@@ -1,0 +1,247 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { listArticles } from "./articles";
+import { loadFeed } from "./feeds";
+import { readFresh, save } from "./storage";
+import { readFeeds, readState } from "./state";
+import { sameUrl } from "./urls";
+import type { ArticleMeta, DiscoverPick } from "./types";
+
+// Discover: articles you haven't saved, ranked by how close they are to what you read.
+//
+// The pool is the recent posts from your own feeds plus a set of long-form sources you don't follow.
+// Your taste is what you've saved, weighted up by what you finished and highlighted and by how
+// recently you saved it. Each candidate's title and summary are compared with that, word by word
+// (TF-IDF, worked out here, so it costs nothing), and the closest come first, a few to a source,
+// with a couple of wildcards so it doesn't only ever show more of the same. It's rebuilt on Monday
+// and Friday mornings, and whenever you pull to refresh.
+
+/** Long-form sources outside your feeds. */
+const SOURCES = [
+  "https://longreads.com/feed/",
+  "https://www.noemamag.com/feed/",
+  "https://asteriskmag.com/feed",
+  "https://www.quantamagazine.org/feed/",
+  "https://www.theatlantic.com/feed/channel/ideas/",
+  "https://knowablemagazine.org/rss",
+  "https://www.vox.com/rss/the-highlight/index.xml",
+  "https://restofworld.org/feed/latest/",
+  "https://www.lrb.co.uk/feeds/rss",
+  "https://publicdomainreview.org/rss.xml",
+  "https://www.construction-physics.com/feed",
+  "https://www.programmablemutter.com/feed",
+  "https://www.oneusefulthing.org/feed",
+  "https://importai.substack.com/feed",
+  "https://www.interconnects.ai/feed",
+  "https://simonwillison.net/atom/entries/",
+  "https://hnrss.org/best",
+];
+
+const FILE = "state/discover.json";
+const HIDDEN = "state/discover-hidden.json";
+const MAX_AGE_DAYS = 45;
+const PICKS = 24;
+const PER_SOURCE = 3;
+
+export type Discover = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
+
+export async function readDiscover(): Promise<Discover | null> {
+  const raw = await readFresh(FILE).catch(() => null);
+  try {
+    return raw ? (JSON.parse(raw) as Discover) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function hideFromDiscover(url: string) {
+  const hidden = await readHidden();
+  hidden.add(sameUrl(url));
+  await save(HIDDEN, JSON.stringify({ urls: [...hidden].slice(-2000) }), "application/json", 60);
+  const current = await readDiscover();
+  if (current) {
+    const picks = current.picks.filter((p) => sameUrl(p.url) !== sameUrl(url));
+    await save(FILE, JSON.stringify({ ...current, picks }), "application/json", 60);
+  }
+}
+
+async function readHidden(): Promise<Set<string>> {
+  const raw = await readFresh(HIDDEN).catch(() => null);
+  try {
+    return new Set(raw ? ((JSON.parse(raw) as { urls?: string[] }).urls ?? []) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+// ---- Words -----------------------------------------------------------------------------------
+
+const STOP = new Set(
+  "the and for are but not you all any can had her was one our out day get has him his how man new now old see two way who boy did its let put say she too use that with have this will your from they know want been good much some time very when come here just like long make many more only over such take than them well were what into year also back after first then most even made people about would there their which could other these those because while where being every through should still might under again never often since between without within across around before during against among upon both each own same just whether however yet said says say just via more most less least lot lots really thing things make makes made way ways new news week weeks today year years month months part show shows".split(
+    " ",
+  ),
+);
+
+function words(text: string): string[] {
+  return (text.toLowerCase().normalize("NFKD").match(/[a-z][a-z'-]{2,}/g) ?? [])
+    .map((w) => w.replace(/'s$/, "").replace(/(ies)$/, "y").replace(/(?<=[a-z]{4})s$/, ""))
+    .filter((w) => !STOP.has(w) && w.length > 2);
+}
+
+type Vec = Map<string, number>;
+
+function tf(text: string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const w of words(text)) m.set(w, (m.get(w) ?? 0) + 1);
+  return m;
+}
+
+function weigh(counts: Map<string, number>, idf: Map<string, number>): Vec {
+  const v: Vec = new Map();
+  let norm = 0;
+  for (const [w, c] of counts) {
+    const x = (1 + Math.log(c)) * (idf.get(w) ?? 0);
+    if (x > 0) {
+      v.set(w, x);
+      norm += x * x;
+    }
+  }
+  norm = Math.sqrt(norm) || 1;
+  for (const [w, x] of v) v.set(w, x / norm);
+  return v;
+}
+
+function dot(a: Vec, b: Vec) {
+  let s = 0;
+  const [small, big] = a.size < b.size ? [a, b] : [b, a];
+  for (const [w, x] of small) s += x * (big.get(w) ?? 0);
+  return s;
+}
+
+// ---- Build -----------------------------------------------------------------------------------
+
+type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard"> & { text: string };
+
+export async function buildDiscover(): Promise<Discover> {
+  const [articles, state, feeds, hidden] = await Promise.all([listArticles(), readState(), readFeeds(), readHidden()]);
+  const saved = new Set(articles.map((a) => sameUrl(a.url)));
+
+  // What you read, and how much each piece counts.
+  const now = Date.now();
+  const taste = articles
+    .filter((a) => a.url.startsWith("http"))
+    .map((a) => {
+      const s = state.articles[a.id];
+      const highlights = s?.highlights ?? [];
+      let weight = 1;
+      if (s?.finishedAt) weight += 1.5;
+      else if ((s?.progress ?? 0) > 0.4) weight += 0.8;
+      weight += Math.min(3, highlights.length * 0.6);
+      const days = (now - Date.parse(a.savedAt)) / 86_400_000;
+      weight *= Math.pow(0.5, Math.max(0, days) / 90); // half as much every three months
+      const text = [a.title, a.title, a.description ?? "", a.site, ...highlights.map((h) => h.text)].join(" ");
+      return { article: a, weight, text };
+    });
+
+  // The pool: your feeds' recent posts and the wider sources.
+  const sources = [...new Set([...feeds.map((f) => f.url), ...SOURCES])];
+  const loaded = await Promise.allSettled(sources.map((u) => loadFeed(u)));
+  const candidates: Candidate[] = [];
+  const seen = new Set<string>();
+  loaded.forEach((r, i) => {
+    if (r.status !== "fulfilled") return;
+    const feed = r.value;
+    let site = feed.title;
+    try {
+      site = site || new URL(feed.site || sources[i]).hostname.replace(/^www\./, "");
+    } catch {}
+    for (const it of feed.items.slice(0, 25)) {
+      if (!it.url?.startsWith("http") || it.video || it.audio) continue;
+      const key = sameUrl(it.url);
+      if (seen.has(key) || saved.has(key) || hidden.has(key)) continue;
+      const published = it.published && !Number.isNaN(Date.parse(it.published)) ? Date.parse(it.published) : 0;
+      if (published && now - published > MAX_AGE_DAYS * 86_400_000) continue;
+      seen.add(key);
+      candidates.push({
+        url: it.url,
+        title: it.title,
+        site: site || "",
+        source: sources[i],
+        summary: it.summary,
+        image: it.image,
+        published: it.published,
+        yours: feeds.some((f) => f.url === sources[i]),
+        text: `${it.title} ${it.title} ${it.summary ?? ""}`,
+      });
+    }
+  });
+
+  // Word weights across everything, then each piece as a vector.
+  const docs = [...taste.map((t) => tf(t.text)), ...candidates.map((c) => tf(c.text))];
+  const df = new Map<string, number>();
+  for (const d of docs) for (const w of d.keys()) df.set(w, (df.get(w) ?? 0) + 1);
+  const idf = new Map<string, number>();
+  for (const [w, n] of df) idf.set(w, Math.log((docs.length + 1) / (n + 0.5)));
+
+  const tasteVecs = taste.map((t, i) => ({ ...t, vec: weigh(docs[i], idf) }));
+  const profile: Vec = new Map();
+  for (const t of tasteVecs) for (const [w, x] of t.vec) profile.set(w, (profile.get(w) ?? 0) + x * t.weight);
+  let norm = 0;
+  for (const x of profile.values()) norm += x * x;
+  norm = Math.sqrt(norm) || 1;
+  for (const [w, x] of profile) profile.set(w, x / norm);
+
+  const scored = candidates.map((c, i) => {
+    const vec = weigh(docs[taste.length + i], idf);
+    let score = dot(vec, profile);
+    // Fresh pieces and ones from your own feeds get a little lift.
+    const age = c.published ? (now - Date.parse(c.published)) / 86_400_000 : 20;
+    score *= 1 + Math.max(0, 0.25 - age * 0.01) + (c.yours ? 0.1 : 0);
+    // The piece of yours it's most like, to say why it's here.
+    let best: ArticleMeta | null = null;
+    let bestScore = 0.06;
+    for (const t of tasteVecs) {
+      const d = dot(vec, t.vec);
+      if (d > bestScore) {
+        bestScore = d;
+        best = t.article;
+      }
+    }
+    return { c, score, because: best?.title };
+  });
+  scored.sort((a, b) => b.score - a.score);
+
+  // A few per source, the closest first, then two wildcards from further down.
+  const top = scored[0]?.score || 1;
+  const perSource = new Map<string, number>();
+  const picks: DiscoverPick[] = [];
+  const rest: typeof scored = [];
+  for (const s of scored) {
+    const n = perSource.get(s.c.source) ?? 0;
+    if (picks.length < PICKS - 2 && n < PER_SOURCE) {
+      perSource.set(s.c.source, n + 1);
+      picks.push(toPick(s, top));
+    } else rest.push(s);
+  }
+  const wild = rest.filter((s) => !picks.some((p) => p.source === s.c.source));
+  for (let k = 0; k < 2 && wild.length; k++) {
+    const s = wild.splice(Math.floor(Math.random() * Math.min(wild.length, 30)), 1)[0];
+    picks.push({ ...toPick(s, top), wildcard: true, because: undefined });
+  }
+  // The first card is the big one, so lead with a piece that has a picture.
+  const lead = picks.findIndex((p) => p.image && !p.wildcard);
+  if (lead > 0 && lead < 4) picks.unshift(...picks.splice(lead, 1));
+
+  const result: Discover = { builtAt: new Date().toISOString(), picks, basedOn: taste.length };
+  await save(FILE, JSON.stringify(result), "application/json", 60);
+  return result;
+}
+
+function toPick(s: { c: Candidate; score: number; because?: string }, top: number): DiscoverPick {
+  const { text: _t, ...c } = s.c;
+  // How close it is, shown as a match: the closest in this set near the top of the range.
+  const match = Math.round(55 + 43 * Math.pow(Math.max(0, s.score) / top, 0.6));
+  return { ...c, match, because: s.because };
+}
+
+export const pickId = (url: string) => createHash("sha256").update(sameUrl(url)).digest("hex").slice(0, 12);
