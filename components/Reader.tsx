@@ -408,8 +408,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             title={info.title}
             show={info.site}
             duration={info.duration}
-            voicePlaying={player.status === "playing"}
-            onPlay={player.pause}
+            articleId={info.id}
           />
         ) : info.video ? (
           <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={player.pause} />

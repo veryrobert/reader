@@ -152,12 +152,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               className="sticky top-0 z-10 touch-none bg-surface px-6 pb-3 pt-3"
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
-              <div className="mt-4 flex items-center justify-between">
-                <h2 className="title-serif text-[26px] leading-none">Settings</h2>
-                <button onClick={close} className="rounded-full px-3 py-1.5 text-[14px] text-ink-2 hover:text-ink">
-                  Done
-                </button>
-              </div>
+              <h2 className="title-serif mt-4 text-[26px] leading-none">Settings</h2>
 
             </div>
 

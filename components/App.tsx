@@ -11,6 +11,8 @@ import { downloadArticle, isDownloaded, registerOffline } from "@/lib/offline";
 import Library, { type Tab } from "./Library";
 import Reader, { setSwipeDirection } from "./Reader";
 import Player, { TopProgress } from "./Player";
+import EpisodeBar from "./EpisodeBar";
+import { useEpisode } from "@/lib/episode";
 import VoiceSheet from "./VoiceSheet";
 import Loader from "./Loader";
 import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
@@ -252,6 +254,8 @@ export default function App({ initialArticles, initialState = emptyState, render
     if (player.status !== "playing" && player.status !== "loading") settle();
   }, [player.status, settle]);
   useEffect(() => settle(), [playingId, settle]);
+
+  const episodeNow = useEpisode();
 
   // A video or episode played from a feed stops the voice.
   useEffect(() => {
@@ -630,6 +634,12 @@ export default function App({ initialArticles, initialState = emptyState, render
             />
           )}
         </AnimatePresence>
+
+      {/* An episode playing elsewhere; hidden while the voice's own bar is up or its article is open. */}
+      <EpisodeBar
+        hidden={Boolean(player.article && player.status !== "idle") || Boolean(openId && openId === episodeNow.info?.articleId)}
+        onOpen={(id) => openArticle(id)}
+      />
 
       <Player
         player={player}

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { episode, savedPlace, useEpisode } from "@/lib/episode";
 import { motion } from "motion/react";
 import { ArrowClockwise, ArrowCounterClockwise, CircleNotch, Pause, Play } from "@phosphor-icons/react";
 
-const SPEEDS = [1, 1.2, 1.5, 1.75, 2];
 
 const clock = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return "0:00";
@@ -15,9 +15,9 @@ const clock = (s: number) => {
 };
 
 /**
- * A podcast episode in its article: artwork, a scrubber, back 15 and forward 30, speed.
- * It remembers where you stopped on this device, stops the voice when it starts, and stops when
- * the voice starts.
+ * A podcast episode: its square artwork, a scrubber, back 15 and forward 30, speed. It plays through
+ * the app's one episode player (lib/episode.ts), so it carries on when you leave, and the bar at the
+ * bottom of the screen controls it from anywhere.
  */
 export default function EpisodePlayer({
   id,
@@ -26,8 +26,7 @@ export default function EpisodePlayer({
   title,
   show,
   duration,
-  voicePlaying,
-  onPlay,
+  articleId,
   inArticle = true,
 }: {
   id: string;
@@ -36,133 +35,45 @@ export default function EpisodePlayer({
   title: string;
   show: string;
   duration?: number;
-  voicePlaying: boolean;
-  onPlay: () => void;
+  articleId?: string;
+  voicePlaying?: boolean;
+  onPlay?: () => void;
   inArticle?: boolean;
 }) {
-  const audio = useRef<HTMLAudioElement>(null);
+  const ep = useEpisode();
+  const mine = ep.info?.src === src;
+  const info = { src, title, show, image, duration, articleId };
+  const [placeHere, setPlaceHere] = useState(0);
+  useEffect(() => setPlaceHere(savedPlace(src)), [src]);
+  const time = mine ? ep.time : placeHere;
+  const length = (mine && ep.duration) || duration || 0;
+  const playing = mine && ep.playing;
   const bar = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [waiting, setWaiting] = useState(false);
-  const [time, setTime] = useState(0);
-  const [length, setLength] = useState(duration ?? 0);
-  const [speed, setSpeed] = useState(1);
-  const key = `reader:episode:${src}`; // by its audio, so a place found in a feed carries into the queue
-  const lastSaved = useRef(-1);
-  const save = (t: number) => {
-    lastSaved.current = t;
-    try {
-      localStorage.setItem(key, String(t));
-    } catch {}
-  };
 
-  // Pick up where you left off.
-  useEffect(() => {
-    const a = audio.current;
-    if (!a) return;
-    let saved = 0;
-    try {
-      saved = Number(localStorage.getItem(key)) || 0;
-    } catch {}
-    setTime(saved);
-    const start = () => saved && (a.currentTime = saved);
-    a.addEventListener("loadedmetadata", start, { once: true });
-    try {
-      setSpeed(Number(localStorage.getItem("reader:episode-speed")) || 1);
-    } catch {}
-    return () => a.removeEventListener("loadedmetadata", start);
-  }, [key]);
-
-  useEffect(() => {
-    if (audio.current) audio.current.playbackRate = speed;
-  }, [speed]);
-
-  // The voice and an episode don't play over each other.
-  useEffect(() => {
-    if (voicePlaying) audio.current?.pause();
-  }, [voicePlaying]);
-  useEffect(() => {
-    const stop = () => audio.current?.pause();
-    window.addEventListener("reader:voice-play", stop);
-    return () => window.removeEventListener("reader:voice-play", stop);
-  }, []);
-
-  const toggle = () => {
-    const a = audio.current;
-    if (!a) return;
-    if (a.paused) {
-      onPlay();
-      if (a.preload !== "auto") a.preload = "auto";
-      a.play().catch(() => {});
-    } else a.pause();
-  };
-  const skip = (by: number) => {
-    const a = audio.current;
-    if (a) a.currentTime = Math.max(0, Math.min((a.duration || length) - 1, a.currentTime + by));
-  };
   const seekTo = (clientX: number) => {
-    const a = audio.current;
     const el = bar.current;
-    if (!a || !el || !length) return;
+    if (!el || !length) return;
     const r = el.getBoundingClientRect();
     const at = Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * length;
-    a.currentTime = at;
-    setTime(at);
+    if (mine) episode.seek(at);
+    else {
+      try {
+        localStorage.setItem(`reader:episode:${src}`, String(Math.floor(at)));
+      } catch {}
+      setPlaceHere(at);
+    }
   };
+  const skip = (by: number) => (mine ? episode.skip(by) : setPlaceHere((t) => Math.max(0, t + by)));
 
-  // The lock screen and headphone buttons.
-  useEffect(() => {
-    if (!playing || !("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: show, artwork: image ? [{ src: image, sizes: "512x512" }] : [] });
-    navigator.mediaSession.setActionHandler("play", () => {
-      onPlay(); // stops the voice
-      audio.current?.play();
-    });
-    navigator.mediaSession.setActionHandler("pause", () => audio.current?.pause());
-    navigator.mediaSession.setActionHandler("seekbackward", () => skip(-15));
-    navigator.mediaSession.setActionHandler("seekforward", () => skip(30));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, title, show, image]);
-
-  const done = length ? time / length : 0;
+  const done = length ? Math.min(1, time / length) : 0;
   return (
     <motion.div layoutId={inArticle ? `image-${id}` : undefined} className={`rounded-2xl bg-sunk p-4 ${inArticle ? "mt-8" : ""}`}>
-      <audio
-        ref={audio}
-        src={src}
-        preload="metadata"
-        onPlay={() => setPlaying(true)}
-        onWaiting={() => setWaiting(true)}
-        onPlaying={() => setWaiting(false)}
-        onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setLength(e.currentTarget.duration)}
-        onTimeUpdate={(e) => {
-          // Redrawn once a second rather than at every update, and the place saved every ten.
-          const t = Math.floor(e.currentTarget.currentTime);
-          setTime((prev) => (Math.floor(prev) === t ? prev : t));
-          if (t % 10 === 0 && t !== lastSaved.current) save(t);
-        }}
-        onPause={(e) => {
-          setPlaying(false);
-          save(Math.floor(e.currentTarget.currentTime));
-        }}
-        onEnded={() => {
-          try {
-            localStorage.removeItem(key);
-          } catch {}
-        }}
-      />
-      <div className="flex items-center gap-4">
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" className="size-[72px] shrink-0 rounded-xl object-cover" />
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] text-ink-3">{show}</p>
-          <p className="mt-0.5 text-[13px] tabular-nums text-ink-3">
-            {time > 0 ? `${clock(time)} of ${clock(length)}` : length ? clock(length) : "Episode"}
-          </p>
-        </div>
-      </div>
+      {/* The show's artwork, whole and square. */}
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" className="mx-auto aspect-square w-full max-w-[340px] rounded-xl object-cover shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)]" />
+      ) : null}
+      <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{show}</p>
 
       <div
         ref={bar}
@@ -178,7 +89,7 @@ export default function EpisodePlayer({
         }}
         onPointerMove={(e) => e.buttons && seekTo(e.clientX)}
         onKeyDown={(e) => (e.key === "ArrowLeft" ? skip(-15) : e.key === "ArrowRight" ? skip(30) : undefined)}
-        className="relative mt-5 flex h-6 cursor-pointer touch-none items-center"
+        className="relative mt-3 flex h-6 cursor-pointer touch-none items-center"
       >
         <div className="h-[3px] w-full overflow-hidden rounded-full bg-ink/10">
           <div className="h-full rounded-full bg-ink" style={{ width: `${done * 100}%` }} />
@@ -192,27 +103,21 @@ export default function EpisodePlayer({
 
       <div className="mt-2 grid grid-cols-5 items-center">
         <button
-          onClick={() => {
-            const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
-            setSpeed(next);
-            try {
-              localStorage.setItem("reader:episode-speed", String(next));
-            } catch {}
-          }}
+          onClick={() => episode.cycleRate()}
           aria-label="Speed"
           className="justify-self-start rounded-full px-2 py-2 text-[13px] font-medium tabular-nums text-ink-2 hover:text-ink"
         >
-          {speed}×
+          {ep.rate}×
         </button>
         <button onClick={() => skip(-15)} aria-label="Back 15 seconds" className="grid size-10 place-items-center justify-self-center text-ink-2 hover:text-ink active:scale-95">
           <Skip back />
         </button>
         <button
-          onClick={toggle}
+          onClick={() => episode.toggle(info)}
           aria-label={playing ? "Pause" : "Play"}
           className="grid size-12 place-items-center justify-self-center rounded-full bg-ink text-bg active:scale-95"
         >
-          {waiting && playing ? (
+          {mine && ep.waiting && playing ? (
             <CircleNotch size={20} className="animate-spin" />
           ) : playing ? (
             <Pause size={20} weight="fill" />

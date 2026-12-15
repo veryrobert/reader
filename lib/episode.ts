@@ -1,0 +1,164 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+// Podcast episodes play through one audio element that lives for as long as the app is open, so an
+// episode keeps going when you leave its article or close the sheet it started in. Components read it
+// through useEpisode(); the bar at the bottom of the screen (EpisodeBar) controls it from anywhere.
+
+export type EpisodeInfo = {
+  src: string;
+  title: string;
+  show: string;
+  image?: string;
+  articleId?: string; // the article it's in, if it was saved; tapping the bar opens it
+  duration?: number;
+};
+
+export type EpisodeState = {
+  info: EpisodeInfo | null;
+  playing: boolean;
+  waiting: boolean;
+  time: number;
+  duration: number;
+  rate: number;
+};
+
+const SPEEDS = [1, 1.2, 1.5, 1.75, 2];
+const key = (src: string) => `reader:episode:${src}`; // the place in each episode, kept on this device
+
+let audio: HTMLAudioElement | null = null;
+let state: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1 };
+const listeners = new Set<() => void>();
+let lastSaved = -1;
+
+function set(patch: Partial<EpisodeState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
+export function savedPlace(src: string): number {
+  try {
+    return Number(localStorage.getItem(key(src))) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function remember(t: number) {
+  if (!state.info) return;
+  lastSaved = Math.floor(t);
+  try {
+    localStorage.setItem(key(state.info.src), String(lastSaved));
+  } catch {}
+}
+
+function element(): HTMLAudioElement {
+  if (audio) return audio;
+  const a = new Audio();
+  a.preload = "auto";
+  a.addEventListener("play", () => set({ playing: true }));
+  a.addEventListener("pause", () => {
+    set({ playing: false });
+    remember(a.currentTime);
+  });
+  a.addEventListener("waiting", () => set({ waiting: true }));
+  a.addEventListener("playing", () => set({ waiting: false }));
+  a.addEventListener("loadedmetadata", () => Number.isFinite(a.duration) && set({ duration: a.duration }));
+  a.addEventListener("timeupdate", () => {
+    const t = Math.floor(a.currentTime);
+    if (t !== Math.floor(state.time)) set({ time: t });
+    if (t % 10 === 0 && t !== lastSaved) remember(t);
+  });
+  a.addEventListener("ended", () => {
+    if (state.info)
+      try {
+        localStorage.removeItem(key(state.info.src));
+      } catch {}
+    set({ playing: false, time: 0 });
+  });
+  try {
+    a.playbackRate = Number(localStorage.getItem("reader:episode-speed")) || 1;
+  } catch {}
+  set({ rate: a.playbackRate });
+  // The voice and an episode don't play over each other.
+  window.addEventListener("reader:voice-play", () => a.pause());
+  audio = a;
+  return a;
+}
+
+function session(info: EpisodeInfo) {
+  if (!("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  ms.metadata = new MediaMetadata({ title: info.title, artist: info.show, artwork: info.image ? [{ src: info.image, sizes: "512x512" }] : [] });
+  ms.setActionHandler("play", () => episode.play(info));
+  ms.setActionHandler("pause", () => episode.pause());
+  try {
+    ms.setActionHandler("seekbackward", () => episode.skip(-15));
+    ms.setActionHandler("seekforward", () => episode.skip(30));
+  } catch {}
+}
+
+export const episode = {
+  /** Play an episode, from where you left it; carries on if it's the one already loaded. */
+  play(info: EpisodeInfo) {
+    const a = element();
+    window.dispatchEvent(new Event("reader:media-play")); // stops the voice
+    if (state.info?.src !== info.src) {
+      if (state.info) remember(a.currentTime);
+      const from = savedPlace(info.src);
+      set({ info, time: from, duration: info.duration ?? 0, waiting: true });
+      a.src = info.src;
+      if (from) a.addEventListener("loadedmetadata", () => (a.currentTime = from), { once: true });
+    } else if (!state.info?.articleId && info.articleId) set({ info });
+    a.playbackRate = state.rate;
+    a.play().catch(() => set({ waiting: false }));
+    session(info);
+  },
+  pause() {
+    audio?.pause();
+  },
+  toggle(info: EpisodeInfo) {
+    if (state.info?.src === info.src && state.playing) episode.pause();
+    else episode.play(info);
+  },
+  skip(by: number) {
+    const a = audio;
+    if (!a || !state.info) return;
+    a.currentTime = Math.max(0, Math.min((a.duration || state.duration) - 1, a.currentTime + by));
+    set({ time: a.currentTime });
+  },
+  seek(t: number) {
+    if (!audio || !state.info) return;
+    audio.currentTime = t;
+    set({ time: t });
+  },
+  cycleRate() {
+    const next = SPEEDS[(SPEEDS.indexOf(state.rate) + 1) % SPEEDS.length] ?? 1;
+    if (audio) audio.playbackRate = next;
+    try {
+      localStorage.setItem("reader:episode-speed", String(next));
+    } catch {}
+    set({ rate: next });
+  },
+  /** Stop and put it away. */
+  close() {
+    if (audio) {
+      remember(audio.currentTime);
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    set({ info: null, playing: false, waiting: false, time: 0, duration: 0 });
+  },
+};
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1 };
+
+export function useEpisode(): EpisodeState {
+  return useSyncExternalStore(subscribe, () => state, () => server);
+}

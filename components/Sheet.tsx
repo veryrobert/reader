@@ -80,12 +80,8 @@ export default function Sheet({
               className="sticky top-0 z-10 touch-none bg-surface px-6 pb-3 pt-3"
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
-              <div className="mt-4 flex items-center justify-between">
-                <h2 className="title-serif text-[26px] leading-none">{title}</h2>
-                <button onClick={onClose} className="rounded-full px-3 py-1.5 text-[14px] text-ink-2 hover:text-ink">
-                  Done
-                </button>
-              </div>
+              {/* No Done button: swipe the sheet down, or tap outside it, to close. */}
+              <h2 className="title-serif mt-4 text-[26px] leading-[1.1]">{title}</h2>
             </div>
             <div className="px-6">{children}</div>
           </motion.div>

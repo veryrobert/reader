@@ -34,8 +34,6 @@ export default function VideoSheet({
             title={item.title}
             show={item.feedTitle}
             duration={item.duration}
-            voicePlaying={false}
-            onPlay={stopVoice}
             inArticle={false}
           />
           <About item={item} saved={saved} saving={saving} onAdd={onAdd} openLabel="Open episode page" />
