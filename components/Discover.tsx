@@ -1,5 +1,6 @@
 "use client";
 
+import Img from "./Img";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowClockwise, Check, CircleNotch, EyeSlash, Plus, Shuffle } from "@phosphor-icons/react";
 import type { ArticleMeta, DiscoverPick } from "@/lib/types";
@@ -143,7 +144,7 @@ export default memo(function Discover({
             {lead.image && !badImage ? (
               <div className="aspect-[16/10] overflow-hidden rounded-2xl bg-sunk">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={lead.image} alt="" onError={() => setBadImage(true)} className="size-full object-cover" />
+                <Img src={lead.image} alt="" loading="eager" onError={() => setBadImage(true)} className="size-full object-cover" />
               </div>
             ) : null}
             <Meta p={lead} className="mt-4" />
@@ -245,7 +246,7 @@ function Card({
         <div className="aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
           {p.image && !bad ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.image} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="size-full object-cover" />
+            <Img src={p.image} alt="" onError={() => setBad(true)} className="size-full object-cover" />
           ) : (
             <CoverArt seed={p.url} />
           )}

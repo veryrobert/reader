@@ -1,5 +1,6 @@
 "use client";
 
+import Img from "./Img";
 import { useEffect, useRef, useState } from "react";
 import { Play } from "@phosphor-icons/react";
 
@@ -34,12 +35,9 @@ export default function FeedThumb({ url, image, video = false }: { url: string; 
   return (
     <div ref={ref} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Img
           src={src}
           alt=""
-          loading="lazy"
-          decoding="async"
           width={76}
           height={76}
           onError={() => setFailed(true)}

@@ -1,5 +1,6 @@
 "use client";
 
+import Img from "./Img";
 import { useEffect, useRef, useState } from "react";
 import { episode, savedPlace, useEpisode } from "@/lib/episode";
 import { motion } from "motion/react";
@@ -71,7 +72,7 @@ export default function EpisodePlayer({
       {/* The show's artwork, whole and square. */}
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="mx-auto aspect-square w-full max-w-[340px] rounded-xl object-cover shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)]" />
+        <Img src={image} alt="" loading="eager" className="mx-auto aspect-square w-full max-w-[340px] rounded-xl bg-sunk object-cover shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)]" />
       ) : null}
       <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{show}</p>
 

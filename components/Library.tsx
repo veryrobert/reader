@@ -1,5 +1,6 @@
 "use client";
 
+import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
@@ -506,17 +507,7 @@ const Row = memo(function Row({
             </motion.div>
           ) : a.image ? (
             <motion.div layoutId={`image-${a.id}`} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={a.image}
-                alt=""
-                loading="lazy"
-                draggable={false}
-                width={76}
-                height={76}
-                decoding="async"
-                className="size-full object-cover transition-transform duration-500 ease-out-soft [@media(hover:hover)]:group-hover:scale-[1.04]"
-              />
+              <Img src={a.image} alt="" draggable={false} width={76} height={76} className="size-full object-cover" />
               {a.video || a.audio ? (
                 <span className="absolute inset-0 grid place-items-center">
                   <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">

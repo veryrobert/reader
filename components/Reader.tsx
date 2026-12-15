@@ -1,5 +1,6 @@
 "use client";
 
+import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
@@ -422,7 +423,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={info.image} alt="" decoding="async" className="size-full object-cover" />
+            <Img src={info.image} alt="" loading="eager" className="size-full object-cover" />
           </motion.div>
         ) : null}
 
@@ -881,7 +882,7 @@ const BlockView = memo(function BlockView({
       return (
         <figure ref={ref} className={`${common} my-8`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={block.src} alt={block.alt ?? ""} loading="lazy" decoding="async" className="w-full rounded-xl bg-sunk" />
+          <Img src={block.src} alt={block.alt ?? ""} className="w-full rounded-xl bg-sunk" />
         </figure>
       );
     default:
@@ -986,7 +987,7 @@ function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: st
         >
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+            <Img src={image} alt="" loading="eager" className="absolute inset-0 size-full object-cover" />
           ) : null}
           <span className="relative grid size-14 place-items-center rounded-full bg-black/60 text-white transition-transform group-active:scale-95">
             <Play size={22} weight="fill" className="ml-0.5" />
