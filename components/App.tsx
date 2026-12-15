@@ -324,7 +324,31 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     window.addEventListener("popstate", onPop);
     const q = new URLSearchParams(location.search);
     const shared = q.get("save") || q.get("url") || q.get("text")?.match(/https?:\/\/\S+/)?.[0];
-    if (shared && !demo) {
+    const follow = q.getAll("feed");
+    if (follow.length && !demo) {
+      // A link that follows feeds (?feed=…&feed=…), and can queue articles too (&save=…&save=…).
+      window.history.replaceState(null, "", "/");
+      const saves = q.getAll("save");
+      (async () => {
+        for (const url of saves) await saveLink(url);
+        for (const url of follow) {
+          const json = await fetch("/api/feeds", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ url }),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
+          if (json?.feeds) {
+            setState((cur) => {
+              const known = new Set((json.feeds as UserState["feeds"]).map((f) => f.url));
+              return { ...cur, feeds: [...json.feeds, ...cur.feeds.filter((f) => !known.has(f.url))] };
+            });
+          }
+        }
+        setTab("feeds");
+      })();
+    } else if (shared && !demo) {
       window.history.replaceState(null, "", "/");
       saveLink(shared);
     } else if (q.get("a")) {

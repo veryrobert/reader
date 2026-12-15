@@ -9,11 +9,14 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!(await isAuthed())) {
+    // Keep every value, so a link with several ?feed= or ?save= survives signing in.
     const params = new URLSearchParams(
-      Object.entries(await searchParams).filter((e): e is [string, string] => Boolean(e[1])),
+      Object.entries(await searchParams).flatMap(([k, v]) =>
+        (Array.isArray(v) ? v : [v]).filter((x): x is string => Boolean(x)).map((x) => [k, x] as [string, string]),
+      ),
     ).toString();
     redirect(`/login?next=${encodeURIComponent(params ? `/?${params}` : "/")}`);
   }
