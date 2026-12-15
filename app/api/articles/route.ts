@@ -21,9 +21,27 @@ export async function POST(req: Request) {
 
   let url = "";
   let html: string | undefined;
-  // The Shortcut may send JSON under any content type, so try JSON first.
-  const text = await req.text();
   let body: { url?: string; html?: string; feed?: string; document?: UploadedDocument } | null = null;
+  let text = "";
+  // The Shortcut may send the page as JSON under any content type, as a form, or as a file in a form.
+  const type = req.headers.get("content-type") ?? "";
+  if (/multipart\/form-data/.test(type)) {
+    const form = await req.formData().catch(() => null);
+    for (const value of form?.values() ?? []) {
+      const part = typeof value === "string" ? value : await value.text();
+      if (part.trim()) {
+        text = part;
+        break;
+      }
+    }
+  } else {
+    text = await req.text();
+    // A real form (not JSON sent with a form's type): its url and html fields.
+    if (/x-www-form-urlencoded/.test(type) && !/^\s*[{[]/.test(text)) {
+      const form = new URLSearchParams(text);
+      if (form.get("url") || form.get("html")) body = { url: form.get("url") ?? "", html: form.get("html") ?? "" };
+    }
+  }
   try {
     const parsed = JSON.parse(text);
     if (parsed && typeof parsed === "object") body = parsed;
@@ -32,14 +50,24 @@ export async function POST(req: Request) {
   if (body) {
     url = body.url ?? "";
     html = typeof body.html === "string" && body.html.length > 200 ? body.html : undefined;
-  } else {
-    url = text.match(/https?:\/\/\S+/)?.[0] ?? "";
+  }
+  // No address given: the first link in what was sent, or the page's own canonical address.
+  if (!url) {
+    const plain = text.replace(/\\\//g, "/");
+    url =
+      plain.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)/i)?.[1] ??
+      plain.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)/i)?.[1] ??
+      plain.match(/https?:\/\/[^\s"'<>]+/)?.[0] ??
+      "";
+    if (!html && /<html[\s>]/i.test(plain) && plain.length > 200) html = plain;
   }
 
   try {
     url = new URL(url.trim()).toString();
   } catch {
-    return Response.json({ error: "That isn't a link." }, { status: 400 });
+    // Say what arrived, so a Shortcut that's set up wrong shows why.
+    const got = text ? `${text.length} characters of ${type || "unknown type"}` : `nothing (${type || "no type"})`;
+    return Response.json({ error: `That isn't a link. Reader got ${got}.` }, { status: 400 });
   }
 
   try {
