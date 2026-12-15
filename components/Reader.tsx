@@ -266,7 +266,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     info.published && !Number.isNaN(Date.parse(info.published))
       ? dateFmt.format(new Date(info.published))
       : null,
-    `${info.minutes} min`,
+    info.video ? "Video" : `${info.minutes} min`,
   ].filter(Boolean);
 
   return (
@@ -399,7 +399,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.p>
         </header>
 
-        {usesCoverArt(info) ? (
+        {info.video ? (
+          <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={player.pause} />
+        ) : usesCoverArt(info) ? (
           <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">
             <CoverArt seed={info.id} />
           </motion.div>
@@ -895,3 +897,39 @@ function Skeleton() {
 }
 
 export default Reader;
+
+/** A saved video: its picture until tapped, then YouTube's player in its place. */
+function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: string; image?: string; title: string; onPlay: () => void }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <motion.div layoutId={`image-${id}`} className="relative mt-8 aspect-video overflow-hidden rounded-2xl bg-black">
+      {playing ? (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`}
+          title={title}
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          className="size-full"
+        />
+      ) : (
+        <button
+          onClick={() => {
+            onPlay(); // the voice stops while the video plays
+            setPlaying(true);
+          }}
+          aria-label="Play video"
+          className="group absolute inset-0 grid place-items-center"
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={image} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+          ) : null}
+          <span className="relative grid size-14 place-items-center rounded-full bg-black/60 text-white transition-transform group-active:scale-95">
+            <Play size={22} weight="fill" className="ml-0.5" />
+          </span>
+        </button>
+      )}
+    </motion.div>
+  );
+}

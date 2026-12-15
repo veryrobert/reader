@@ -467,7 +467,7 @@ const Row = memo(function Row({
             </motion.h2>
             <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
               <span>
-                {a.minutes} min · {dateFmt.format(new Date(a.savedAt))}
+                {a.video ? "Video" : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
                 {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
               </span>
               {finished ? (
@@ -487,7 +487,7 @@ const Row = memo(function Row({
               <CoverArt seed={a.id} />
             </motion.div>
           ) : a.image ? (
-            <motion.div layoutId={`image-${a.id}`} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+            <motion.div layoutId={`image-${a.id}`} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={a.image}
@@ -499,6 +499,13 @@ const Row = memo(function Row({
                 decoding="async"
                 className="size-full object-cover transition-transform duration-500 ease-out-soft [@media(hover:hover)]:group-hover:scale-[1.04]"
               />
+              {a.video ? (
+                <span className="absolute inset-0 grid place-items-center">
+                  <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">
+                    <Play size={12} weight="fill" className="ml-px" />
+                  </span>
+                </span>
+              ) : null}
             </motion.div>
           ) : null}
         </button>
@@ -847,8 +854,8 @@ function Feeds({
                             <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
                           ) : null}
                         </button>
-                        {/* Add to the queue without opening it. Videos play here instead, so they have no Add. */}
-                        {it.video ? null : <button
+                        {/* Add to the queue without opening it. */}
+                        <button
                           onClick={() => save(it, false)}
                           disabled={saved || savingUrl === it.url}
                           aria-label={saved ? "In your queue" : "Add to queue"}
@@ -867,7 +874,7 @@ function Feeds({
                               <Plus size={12} weight="bold" /> Add
                             </>
                           )}
-                        </button>}
+                        </button>
                       </div>
                       <button
                         onClick={() => (it.video ? setWatching(it) : save(it, true))}

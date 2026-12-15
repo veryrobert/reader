@@ -22,6 +22,7 @@ export type ArticleMeta = {
   image?: string;
   favicon?: string;
   description?: string;
+  video?: string; // a YouTube video id: the article plays it, with its description as the text
   wordCount: number;
   minutes: number;
   savedAt: string;

@@ -3,6 +3,7 @@ import { extract, newId, splitLong } from "@/lib/extract";
 import { save } from "@/lib/storage";
 import type { Article, Block } from "@/lib/types";
 import { listArticles, saveArticle } from "@/lib/articles";
+import { youTubeArticle } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const article = await extract(url, html);
+    const article = (await youTubeArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }
