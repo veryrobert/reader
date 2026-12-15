@@ -7,10 +7,12 @@ import { Play } from "@phosphor-icons/react";
 const ogCache = new Map<string, string | null>();
 
 /** A post's picture: from the feed when it has one, otherwise the page's own share image, looked up once it's on screen. */
-export default function FeedThumb({ url, image, video = false }: { url: string; image?: string; video?: boolean }) {
+/**
+ * A post's picture: the one the feed gave, or else the page's own share image, looked up once the
+ * element is near the screen. undefined while unknown, null when there's none.
+ */
+export function useShareImage(url: string, image: string | undefined, ref: React.RefObject<HTMLElement | null>) {
   const [src, setSrc] = useState<string | null | undefined>(image ?? ogCache.get(url));
-  const [failed, setFailed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (src !== undefined || !ref.current) return;
     const el = ref.current;
@@ -30,7 +32,15 @@ export default function FeedThumb({ url, image, video = false }: { url: string; 
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [src, url]);
+  }, [src, url, ref]);
+  return src;
+}
+
+/** A post's thumbnail in a list; nothing at all if it has no picture. */
+export default function FeedThumb({ url, image, video = false }: { url: string; image?: string; video?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const src = useShareImage(url, image, ref);
   if (src === null || failed) return null;
   return (
     <div ref={ref} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">

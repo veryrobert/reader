@@ -13,6 +13,7 @@ import EpisodePlayer from "./EpisodePlayer";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
+import { sameImage } from "@/lib/urls";
 import { withUrlLinks } from "@/lib/linkify";
 import { highlightsMarkdown } from "@/lib/highlights";
 import { HL_ORDER, hlEdge, hlWash, type HlColor } from "@/lib/colors";
@@ -439,7 +440,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         >
           {article ? (
             article.blocks.map((b, i) =>
-              b.type === "img" && b.src === info.image ? null : (
+              b.type === "img" && sameImage(b.src, info.image) ? null : (
                 <BlockView
                   key={i}
                   index={i}

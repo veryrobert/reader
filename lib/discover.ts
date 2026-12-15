@@ -59,10 +59,11 @@ const GROUPS: { id: string; sources: string[]; take: number; latest?: boolean; m
   {
     id: "world-news",
     sources: [
-      "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
-      "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      // The New York Times turns away apps like this one, so its stories couldn't be opened here.
       "https://www.theguardian.com/world/rss",
       "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "https://www.aljazeera.com/xml/rss/all.xml",
+      "https://feeds.npr.org/1004/rss.xml",
     ],
     take: 10,
     latest: true,
@@ -92,8 +93,8 @@ const NAMES: Record<string, string> = {
   "https://www.rte.ie/feeds/rss/?index=/news/": "RTÉ News",
   "https://www.irishtimes.com/arc/outboundfeeds/feed-irish-news/?outputType=xml": "The Irish Times",
   "https://www.thejournal.ie/feed/": "TheJournal.ie",
-  "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml": "The New York Times",
-  "https://rss.nytimes.com/services/xml/rss/nyt/World.xml": "The New York Times",
+  "https://www.aljazeera.com/xml/rss/all.xml": "Al Jazeera",
+  "https://feeds.npr.org/1004/rss.xml": "NPR",
   "https://www.theguardian.com/world/rss": "The Guardian",
   "https://feeds.bbci.co.uk/news/world/rss.xml": "BBC News",
   "https://hnrss.org/best": "Hacker News",

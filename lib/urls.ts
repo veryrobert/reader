@@ -15,3 +15,26 @@ export function sameUrl(url: string): string {
     return url;
   }
 }
+
+/**
+ * What identifies a picture whatever size it was served at: its address without the query or a size
+ * in the file name ("-800x450"). Two copies of the same photo give the same key.
+ */
+export function imageKey(src: string | undefined): string {
+  if (!src) return "";
+  try {
+    const u = new URL(src);
+    return `${u.hostname}${u.pathname}`.replace(/-\d{2,4}x\d{2,4}(?=\.\w+$)/, "").replace(/-\d{3,4}(?=\.\w+$)/, "").toLowerCase();
+  } catch {
+    return src;
+  }
+}
+export const sameImage = (a?: string, b?: string) => Boolean(a && b) && imageKey(a) === imageKey(b);
+
+/** A feed's small picture swapped for a bigger one, where the site's addresses allow it. */
+export function sharper(src: string): string {
+  return src
+    .replace(/(ichef\.bbci\.co\.uk\/ace\/(?:standard|ws))\/\d+\//, "$1/976/") // BBC
+    .replace(/(thejournal\.ie\/media\/.+)-\d{2,4}x\d{2,4}(\.\w+)$/, "$1$2") // TheJournal
+    .replace(/(irishtimes\.com\/resizer\/.+[?&]width=)\d+/, "$11200"); // The Irish Times
+}

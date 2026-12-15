@@ -7,7 +7,7 @@ import type { ArticleMeta, DiscoverPick, FeedItem } from "@/lib/types";
 import VideoSheet from "./VideoSheet";
 import AddButton from "./AddButton";
 import { sameUrl } from "@/lib/urls";
-import FeedThumb from "./FeedThumb";
+import FeedThumb, { useShareImage } from "./FeedThumb";
 import CoverArt from "./CoverArt";
 import { FIXED_ORDER, THEME_NAMES } from "@/lib/themes";
 
@@ -264,14 +264,17 @@ function Card({
   onHide: () => void;
 }) {
   const [bad, setBad] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  // News feeds often send no picture; the page's own share image fills in.
+  const image = useShareImage(p.url, p.image, frame);
   return (
     <article className="w-[236px] shrink-0 snap-start">
       <button onClick={onOpen} className="block w-full text-left">
-        <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
-          {p.image && !bad ? (
+        <div ref={frame} className="relative aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
+          {image && !bad ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <Img src={p.image} alt="" onError={() => setBad(true)} className="size-full object-cover" />
-          ) : (
+            <Img src={image} alt="" onError={() => setBad(true)} className="size-full object-cover" />
+          ) : image === undefined ? null : (
             <CoverArt seed={p.url} />
           )}
           {p.video || p.audio ? <PlayBadge /> : null}

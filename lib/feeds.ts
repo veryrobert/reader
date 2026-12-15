@@ -1,4 +1,5 @@
 import "server-only";
+import { sharper } from "./urls";
 import { DOMParser, parseHTML } from "linkedom";
 import type { FeedItem } from "./types";
 
@@ -16,7 +17,7 @@ async function get(url: string) {
   const t = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, {
-      headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8" },
+      headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8" },
       redirect: "follow",
       signal: ctrl.signal,
     });
@@ -71,10 +72,12 @@ export function youTubeId(url: string): string | undefined {
 function imageOf(el: Element, html: string, abs: (href: string) => string): string | undefined {
   const tag = (name: string) => Array.from(el.getElementsByTagName(name));
   const candidates = [
-    ...tag("media:thumbnail").map((m) => m.getAttribute("url")),
     ...tag("media:content")
       .filter((m) => (m.getAttribute("medium") ?? "image") === "image" || /^image\//.test(m.getAttribute("type") ?? ""))
+      // Biggest first, where a feed gives several sizes.
+      .sort((a, b) => Number(b.getAttribute("width") ?? 0) - Number(a.getAttribute("width") ?? 0))
       .map((m) => m.getAttribute("url")),
+    ...tag("media:thumbnail").map((m) => m.getAttribute("url")),
     ...tag("enclosure")
       .filter((m) => /^image\//.test(m.getAttribute("type") ?? ""))
       .map((m) => m.getAttribute("url")),
@@ -83,7 +86,7 @@ function imageOf(el: Element, html: string, abs: (href: string) => string): stri
   ];
   for (const c of candidates) {
     const url = c ? abs(c.replace(/&amp;/g, "&")) : "";
-    if (url.startsWith("http")) return url;
+    if (url.startsWith("http") && !/\/(undefined|null)$/.test(url)) return sharper(url);
   }
   return undefined;
 }

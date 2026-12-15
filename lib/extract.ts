@@ -2,6 +2,7 @@ import "server-only";
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import type { Article, Block, Link } from "./types";
+import { sameImage } from "./urls";
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
@@ -41,6 +42,9 @@ export async function fetchPage(url: string, preferReader = false): Promise<stri
     return viaReader(url);
   }
 }
+
+// The text of the pages sites show a script instead of the article.
+const BOT_CHECK = /enable (JS|JavaScript)|disable any ad ?blocker|security verification|verify (that )?you are (a )?human|captcha|access denied|just a moment\.\.\./i;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
@@ -190,10 +194,25 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
     } catch {}
   }
 
+  // A bot check rather than the article: say so, instead of saving "Please enable JS".
+  const words = blocks.filter((b) => b.type !== "img").map((b) => b.text).join(" ");
+  if (words.split(/\s+/).length < 80 && BOT_CHECK.test(`${result.title} ${words}`)) {
+    throw new Error("This site blocks apps like this one. Save it from Safari's share sheet instead, which sends the page as you see it.");
+  }
+
   // Drop a leading heading that repeats the title.
   const title = clean(result.title || "") || new URL(url).hostname;
   if (blocks[0]?.type === "h" && blocks[0].text.toLowerCase() === title.toLowerCase()) {
     blocks.shift();
+  }
+  // And the header picture shown again near the top (often at another size), with its caption.
+  const image = absolute(result.image, url);
+  for (let i = 0; i < Math.min(4, blocks.length); i++) {
+    if (blocks[i].type !== "img" || !sameImage(blocks[i].src, image)) continue;
+    blocks.splice(i, 1);
+    const next = blocks[i];
+    if (next?.type === "p" && next.text.length < 400 && /\b(Photograph|Photo|Picture|Image|Credit)s?:/i.test(next.text)) blocks.splice(i, 1);
+    break;
   }
 
   const spoken = blocks.filter((b) => b.type !== "img").map((b) => b.text).join(" ");
@@ -208,7 +227,7 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
     domain,
     author: clean(result.author || "") || undefined,
     published: result.published || undefined,
-    image: absolute(result.image, url),
+    image,
     favicon: absolute(result.favicon, url),
     description: clean(result.description || "") || undefined,
     wordCount,
