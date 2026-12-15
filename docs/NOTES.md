@@ -34,7 +34,7 @@ The detail behind the README: every feature, how it's built, and how to set it u
 
 ## Demo
 
-https://reader.robertfarrelly.com/demo is the real app on three sample articles, open to anyone without a password. Nothing is saved, saving links is switched off, and it never calls Google. Charon and Kore on Chirp, and Kore on Gemini, play recordings kept in `public/demo/audio`. Any other voice is read by the browser's own voice.
+https://reader.robertfarrelly.com/demo is the real app on three sample articles, open to anyone without a password. Nothing is saved, saving links is switched off, and it never calls Google. Feeds and Discover are real: the demo follows five public feeds (Noema, Second Captains, World Science Festival, Interconnects and the Public Domain Review, in `lib/demo/feeds.ts`), so episodes and videos play, and Discover ranks the long-form sources against the sample articles. Posts and picks open on their own sites, since the demo can't save them. Both come from public routes (`/api/demo/feeds`, `/api/demo/discover`) that are cached for hours. Charon and Kore on Chirp, and Kore on Gemini, play recordings kept in `public/demo/audio`. Any other voice is read by the browser's own voice.
 
 The recordings are made once with your Google login, then committed:
 

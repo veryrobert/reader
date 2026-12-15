@@ -144,8 +144,30 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
       return { article: a, weight, text };
     });
 
+  const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh });
+  const result: Discover = { builtAt: new Date().toISOString(), picks, basedOn: taste.length };
+  await save(FILE, JSON.stringify(result), "application/json", 60);
+  return result;
+}
+
+type Taste = { article: { title: string }; weight: number; text: string };
+
+/** Gather the pool and rank it against a reader's taste. */
+export async function pick({
+  taste,
+  feedUrls,
+  exclude,
+  fresh = false,
+}: {
+  taste: Taste[];
+  feedUrls: string[];
+  exclude: Set<string>;
+  fresh?: boolean;
+}): Promise<DiscoverPick[]> {
+  const now = Date.now();
+  const feeds = feedUrls.map((url) => ({ url }));
   // The pool: your feeds' recent posts and the wider sources.
-  const sources = [...new Set([...feeds.map((f) => f.url), ...SOURCES])];
+  const sources = [...new Set([...feedUrls, ...SOURCES])];
   const loaded = await Promise.allSettled(sources.map((u) => loadFeed(u, { fresh })));
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
@@ -159,7 +181,7 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
     for (const it of feed.items.slice(0, 25)) {
       if (!it.url?.startsWith("http") || it.video || it.audio) continue;
       const key = sameUrl(it.url);
-      if (seen.has(key) || saved.has(key) || hidden.has(key)) continue;
+      if (seen.has(key) || exclude.has(key)) continue;
       const published = it.published && !Number.isNaN(Date.parse(it.published)) ? Date.parse(it.published) : 0;
       if (published && now - published > MAX_AGE_DAYS * 86_400_000) continue;
       seen.add(key);
@@ -199,7 +221,7 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
     const age = c.published ? (now - Date.parse(c.published)) / 86_400_000 : 20;
     score *= 1 + Math.max(0, 0.25 - age * 0.01) + (c.yours ? 0.1 : 0);
     // The piece of yours it's most like, to say why it's here.
-    let best: ArticleMeta | null = null;
+    let best: { title: string } | null = null;
     let bestScore = 0.06;
     for (const t of tasteVecs) {
       const d = dot(vec, t.vec);
@@ -233,9 +255,7 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
   const lead = picks.findIndex((p) => p.image && !p.wildcard);
   if (lead > 0 && lead < 4) picks.unshift(...picks.splice(lead, 1));
 
-  const result: Discover = { builtAt: new Date().toISOString(), picks, basedOn: taste.length };
-  await save(FILE, JSON.stringify(result), "application/json", 60);
-  return result;
+  return picks;
 }
 
 function toPick(s: { c: Candidate; score: number; because?: string }, top: number): DiscoverPick {

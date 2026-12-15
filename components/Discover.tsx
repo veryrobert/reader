@@ -22,10 +22,12 @@ export default memo(function Discover({
   articles,
   onSave,
   onOpen,
+  demo = false,
 }: {
   articles: ArticleMeta[];
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
+  demo?: boolean;
 }) {
   const [data, setData] = useState<Data | null>(cache);
   const [error, setError] = useState("");
@@ -43,7 +45,7 @@ export default memo(function Discover({
   useEffect(() => {
     if (cache && Date.now() - fetchedAt < 5 * 60_000) return;
     fetchedAt = Date.now();
-    fetch("/api/discover", { cache: "no-store" })
+    fetch(demo ? "/api/demo/discover" : "/api/discover", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(take)
       .catch(() => !cache && setError("Couldn’t load picks just now."));
@@ -55,7 +57,9 @@ export default memo(function Discover({
     busy.current = true;
     setRefreshing(true);
     try {
-      const r = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const r = demo
+        ? await fetch("/api/demo/discover")
+        : await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       if (r.ok) take(await r.json());
       else setError("Couldn’t pick again just now.");
     } catch {
@@ -64,13 +68,15 @@ export default memo(function Discover({
       busy.current = false;
       setRefreshing(false);
     }
-  }, []);
+  }, [demo, take]);
   const root = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
   usePullToRefresh(refresh, refreshing, root, spacer, icon);
 
   const open = async (p: DiscoverPick, openAfter: boolean) => {
+    // The demo can't save, so a pick opens on its own site.
+    if (demo && openAfter) return void window.open(p.url, "_blank", "noopener");
     const id = saved.get(sameUrl(p.url));
     if (id) return openAfter ? onOpen(id) : undefined;
     setSavingUrl(p.url);
@@ -79,7 +85,8 @@ export default memo(function Discover({
   };
   const hide = (p: DiscoverPick) => {
     setHidden((h) => new Set(h).add(p.url));
-    fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: p.url }) }).catch(() => {});
+    if (!demo)
+      fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: p.url }) }).catch(() => {});
   };
 
   const picks = (data?.picks ?? []).filter((p) => !hidden.has(p.url));

@@ -114,8 +114,8 @@ const Library = memo(
   const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
-  const left: Tab[] = demo ? ["queue"] : counts.archive ? ["queue", "archive"] : ["queue"];
-  const right: Tab[] = demo ? (counts.archive ? ["archive"] : []) : ["discover", "feeds"];
+  const left: Tab[] = counts.archive ? ["queue", "archive"] : ["queue"];
+  const right: Tab[] = ["discover", "feeds"];
 
   // Tabs slide toward the side they sit on in the bar.
   const order: Tab[] = ["queue", "archive", "discover", "feeds"];
@@ -190,7 +190,7 @@ const Library = memo(
           exit="leave"
         >
         {tab === "discover" ? (
-          <Discover articles={articles} onSave={onSave} onOpen={onOpen} />
+          <Discover articles={articles} onSave={onSave} onOpen={onOpen} demo={demo} />
         ) : tab === "feeds" ? (
           <Feeds
             feeds={feeds}
@@ -202,6 +202,7 @@ const Library = memo(
             onAdding={setAddingFeed}
             sort={feedSort}
             onSort={onFeedSort}
+            demo={demo}
           />
         ) : (
           <>
@@ -738,6 +739,7 @@ function Feeds({
   onAdding: setAdding,
   sort,
   onSort,
+  demo = false,
 }: {
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
@@ -748,6 +750,7 @@ function Feeds({
   onAdding: (open: boolean) => void;
   sort: FeedSort;
   onSort: (sort: FeedSort) => void;
+  demo?: boolean;
 }) {
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
@@ -774,7 +777,7 @@ function Feeds({
   };
 
   const load = () =>
-    fetch("/api/feeds", { cache: "no-store" })
+    fetch(demo ? "/api/demo/feeds" : "/api/feeds", { cache: "no-store" })
       .then((r) => r.json())
       .then((d: { items: FeedItem[]; errors: string[]; feeds: Feed[] }) => {
         // The server's copy of your feed list can lag a moment behind a feed just added; keep both.
@@ -798,6 +801,7 @@ function Feeds({
 
   /** Follow a feed by address. Returns true when it worked. */
   const follow = async (url: string) => {
+    if (demo) throw new Error("Adding feeds is off in the demo.");
     const res = await fetch("/api/feeds", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -829,8 +833,11 @@ function Feeds({
   };
 
   const remove = async (url: string) => {
-    const res = await fetch(`/api/feeds?url=${encodeURIComponent(url)}`, { method: "DELETE" });
-    const json = await res.json().catch(() => null);
+    const json = demo
+      ? { feeds: feedsRef.current.filter((f) => f.url !== url) }
+      : await fetch(`/api/feeds?url=${encodeURIComponent(url)}`, { method: "DELETE" })
+          .then((r) => r.json())
+          .catch(() => null);
     if (json?.feeds) {
       onFeeds(json.feeds);
       feedsRef.current = json.feeds;
@@ -843,6 +850,8 @@ function Feeds({
   const time = (s?: string) => (s && !Number.isNaN(Date.parse(s)) ? dateFmt.format(new Date(s)) : "");
 
   const save = async (it: FeedItem, openAfter: boolean) => {
+    // The demo can't save, so a post opens on its own site.
+    if (demo && openAfter) return void window.open(it.url, "_blank", "noopener");
     const savedId = savedByUrl.get(sameUrl(it.url));
     if (savedId) return openAfter ? onOpen(savedId) : undefined;
     setSavingUrl(it.url);
@@ -889,7 +898,8 @@ function Feeds({
     if (order.join("\n") === feeds.map((f) => f.url).join("\n")) return;
     onFeeds(next);
     feedsRef.current = next;
-    fetch("/api/feeds", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ order }) }).catch(() => {});
+    if (!demo)
+      fetch("/api/feeds", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ order }) }).catch(() => {});
   };
 
   // One feed, opened: its posts, each one tap from your queue.
@@ -1040,7 +1050,8 @@ function Feeds({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="search"
-              placeholder="Search, or paste an address"
+              placeholder={demo ? "Adding feeds is off in the demo" : "Search, or paste an address"}
+              disabled={demo}
               className="min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-ink-3 sm:text-[15px]"
             />
             {looksLikeAddress(value) ? (
