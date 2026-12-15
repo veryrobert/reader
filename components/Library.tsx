@@ -849,7 +849,7 @@ function Feeds({
                   <li key={it.url} className="border-t border-line first:border-t-0">
                     <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
                       <div className="min-w-0 flex-1">
-                        <button onClick={() => (it.video ? setWatching(it) : save(it, true))} className="block w-full text-left">
+                        <button onClick={() => (it.video || it.audio ? setWatching(it) : save(it, true))} className="block w-full text-left">
                           {time(it.published) || it.duration ? (
                             <p className="text-[12px] text-ink-3">
                               {[time(it.published), it.duration ? `${Math.max(1, Math.round(it.duration / 60))} min` : ""].filter(Boolean).join(" · ")}
@@ -883,7 +883,7 @@ function Feeds({
                         </button>
                       </div>
                       <button
-                        onClick={() => (it.video ? setWatching(it) : save(it, true))}
+                        onClick={() => (it.video || it.audio ? setWatching(it) : save(it, true))}
                         tabIndex={-1}
                         aria-hidden
                         className="shrink-0"
@@ -900,7 +900,13 @@ function Feeds({
             {errors.includes(feed.title) ? "This feed couldn’t be loaded just now." : "No posts in this feed."}
           </p>
         ) : null}
-        <VideoSheet item={watching} onClose={() => setWatching(null)} />
+        <VideoSheet
+          item={watching}
+          onClose={() => setWatching(null)}
+          saved={Boolean(watching && savedByUrl.has(sameUrl(watching.url)))}
+          saving={Boolean(watching && savingUrl === watching.url)}
+          onAdd={(it) => save(it, false)}
+        />
         <button
           onClick={() => {
             setOnly(null);

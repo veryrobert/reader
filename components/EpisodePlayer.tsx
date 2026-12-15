@@ -28,6 +28,7 @@ export default function EpisodePlayer({
   duration,
   voicePlaying,
   onPlay,
+  inArticle = true,
 }: {
   id: string;
   src: string;
@@ -37,6 +38,7 @@ export default function EpisodePlayer({
   duration?: number;
   voicePlaying: boolean;
   onPlay: () => void;
+  inArticle?: boolean;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export default function EpisodePlayer({
   const [time, setTime] = useState(0);
   const [length, setLength] = useState(duration ?? 0);
   const [speed, setSpeed] = useState(1);
-  const key = `reader:episode:${id}`;
+  const key = `reader:episode:${src}`; // by its audio, so a place found in a feed carries into the queue
 
   // Pick up where you left off.
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function EpisodePlayer({
 
   const done = length ? time / length : 0;
   return (
-    <motion.div layoutId={`image-${id}`} className="mt-8 rounded-2xl bg-sunk p-4">
+    <motion.div layoutId={inArticle ? `image-${id}` : undefined} className={`rounded-2xl bg-sunk p-4 ${inArticle ? "mt-8" : ""}`}>
       <audio
         ref={audio}
         src={src}

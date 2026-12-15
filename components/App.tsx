@@ -214,6 +214,14 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     },
   });
 
+  // A video or episode played from a feed stops the voice.
+  useEffect(() => {
+    const stop = () => player.pause();
+    window.addEventListener("reader:media-play", stop);
+    return () => window.removeEventListener("reader:media-play", stop);
+  }, [player]);
+
+
   // ---- Navigation --------------------------------------------------------------
 
   const openArticle = useCallback(
