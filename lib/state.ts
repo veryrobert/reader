@@ -14,6 +14,7 @@ import { listPaths, readFresh, readStored, remove, save } from "./storage";
 const ARTICLES = "state/articles/";
 const FEEDS = "state/feeds/";
 const REMOVED = "state/feeds-removed/";
+const ORDER = "state/feed-order.json"; // the order you dragged your feeds into
 const LEGACY = "user/state.json"; // the single file used before, read for anything not yet moved across
 
 const feedPath = (url: string) => `${FEEDS}${createHash("sha256").update(url).digest("hex").slice(0, 20)}.json`;
@@ -57,7 +58,28 @@ export async function readFeeds(): Promise<Feed[]> {
   const byUrl = new Map<string, Feed>();
   for (const f of legacy.feeds) if (!removed.has(f.url)) byUrl.set(f.url, f);
   for (const { value } of files) byUrl.set(value.url, value);
-  return [...byUrl.values()].sort((a, b) => (a.addedAt ?? "").localeCompare(b.addedAt ?? ""));
+  // In the order you set; feeds added since go at the end, oldest first.
+  const order = await readFeedOrder();
+  const rank = new Map(order.map((u, i) => [u, i]));
+  return [...byUrl.values()].sort(
+    (a, b) =>
+      (rank.get(a.url) ?? Infinity) - (rank.get(b.url) ?? Infinity) || (a.addedAt ?? "").localeCompare(b.addedAt ?? ""),
+  );
+}
+
+async function readFeedOrder(): Promise<string[]> {
+  try {
+    const raw = await readFresh(ORDER);
+    const urls = raw ? (JSON.parse(raw) as { urls?: unknown }).urls : [];
+    return Array.isArray(urls) ? urls.filter((u): u is string => typeof u === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Save the order of your feeds: the whole list, written in one go. */
+export async function writeFeedOrder(urls: string[]) {
+  await save(ORDER, JSON.stringify({ urls: urls.slice(0, 500) }), "application/json", 60);
 }
 
 export async function readState(): Promise<UserState> {

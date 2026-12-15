@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useMotionValue, useTransform, type Variants } from "motion/react";
+import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
 import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
@@ -10,6 +10,7 @@ import { sameUrl } from "@/lib/urls";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
+import type { FeedSort } from "@/lib/display";
 
 export type Tab = "queue" | "archive" | "feeds";
 
@@ -21,6 +22,8 @@ type Props = {
   states: Record<string, ArticleState>;
   feeds: Feed[];
   onFeeds: (feeds: Feed[]) => void;
+  feedSort: FeedSort;
+  onFeedSort: (sort: FeedSort) => void;
   saving: string | null;
   notice: string;
   onDismissNotice: () => void;
@@ -46,6 +49,8 @@ const Library = memo(
     states,
     feeds,
     onFeeds,
+    feedSort,
+    onFeedSort,
     saving,
     notice,
     onDismissNotice,
@@ -189,6 +194,8 @@ const Library = memo(
             onOpen={onOpen}
             adding={addingFeed}
             onAdding={setAddingFeed}
+            sort={feedSort}
+            onSort={onFeedSort}
           />
         ) : (
           <>
@@ -689,6 +696,85 @@ function FeedThumb({ url, image, video = false }: { url: string; image?: string;
   );
 }
 
+/**
+ * A feed in the list. Tap to open it; press and hold, then drag, to move it. No handle: the hold
+ * is the handle, and until it's held a swipe scrolls the page as usual.
+ */
+function FeedRow({ url, onOpen, onDrop, children }: { url: string; onOpen: () => void; onDrop: () => void; children: React.ReactNode }) {
+  const controls = useDragControls();
+  const el = useRef<HTMLLIElement>(null);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const from = useRef({ x: 0, y: 0 });
+  const lifted = useRef(false);
+  const moved = useRef(false);
+  const [up, setUp] = useState(false);
+
+  // Once a feed is lifted the page mustn't scroll under it (iPhone needs this on touchmove).
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    const stop = (e: TouchEvent) => lifted.current && e.preventDefault();
+    node.addEventListener("touchmove", stop, { passive: false });
+    return () => node.removeEventListener("touchmove", stop);
+  }, []);
+
+  const release = () => {
+    clearTimeout(hold.current);
+    if (lifted.current) {
+      lifted.current = false;
+      setUp(false);
+    }
+  };
+
+  return (
+    <Reorder.Item
+      as="li"
+      ref={el}
+      value={url}
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={() => {
+        release();
+        onDrop();
+      }}
+      animate={{ scale: up ? 1.03 : 1, boxShadow: up ? "0 12px 32px rgb(0 0 0 / 0.22)" : "0 0 0 rgb(0 0 0 / 0)" }}
+      transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
+      style={{ position: "relative", zIndex: up ? 10 : 0 }}
+      className={`group/row -mx-3 rounded-2xl px-3 ${up ? "bg-surface" : ""}`}
+    >
+      {/* The line between feeds, hidden above the first and around a lifted one. */}
+      <span className={`pointer-events-none absolute inset-x-3 top-0 h-px bg-line group-first/row:hidden ${up ? "opacity-0" : ""}`} />
+      <button
+        onPointerDown={(e) => {
+          from.current = { x: e.clientX, y: e.clientY };
+          moved.current = false;
+          const ev = e.nativeEvent;
+          clearTimeout(hold.current);
+          hold.current = setTimeout(() => {
+            lifted.current = true;
+            moved.current = true; // a hold isn't a tap
+            setUp(true);
+            controls.start(ev);
+          }, 380);
+        }}
+        onPointerMove={(e) => {
+          if (!lifted.current && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > 8) clearTimeout(hold.current);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={() => {
+          if (moved.current) return void (moved.current = false);
+          onOpen();
+        }}
+        className={`-mx-3 flex w-[calc(100%+24px)] select-none items-center gap-3.5 rounded-2xl px-3 py-4 text-left transition-colors duration-200 [-webkit-touch-callout:none] ${up ? "" : "hover:bg-mark"}`}
+      >
+        {children}
+      </button>
+    </Reorder.Item>
+  );
+}
+
 function Feeds({
   feeds,
   onFeeds,
@@ -697,6 +783,8 @@ function Feeds({
   onOpen,
   adding,
   onAdding: setAdding,
+  sort,
+  onSort,
 }: {
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
@@ -705,6 +793,8 @@ function Feeds({
   onOpen: (id: string) => void;
   adding: boolean;
   onAdding: (open: boolean) => void;
+  sort: FeedSort;
+  onSort: (sort: FeedSort) => void;
 }) {
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
@@ -819,6 +909,34 @@ function Feeds({
   } as const;
   const colours = coverPairs(feeds.map((f) => f.url));
 
+  // The list in the chosen order. While dragging, the order being dragged.
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const newest = (url: string) => {
+    const p = (items ?? []).find((it) => it.feed === url)?.published;
+    return p && !Number.isNaN(Date.parse(p)) ? Date.parse(p) : 0;
+  };
+  const sorted =
+    sort === "az"
+      ? [...feeds].sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }))
+      : sort === "latest"
+        ? [...feeds].sort((a, b) => newest(b.url) - newest(a.url))
+        : feeds;
+  const shown = dragOrder ? dragOrder.map((u) => feeds.find((f) => f.url === u)).filter((f): f is Feed => Boolean(f)) : sorted;
+  const dragOrderRef = useRef(dragOrder);
+  dragOrderRef.current = dragOrder;
+  /** A feed dropped in a new place: that order is kept, here and on the server, and the list goes to your order. */
+  const commitOrder = () => {
+    const order = dragOrderRef.current;
+    setDragOrder(null);
+    if (!order) return;
+    const next = order.map((u) => feeds.find((f) => f.url === u)).filter((f): f is Feed => Boolean(f));
+    if (sort !== "manual") onSort("manual");
+    if (order.join("\n") === feeds.map((f) => f.url).join("\n")) return;
+    onFeeds(next);
+    feedsRef.current = next;
+    fetch("/api/feeds", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ order }) }).catch(() => {});
+  };
+
   // One feed, opened: its posts, each one tap from your queue.
   if (feed) {
     const posts = (items ?? []).filter((it) => it.feed === feed.url);
@@ -920,40 +1038,35 @@ function Feeds({
     );
   }
 
-  // Your feeds, each one a way in.
+  // Your feeds, each one a way in. Press and hold one to drag it into place.
   return (
     <motion.div key="feed-list" {...slideIn} className="mt-4">
-      <ul>
-        {feeds.map((f) => {
+      <Reorder.Group as="ul" axis="y" values={shown.map((f) => f.url)} onReorder={setDragOrder}>
+        {shown.map((f) => {
           const posts = (items ?? []).filter((it) => it.feed === f.url);
           const latest = posts[0];
           return (
-            <li key={f.url} className="border-t border-line first:border-t-0">
-              <button
-                onClick={() => setOnly(f.url)}
-                className="-mx-3 flex w-[calc(100%+24px)] items-center gap-3.5 rounded-2xl px-3 py-4 text-left transition-colors duration-200 hover:bg-mark"
-              >
-                <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
-                  <CoverArt pair={colours.get(f.url)} seed={f.url} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="title-serif text-[19px] leading-[1.2]">{f.title}</h3>
-                  <p className="mt-1 truncate text-[12.5px] text-ink-3">
-                    {items === null
-                      ? "Loading…"
-                      : errors.includes(f.title)
-                        ? "Couldn’t load just now"
-                        : latest
-                          ? `${time(latest.published) || "Latest"} · ${latest.title}`
-                          : "No posts"}
-                  </p>
-                </div>
-                <CaretRight size={16} className="shrink-0 text-ink-3" />
-              </button>
-            </li>
+            <FeedRow key={f.url} url={f.url} onOpen={() => setOnly(f.url)} onDrop={commitOrder}>
+              <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
+                <CoverArt pair={colours.get(f.url)} seed={f.url} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="title-serif text-[19px] leading-[1.2]">{f.title}</h3>
+                <p className="mt-1 truncate text-[12.5px] text-ink-3">
+                  {items === null
+                    ? "Loading…"
+                    : errors.includes(f.title)
+                      ? "Couldn’t load just now"
+                      : latest
+                        ? `${time(latest.published) || "Latest"} · ${latest.title}`
+                        : "No posts"}
+                </p>
+              </div>
+              <CaretRight size={16} className="shrink-0 text-ink-3" />
+            </FeedRow>
           );
         })}
-      </ul>
+      </Reorder.Group>
 
       {!feeds.length ? (
         <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-ink-3">

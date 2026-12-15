@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { loadFeed } from "@/lib/feeds";
-import { addFeed, readFeeds, removeFeed } from "@/lib/state";
+import { addFeed, readFeeds, removeFeed, writeFeedOrder } from "@/lib/state";
 import type { FeedItem } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -56,4 +56,13 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url).searchParams.get("url");
   const feeds = url ? await removeFeed(url) : await readFeeds();
   return Response.json({ feeds });
+}
+
+/** Body: { order: [feed url, …] } — the order you dragged your feeds into. */
+export async function PUT(req: Request) {
+  if (!(await isAuthed(req))) return unauthorized();
+  const body = (await req.json().catch(() => null)) as { order?: unknown } | null;
+  if (!Array.isArray(body?.order)) return Response.json({ error: "Missing order" }, { status: 400 });
+  await writeFeedOrder(body.order.filter((u): u is string => typeof u === "string"));
+  return Response.json({ ok: true });
 }

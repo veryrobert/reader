@@ -35,6 +35,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     return () => clearTimeout(t);
   }, []);
   const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
+  const displayRef = useRef(display);
+  displayRef.current = display;
   useEffect(() => setDisplay(loadDisplay()), []);
   const changeDisplay = useCallback((d: Display) => {
     setDisplay(d);
@@ -427,6 +429,7 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     return { queue: articles.length - archived, archive: archived, feeds: state.feeds.length };
   }, [articles, state]);
 
+  const setFeedSort = useCallback((feedSort: Display["feedSort"]) => changeDisplay({ ...displayRef.current, feedSort }), [changeDisplay]);
   const setFeeds = useCallback((feeds: UserState["feeds"]) => setState((s) => ({ ...s, feeds })), []);
   const clearNotice = useCallback(() => setNotice(""), []);
   const openSheet = useCallback(() => setSheet(true), []);
@@ -501,6 +504,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
               states={state.articles}
               feeds={state.feeds}
               onFeeds={setFeeds}
+              feedSort={display.feedSort}
+              onFeedSort={setFeedSort}
               saving={saving}
               notice={notice}
               onDismissNotice={clearNotice}

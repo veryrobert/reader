@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
-import { SIZES, type Display, type Theme } from "@/lib/display";
+import { SIZES, type Display, type FeedSort, type Theme } from "@/lib/display";
+
+const FEED_SORTS: { id: FeedSort; label: string }[] = [
+  { id: "manual", label: "Your order" },
+  { id: "latest", label: "Latest post" },
+  { id: "az", label: "A–Z" },
+];
 import VoiceCarousel from "./VoiceCarousel";
 import { useKeyboardInset } from "./Sheet";
 import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
@@ -190,6 +196,34 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     })}
                   </div>
                 </div>
+              </section>
+
+              <div className="my-6 h-px bg-line" />
+
+              <section>
+                <p className="px-1 text-[13px] text-ink-3">Feeds</p>
+                <div className="mt-2 grid grid-cols-3 rounded-full bg-sunk p-1">
+                  {FEED_SORTS.map((o) => {
+                    const on = display.feedSort === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        onClick={() => onDisplay({ ...display, feedSort: o.id })}
+                        className={`relative z-10 h-9 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                      >
+                        {on ? (
+                          <motion.span
+                            layoutId="feed-sort-pill"
+                            className="absolute inset-0 -z-10 rounded-full bg-[var(--seg)] shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
+                            transition={{ type: "spring", bounce: 0.15, duration: 0.45 }}
+                          />
+                        ) : null}
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 px-1 text-[12.5px] leading-snug text-ink-3">Press and hold a feed to drag it into your own order.</p>
               </section>
 
               <div className="my-6 h-px bg-line" />

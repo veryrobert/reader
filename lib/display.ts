@@ -2,10 +2,11 @@
 
 export type Theme = "system" | "light" | "sepia" | "dark";
 export type Typeface = "serif" | "sans";
-export type Display = { theme: Theme; size: number; font: Typeface };
+export type FeedSort = "manual" | "az" | "latest";
+export type Display = { theme: Theme; size: number; font: Typeface; feedSort: FeedSort };
 
 export const SIZES = [16, 17, 18, 19, 20, 22, 24, 26];
-export const DEFAULT_DISPLAY: Display = { theme: "system", size: 3, font: "serif" };
+export const DEFAULT_DISPLAY: Display = { theme: "system", size: 3, font: "serif", feedSort: "manual" };
 const KEY = "reader:display";
 
 const FONTS: Record<Typeface, string> = {
