@@ -205,8 +205,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
     blockRefs.current[i] = el;
   }, []);
-  const live = useRef({ article, player, keep: onKeep });
-  live.current = { article, player, keep: onKeep };
+  const media = Boolean(info?.audio || info?.video);
+  const live = useRef({ article, player, keep: onKeep, media });
+  live.current = { article, player, keep: onKeep, media };
   // Double-tap a paragraph to listen from there; a single tap only brings the bars back.
   const lastTap = useRef({ i: -1, at: 0 });
   const tapBlock = useCallback((i: number) => {
@@ -215,7 +216,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const double = lastTap.current.i === i && now - lastTap.current.at < 400;
     lastTap.current = double ? { i: -1, at: 0 } : { i, at: now };
     if (!double) return;
-    const { article: a, player: p, keep } = live.current;
+    const { article: a, player: p, keep, media: m } = live.current;
+    if (m) return; // show notes aren't read aloud
     if (keep) keep(i); // a preview is kept before it's read aloud
     else if (a) p.listen(a, i);
   }, []);
@@ -491,22 +493,24 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         className="chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
-          <ToolButton
-            label={playingThis ? "Pause" : "Listen"}
-            onClick={() => {
-              if (!article) return;
-              if (onKeep) onKeep(startFor(article));
-              else if (liveThis) player.toggle();
-              else player.listen(article, startFor(article));
-            }}
-          >
-            {playingThis ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
-          </ToolButton>
-          {/* Nothing to speed read in a podcast or a video. */}
+          {/* A podcast or a video has its own player, so Listen and Speed read only apply to text. */}
           {info.audio || info.video ? null : (
-            <ToolButton label="Speed read" onClick={openSpeed}>
-              <Gauge size={22} />
-            </ToolButton>
+            <>
+              <ToolButton
+                label={playingThis ? "Pause" : "Listen"}
+                onClick={() => {
+                  if (!article) return;
+                  if (onKeep) onKeep(startFor(article));
+                  else if (liveThis) player.toggle();
+                  else player.listen(article, startFor(article));
+                }}
+              >
+                {playingThis ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
+              </ToolButton>
+              <ToolButton label="Speed read" onClick={openSpeed}>
+                <Gauge size={22} />
+              </ToolButton>
+            </>
           )}
           <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
             <Export size={22} />
