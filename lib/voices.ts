@@ -62,7 +62,14 @@ export const DEFAULT_SETTINGS: VoiceSettings = {
   speed: 1,
   style: DEFAULT_STYLE,
   autoplay: true,
+  alternate: true,
 };
+
+/** The voice that takes every other article: one of the other kind, so the change is plain to hear. */
+export function partnerVoice(name: string): string {
+  const tone = VOICES.find((v) => v.name === name)?.tone;
+  return tone === "f" ? (name === "Charon" ? "Orus" : "Charon") : name === "Kore" ? "Sulafat" : "Kore";
+}
 
 export const SPEEDS = [0.9, 1, 1.15, 1.3, 1.5, 1.75];
 

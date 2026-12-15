@@ -40,6 +40,7 @@ export type VoiceSettings = {
   speed: number;
   style: string;
   autoplay: boolean; // carry on to the next article in the queue
+  alternate?: boolean; // a different voice for each article, so it's clear a new one has started
 };
 
 export type Highlight = {

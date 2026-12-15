@@ -13,7 +13,7 @@ const FEED_SORTS: { id: FeedSort; label: string }[] = [
 ];
 import VoiceCarousel, { type CarouselVoice } from "./VoiceCarousel";
 import { useKeyboardInset } from "./Sheet";
-import { DEFAULT_STYLE, PROVIDERS, VOICES } from "@/lib/voices";
+import { DEFAULT_STYLE, PROVIDERS, VOICES, partnerVoice } from "@/lib/voices";
 import { isRecorded } from "@/lib/demo";
 
 type Props = {
@@ -285,6 +285,19 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     />
                   </button>
                 </div>
+                <div className="mt-4 flex items-center justify-between gap-4 px-1">
+                  <div className="min-w-0">
+                    <p className="text-[15px]">Change voice each article</p>
+                    <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">
+                      {settings.provider === "elevenlabs"
+                        ? "Not with ElevenLabs."
+                        : settings.alternate !== false
+                          ? `Takes turns between ${settings.voice} and ${partnerVoice(settings.voice)}.`
+                          : `Every article in ${settings.voice}.`}
+                    </p>
+                  </div>
+                  <Toggle on={settings.alternate !== false} label="Change voice each article" onClick={() => onChange({ alternate: settings.alternate === false })} />
+                </div>
               </section>
 
               <div className="my-6 h-px bg-line" />
@@ -435,4 +448,22 @@ function warmSample(s: VoiceSettings) {
       if (held.length > 6) held.shift();
     })
     .catch(() => warmed.delete(url));
+}
+
+function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-pill" : "bg-ink/15"}`}
+    >
+      <motion.span
+        animate={{ x: on ? 20 : 0 }}
+        transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
+        className={`absolute left-[3px] top-[3px] size-6 rounded-full shadow-[0_1px_3px_rgb(0_0_0/0.2)] ${on ? "bg-pill-ink" : "bg-surface"}`}
+      />
+    </button>
+  );
 }

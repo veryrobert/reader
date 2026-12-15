@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
-import { SAMPLE_TEXT } from "./voices";
+import { SAMPLE_TEXT, partnerVoice } from "./voices";
 import { wordAt, wordAtChar, wordTimeline } from "./words";
 import { alignWords, speechSpan, wordAtTime } from "./align";
 import { ttsPath } from "./offline";
@@ -126,6 +126,13 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   const speaking = useRef(false);
   const stepRef = useRef<(dir: 1 | -1) => void>(() => {});
   const advancing = useRef(false); // the next paragraph is starting by itself, not from a tap
+  const titleRun = useRef(0); // the run that is reading an article's title before its first paragraph
+  const alt = useRef(false); // this article is read in the other voice
+  /** The settings to read with: every other article in the other voice, when that's switched on. */
+  const voiced = (s: VoiceSettings): VoiceSettings =>
+    alt.current && s.alternate !== false && s.provider !== "elevenlabs" ? { ...s, voice: partnerVoice(s.voice) } : s;
+  const voicedRef = useRef(voiced);
+  voicedRef.current = voiced;
   const current = useRef(""); // the audio address of the paragraph playing
   const nextReady = useRef(""); // "article|block" whose audio is loaded and waiting
   const state = useRef({ article, index, settings });
@@ -177,7 +184,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
 
   /** Plays block i. With fromEnd, starts that many seconds before the block's end. */
   const playAt = useCallback(
-    async (a: Article, i: number, fromEnd?: number) => {
+    async (a: Article, i: number, fromEnd?: number, title = false) => {
       const audio = audioRef.current;
       if (!audio) return;
       const order = spokenIndices(a);
@@ -203,8 +210,38 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       storePosition(a.id, i);
       callbacks.current.onPosition?.(a, i, (order.indexOf(i) + 1) / order.length);
 
-      const s = state.current.settings;
+      const s = voicedRef.current(state.current.settings);
+      titleRun.current = 0;
       try {
+        // A new article starts with its title, then a breath, then the first paragraph.
+        if (title && fromEnd === undefined && !demo) {
+          const tu = await urlFor(a, -1, s).catch(() => null);
+          if (token !== run.current) return;
+          if (tu) {
+            titleRun.current = token;
+            current.current = tu;
+            audio.src = tu;
+            audio.defaultPlaybackRate = s.speed;
+            audio.playbackRate = s.speed;
+            await audio.play();
+            if (token !== run.current) return;
+            setStatus("playing");
+            alignWords(tu, a.title); // finds where its speech ends, so the paragraph can follow promptly
+            urlFor(a, i, s)
+              .then((u) => {
+                if (!u || token !== run.current) return;
+                const el = new Audio();
+                el.preload = "auto";
+                el.src = u;
+                el.load();
+                warmAudio.current = el;
+                nextReady.current = `${a.id}|${i}`;
+                alignWords(u, a.blocks[i].text);
+              })
+              .catch(() => {});
+            return;
+          }
+        }
         const url = await urlFor(a, i, s);
         if (token !== run.current) return;
         if (!url) {
@@ -290,7 +327,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
           const token = run.current;
           callbacks.current.onFinish?.(a).then((nextUp) => {
             if (!nextUp || stopHere || token !== run.current) return;
-            playAtRef.current(nextUp.article, nextUp.start);
+            // The next article in the other voice, if that's on, and from its title when starting fresh.
+            alt.current = !alt.current;
+            playAtRef.current(nextUp.article, nextUp.start, undefined, nextUp.start === spokenIndices(nextUp.article)[0]);
           });
         }
         return;
@@ -300,6 +339,17 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     [playAt],
   );
   stepRef.current = step;
+
+  /** On to what comes next: the first paragraph after a title, or the next paragraph. */
+  const advanceRef = useRef(() => {});
+  advanceRef.current = () => {
+    const { article: a, index: i } = state.current;
+    advancing.current = true;
+    if (a && titleRun.current && titleRun.current === run.current) {
+      titleRun.current = 0;
+      playAtRef.current(a, i);
+    } else stepRef.current(1);
+  };
 
   /** Skip back by time, crossing into earlier paragraphs when needed. */
   const back = useCallback(
@@ -353,10 +403,12 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     (a: Article, from?: number) => {
       unlock();
       const sameArticle = state.current.article?.id === a.id;
-      if (from !== undefined) return playAt(a, from);
+      if (!sameArticle) alt.current = false;
+      const first = spokenIndices(a)[0];
+      if (from !== undefined) return playAt(a, from, undefined, from === first);
       if (sameArticle && state.current.index >= 0) return resume();
       const saved = savedPosition(a.id);
-      return playAt(a, saved >= 0 ? saved : 0);
+      return playAt(a, saved >= 0 ? saved : first ?? 0, undefined, saved < 0);
     },
     [playAt, resume, unlock],
   );
@@ -375,8 +427,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (!audio) return;
     const onEnded = () => {
       if (audio.src.endsWith("/silence.mp3") || previewing.current) return;
-      advancing.current = true;
-      step(1);
+      advanceRef.current();
     };
     audio.addEventListener("ended", onEnded);
     return () => audio.removeEventListener("ended", onEnded);
@@ -399,7 +450,8 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   // The next paragraph's audio, fetched into the browser ahead of time.
   const warmAudio = useRef<HTMLAudioElement | null>(null);
   const warmNext = () => {
-    const { article: a, index: i, settings: s } = state.current;
+    const { article: a, index: i } = state.current;
+    const s = voicedRef.current(state.current.settings);
     if (!a) return;
     const order = spokenIndices(a);
     const n = order[order.indexOf(i) + 1];
@@ -427,7 +479,8 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (!a) return 0;
     const order = spokenIndices(a);
     const pos = Math.max(0, order.indexOf(now.current.index));
-    const within = audio && audio.duration > 0 && !previewing.current ? Math.min(1, audio.currentTime / audio.duration) : 0;
+    const inTitle = titleRun.current > 0 && titleRun.current === run.current;
+    const within = audio && audio.duration > 0 && !previewing.current && !inTitle ? Math.min(1, audio.currentTime / audio.duration) : 0;
     return order.length ? (pos + within) / order.length : 0;
   }, []);
 
@@ -452,15 +505,16 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         const span = speechSpan(current.current);
         if (a && span && audio.currentTime >= span.end + 0.35 * audio.playbackRate && audio.currentTime < audio.duration - 0.05) {
           const order = spokenIndices(a);
-          const n = order[order.indexOf(i) + 1];
+          const inTitle = titleRun.current === run.current && titleRun.current > 0;
+          const n = inTitle ? i : order[order.indexOf(i) + 1];
           if (n !== undefined && nextReady.current === `${a.id}|${n}`) {
             advanced = true;
-            advancing.current = true;
-            stepRef.current(1);
+            advanceRef.current();
           }
         }
       }
-      if (audio && !speaking.current && !previewing.current && audio.duration > 0) {
+      const reading = !(titleRun.current > 0 && titleRun.current === run.current); // not the title
+      if (reading && audio && !speaking.current && !previewing.current && audio.duration > 0) {
         // A few hundredths ahead, so the mark lands as the word is heard rather than after.
         const t = audio.currentTime + 0.04 * audio.playbackRate;
         const w = starts.current ? wordAtTime(starts.current, t) : wordAt(timeline.current, t / audio.duration);
@@ -606,6 +660,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (!id || i < 0) return null;
     if (speaking.current) return { id, index: i, word: words.get() };
     if (!audio || previewing.current || !(audio.duration > 0)) return null;
+    if (titleRun.current > 0 && titleRun.current === run.current) return { id, index: i, word: -1 };
     const t = audio.currentTime + 0.04 * audio.playbackRate;
     const w = starts.current ? wordAtTime(starts.current, t) : wordAt(timeline.current, t / audio.duration);
     return { id, index: i, word: w };
@@ -618,7 +673,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       const order = spokenIndices(a);
       const n = order.includes(i) ? i : order.find((x) => x > i);
       if (n === undefined) return;
-      const s = state.current.settings;
+      const s = voicedRef.current(state.current.settings);
       urlFor(a, n, s)
         .then((u) => (u ? (exactOn.current || s.provider === "elevenlabs" ? exactTimings(a.id, n, s) : alignWords(u, a.blocks[n].text)) : null))
         .catch(() => {});

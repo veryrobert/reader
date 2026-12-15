@@ -46,7 +46,8 @@ export async function GET(req: Request) {
     folder = "samples";
   } else {
     const article = await getArticle(id);
-    const block = article?.blocks[index];
+    // Block -1 is the title, read before the first paragraph.
+    const block = index === -1 && article ? { type: "h", text: article.title } : article?.blocks[index];
     if (!article || !block || block.type === "img" || !block.text) {
       return Response.json({ error: "Nothing to read there" }, { status: 404 });
     }
