@@ -11,19 +11,21 @@ type Props = {
   player: PlayerState;
   settings: VoiceSettings;
   onSpeed: (speed: number) => void;
+  hidden?: boolean; // an episode or a video started after it, and has the bottom of the screen
 };
 
 export default function Player({
   player,
   settings,
   onSpeed,
+  hidden = false,
 }: Props) {
   const { status } = player;
   const active = player.article && status !== "idle" ? player.article : null;
 
   // In a reader that isn't the one playing, offer to listen to it instead.
   // Starting is done from the toolbar; the bar shows whatever is playing.
-  const showBar = Boolean(active);
+  const showBar = Boolean(active) && !hidden;
   const visible = showBar;
   const busy = status === "loading";
   const playing = status === "playing";
@@ -199,9 +201,9 @@ function Back30() {
 }
 
 /** A hairline across the very top of the screen showing how far through the article the voice is. */
-export function TopProgress({ player }: { player: PlayerState }) {
+export function TopProgress({ player, hidden = false }: { player: PlayerState; hidden?: boolean }) {
   const bar = useRef<HTMLDivElement>(null);
-  const active = Boolean(player.article);
+  const active = Boolean(player.article) && !hidden;
   const progressNow = player.progressNow;
   const running = player.status === "playing";
   useEffect(() => {

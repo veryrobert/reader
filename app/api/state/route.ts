@@ -16,7 +16,7 @@ export async function PATCH(req: Request) {
   if (!body?.id || !/^[a-z0-9]{6,24}$/.test(body.id)) {
     return Response.json({ error: "Missing article" }, { status: 400 });
   }
-  const allowed: (keyof ArticleState)[] = ["pos", "progress", "archived", "finishedAt", "highlights"];
+  const allowed: (keyof ArticleState)[] = ["pos", "progress", "at", "archived", "finishedAt", "highlights"];
   const patch =
     body.patch === null
       ? null

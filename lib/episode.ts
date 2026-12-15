@@ -13,6 +13,7 @@ export type EpisodeInfo = {
   image?: string;
   articleId?: string; // the article it's in, if it was saved; tapping the bar opens it
   duration?: number;
+  start?: number; // where another device left it, used when this one has no place of its own
 };
 
 export type EpisodeState = {
@@ -71,11 +72,15 @@ function element(): HTMLAudioElement {
     if (t % 10 === 0 && t !== lastSaved) remember(t);
   });
   a.addEventListener("ended", () => {
-    if (state.info)
+    const info = state.info;
+    if (info)
       try {
-        localStorage.removeItem(key(state.info.src));
+        localStorage.removeItem(key(info.src));
       } catch {}
     set({ playing: false, time: 0 });
+    // Finished: the app marks its article done, and the bar goes away.
+    window.dispatchEvent(new CustomEvent("reader:episode-ended", { detail: info?.articleId }));
+    episode.close();
   });
   try {
     a.playbackRate = Number(localStorage.getItem("reader:episode-speed")) || 1;
@@ -83,6 +88,7 @@ function element(): HTMLAudioElement {
   set({ rate: a.playbackRate });
   // The voice and an episode don't play over each other.
   window.addEventListener("reader:voice-play", () => a.pause());
+  window.addEventListener("reader:media-play", (e) => (e as CustomEvent).detail === "video" && a.pause());
   audio = a;
   return a;
 }
@@ -103,10 +109,10 @@ export const episode = {
   /** Play an episode, from where you left it; carries on if it's the one already loaded. */
   play(info: EpisodeInfo) {
     const a = element();
-    window.dispatchEvent(new Event("reader:media-play")); // stops the voice
+    window.dispatchEvent(new CustomEvent("reader:media-play", { detail: "episode" })); // stops the voice
     if (state.info?.src !== info.src) {
       if (state.info) remember(a.currentTime);
-      const from = savedPlace(info.src);
+      const from = savedPlace(info.src) || info.start || 0;
       set({ info, time: from, duration: info.duration ?? 0, waiting: true });
       a.src = info.src;
       if (from) a.addEventListener("loadedmetadata", () => (a.currentTime = from), { once: true });
@@ -158,6 +164,13 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1 };
+
+/** The episode's state without re-rendering, for code that only needs to react to changes. */
+export function watchEpisode(l: (s: EpisodeState) => void): () => void {
+  const run = () => l(state);
+  listeners.add(run);
+  return () => listeners.delete(run);
+}
 
 export function useEpisode(): EpisodeState {
   return useSyncExternalStore(subscribe, () => state, () => server);

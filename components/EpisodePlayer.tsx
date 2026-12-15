@@ -28,6 +28,7 @@ export default function EpisodePlayer({
   show,
   duration,
   articleId,
+  start,
   inArticle = true,
 }: {
   id: string;
@@ -37,15 +38,16 @@ export default function EpisodePlayer({
   show: string;
   duration?: number;
   articleId?: string;
+  start?: number;
   voicePlaying?: boolean;
   onPlay?: () => void;
   inArticle?: boolean;
 }) {
   const ep = useEpisode();
   const mine = ep.info?.src === src;
-  const info = { src, title, show, image, duration, articleId };
+  const info = { src, title, show, image, duration, articleId, start };
   const [placeHere, setPlaceHere] = useState(0);
-  useEffect(() => setPlaceHere(savedPlace(src)), [src]);
+  useEffect(() => setPlaceHere(savedPlace(src) || start || 0), [src, start]);
   const time = mine ? ep.time : placeHere;
   const length = (mine && ep.duration) || duration || 0;
   const playing = mine && ep.playing;

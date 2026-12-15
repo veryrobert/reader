@@ -56,7 +56,8 @@ export type Highlight = {
 
 export type ArticleState = {
   pos?: number; // block index to resume from
-  progress?: number; // 0–1, share of spoken blocks reached
+  progress?: number; // 0–1, share of spoken blocks reached (or of the episode heard)
+  at?: number; // seconds into a podcast episode, so another device carries on from there
   archived?: boolean;
   finishedAt?: string;
   highlights?: Highlight[];

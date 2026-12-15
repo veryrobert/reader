@@ -339,7 +339,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
               className="fixed right-3 top-[calc(env(safe-area-inset-top)+52px)] z-30 w-[236px] origin-top-right rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-line sm:right-[max(12px,calc(50vw-348px))]"
             >
-              {article && !demo ? (
+              {/* Saving for offline makes the voice's audio; a podcast or video has none to save. */}
+              {article && !demo && !info.audio && !info.video ? (
                 <MenuItem
                   icon={download ? null : downloaded ? <CheckCircle size={17} /> : <DownloadSimple size={17} />}
                   onClick={() => !download && !downloaded && onDownload(article)}
@@ -412,9 +413,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             show={info.site}
             duration={info.duration}
             articleId={info.id}
+            start={articleState?.at}
           />
         ) : info.video ? (
-          <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={player.pause} />
+          <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={() => window.dispatchEvent(new CustomEvent("reader:media-play", { detail: "video" }))} />
         ) : usesCoverArt(info) ? (
           <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">
             <CoverArt seed={info.id} />
@@ -972,6 +974,9 @@ export default Reader;
 /** A saved video: its picture until tapped, then YouTube's player in its place. */
 function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: string; image?: string; title: string; onPlay: () => void }) {
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (playing) return () => void window.dispatchEvent(new Event("reader:video-closed"));
+  }, [playing]);
   return (
     <motion.div layoutId={`image-${id}`} className="relative mt-8 aspect-video overflow-hidden rounded-2xl bg-black">
       {playing ? (
@@ -986,7 +991,7 @@ function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: st
       ) : (
         <button
           onClick={() => {
-            onPlay(); // the voice stops while the video plays
+            onPlay(); // the voice and any episode stop while the video plays
             setPlaying(true);
           }}
           aria-label="Play video"

@@ -12,7 +12,7 @@ import Library, { type Tab } from "./Library";
 import Reader, { setSwipeDirection } from "./Reader";
 import Player, { TopProgress } from "./Player";
 import EpisodeBar from "./EpisodeBar";
-import { useEpisode } from "@/lib/episode";
+import { watchEpisode } from "@/lib/episode";
 import VoiceSheet from "./VoiceSheet";
 import Loader from "./Loader";
 import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
@@ -258,14 +258,57 @@ export default function App({ initialArticles, initialState = emptyState, render
   }, [player.status, settle]);
   useEffect(() => settle(), [playingId, settle]);
 
-  const episodeNow = useEpisode();
-
-  // A video or episode played from a feed stops the voice.
+  // Only one thing plays at a time, and the bar at the bottom belongs to whichever started last: the
+  // voice, an episode, or a video (which has no bar, so both stand aside).
+  const [lastPlayed, setLastPlayed] = useState<"voice" | "episode" | "video">("voice");
+  const beforeVideo = useRef<"voice" | "episode">("voice");
   useEffect(() => {
-    const stop = () => player.pause();
+    const stop = (e: Event) => {
+      player.pause();
+      const video = (e as CustomEvent).detail === "video";
+      setLastPlayed((was) => {
+        if (video && was !== "video") beforeVideo.current = was;
+        return video ? "video" : "episode";
+      });
+    };
+    const voice = () => setLastPlayed("voice");
+    // Once the video is closed, the paused voice or episode gets its bar back.
+    const videoGone = () => setLastPlayed((was) => (was === "video" ? beforeVideo.current : was));
     window.addEventListener("reader:media-play", stop);
-    return () => window.removeEventListener("reader:media-play", stop);
+    window.addEventListener("reader:voice-play", voice);
+    window.addEventListener("reader:video-closed", videoGone);
+    return () => {
+      window.removeEventListener("reader:media-play", stop);
+      window.removeEventListener("reader:voice-play", voice);
+      window.removeEventListener("reader:video-closed", videoGone);
+    };
   }, [player]);
+
+  // A saved episode keeps its place and progress like an article does: held while it plays, sent when
+  // it pauses (or every five minutes), and done and archived when it ends.
+  useEffect(() => {
+    let last = { id: "", t: -1, playing: false };
+    const stopWatching = watchEpisode((ep) => {
+      const id = ep.info?.articleId;
+      if (!id || !ep.duration) return void (last = { id: "", t: -1, playing: false });
+      const t = Math.floor(ep.time);
+      if (id === last.id && t === last.t && ep.playing === last.playing) return;
+      const paused = last.playing && !ep.playing;
+      last = { id, t, playing: ep.playing };
+      if (t <= 0) return;
+      updateArticle(id, { at: t, progress: Math.min(0.99, t / ep.duration) }, { held: true, soon: true });
+      if (paused) settle();
+    });
+    const ended = (e: Event) => {
+      const id = (e as CustomEvent<string | undefined>).detail;
+      if (id) updateArticle(id, { at: 0, progress: 1, finishedAt: new Date().toISOString(), archived: true });
+    };
+    window.addEventListener("reader:episode-ended", ended);
+    return () => {
+      stopWatching();
+      window.removeEventListener("reader:episode-ended", ended);
+    };
+  }, [updateArticle, settle]);
 
 
   // ---- Navigation --------------------------------------------------------------
@@ -585,7 +628,7 @@ export default function App({ initialArticles, initialState = emptyState, render
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
-      <TopProgress player={player} />
+      <TopProgress player={player} hidden={lastPlayed !== "voice"} />
       {/* First in the page, so it covers everything from the very first paint. */}
       <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
         <AnimatePresence mode="popLayout" initial={false}>
@@ -640,12 +683,14 @@ export default function App({ initialArticles, initialState = emptyState, render
 
       {/* An episode playing elsewhere; hidden while the voice's own bar is up or its article is open. */}
       <EpisodeBar
-        hidden={Boolean(player.article && player.status !== "idle") || Boolean(openId && openId === episodeNow.info?.articleId)}
+        hidden={lastPlayed === "video" || (lastPlayed === "voice" && Boolean(player.article && player.status !== "idle"))}
+        openId={openId}
         onOpen={(id) => openArticle(id)}
       />
 
       <Player
         player={player}
+        hidden={lastPlayed !== "voice"}
         settings={settings}
         onSpeed={(speed) => updateSettings({ speed })}
       />

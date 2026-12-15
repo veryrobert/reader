@@ -7,10 +7,19 @@ import { episode, useEpisode } from "@/lib/episode";
 /**
  * The episode that's playing, from anywhere in the app: its artwork and title, and play or pause. Tapping the title opens its article, if it's in the queue.
  */
-export default function EpisodeBar({ hidden, onOpen }: { hidden: boolean; onOpen: (articleId: string) => void }) {
+export default function EpisodeBar({
+  hidden,
+  openId,
+  onOpen,
+}: {
+  hidden: boolean;
+  openId: string | null;
+  onOpen: (articleId: string) => void;
+}) {
   const ep = useEpisode();
   const info = ep.info;
-  const show = Boolean(info) && !hidden;
+  // Not over its own article, which has the full player.
+  const show = Boolean(info) && !hidden && !(openId && openId === info?.articleId);
   return (
     <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)] z-40 flex justify-center px-3">
       <AnimatePresence>

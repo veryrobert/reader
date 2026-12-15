@@ -22,9 +22,14 @@ export default function VideoSheet({
   saving: boolean;
   onAdd: (item: FeedItem) => void;
 }) {
-  const stopVoice = () => window.dispatchEvent(new Event("reader:media-play"));
+  const stopVoice = () => window.dispatchEvent(new CustomEvent("reader:media-play", { detail: "video" }));
   return (
-    <Sheet open={Boolean(item)} onClose={onClose} title={item?.feedTitle ?? "Video"} label={item?.title}>
+    <Sheet
+      open={Boolean(item)}
+      onClose={() => {
+        if (item?.video) window.dispatchEvent(new Event("reader:video-closed"));
+        onClose();
+      }} title={item?.feedTitle ?? "Video"} label={item?.title}>
       {item?.audio ? (
         <div className="pb-2">
           <EpisodePlayer
