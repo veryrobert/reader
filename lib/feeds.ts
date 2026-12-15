@@ -27,6 +27,20 @@ async function get(url: string) {
   }
 }
 
+/** The video id in a YouTube watch, short or youtu.be address. */
+export function youTubeId(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^(www|m)\./, "");
+    if (host === "youtu.be") return u.pathname.slice(1) || undefined;
+    if (host !== "youtube.com") return undefined;
+    if (u.pathname === "/watch") return u.searchParams.get("v") ?? undefined;
+    return u.pathname.match(/^\/(shorts|live|embed)\/([\w-]{6,})/)?.[2];
+  } catch {
+    return undefined;
+  }
+}
+
 /** A post's picture, from the places feeds put one, or the first image in its text. */
 function imageOf(el: Element, html: string, abs: (href: string) => string): string | undefined {
   const tag = (name: string) => Array.from(el.getElementsByTagName(name));
@@ -75,13 +89,20 @@ function parse(xml: string, base: string): Parsed | null {
       const alt = links.find((l) => (l.getAttribute("rel") ?? "alternate") === "alternate") ?? links[0];
       return abs(alt?.getAttribute("href") ?? "");
     };
-    const items = Array.from(doc.querySelectorAll("entry")).map((e) => ({
-      title: strip(text(e.querySelector("title"))) || "Untitled",
-      url: linkOf(e),
-      published: text(e.querySelector("published")) || text(e.querySelector("updated")) || undefined,
-      summary: strip(text(e.querySelector("summary")) || text(e.querySelector("content"))).slice(0, 220) || undefined,
-      image: imageOf(e, text(e.querySelector("content")) || text(e.querySelector("summary")), abs),
-    }));
+    const items = Array.from(doc.querySelectorAll("entry")).map((e) => {
+      const url = linkOf(e);
+      const video = text(e.getElementsByTagName("yt:videoId")[0]) || youTubeId(url);
+      // YouTube puts a video's text in media:description.
+      const about = text(e.getElementsByTagName("media:description")[0]);
+      return {
+        title: strip(text(e.querySelector("title"))) || "Untitled",
+        url,
+        published: text(e.querySelector("published")) || text(e.querySelector("updated")) || undefined,
+        summary: (strip(text(e.querySelector("summary")) || text(e.querySelector("content"))) || about.replace(/\s+/g, " ").trim()).slice(0, 220) || undefined,
+        image: video ? `https://i.ytimg.com/vi/${video}/hqdefault.jpg` : imageOf(e, text(e.querySelector("content")) || text(e.querySelector("summary")), abs),
+        ...(video ? { video, description: about.slice(0, 2000) || undefined } : {}),
+      };
+    });
     return { title: strip(text(feed.querySelector("title"))), site: linkOf(feed), items };
   }
   return null;

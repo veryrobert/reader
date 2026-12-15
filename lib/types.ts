@@ -69,6 +69,8 @@ export type FeedItem = {
   published?: string;
   summary?: string;
   image?: string;
+  video?: string; // a YouTube video id: these play in the app rather than being saved as text
+  description?: string; // a video's full description
 };
 
 export type UserState = {

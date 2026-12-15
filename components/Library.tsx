@@ -2,9 +2,10 @@
 
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type Variants } from "motion/react";
-import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
+import VideoSheet from "./VideoSheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
@@ -629,7 +630,7 @@ const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | nu
 const ogCache = new Map<string, string | null>();
 
 /** A post's picture: from the feed when it has one, otherwise the page's own share image, looked up once it's on screen. */
-function FeedThumb({ url, image }: { url: string; image?: string }) {
+function FeedThumb({ url, image, video = false }: { url: string; image?: string; video?: boolean }) {
   const [src, setSrc] = useState<string | null | undefined>(image ?? ogCache.get(url));
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -655,7 +656,7 @@ function FeedThumb({ url, image }: { url: string; image?: string }) {
   }, [src, url]);
   if (src === null || failed) return null;
   return (
-    <div ref={ref} className="mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+    <div ref={ref} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -668,6 +669,13 @@ function FeedThumb({ url, image }: { url: string; image?: string }) {
           onError={() => setFailed(true)}
           className="size-full object-cover"
         />
+      ) : null}
+      {video ? (
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid size-7 place-items-center rounded-full bg-black/55 text-white">
+            <Play size={12} weight="fill" className="ml-px" />
+          </span>
+        </span>
       ) : null}
     </div>
   );
@@ -703,6 +711,7 @@ function Feeds({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [savingUrl, setSavingUrl] = useState<string | null>(null);
+  const [watching, setWatching] = useState<FeedItem | null>(null);
 
   const latest = (list: FeedItem[]) => {
     const time = (x?: string) => (x && !Number.isNaN(Date.parse(x)) ? Date.parse(x) : 0);
@@ -831,15 +840,15 @@ function Feeds({
                   <li key={it.url} className="border-t border-line first:border-t-0">
                     <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4 transition-colors duration-200 hover:bg-mark">
                       <div className="min-w-0 flex-1">
-                        <button onClick={() => save(it, true)} className="block w-full text-left">
+                        <button onClick={() => (it.video ? setWatching(it) : save(it, true))} className="block w-full text-left">
                           {time(it.published) ? <p className="text-[12px] text-ink-3">{time(it.published)}</p> : null}
                           <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
                           {it.summary ? (
                             <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
                           ) : null}
                         </button>
-                        {/* Add to the queue without opening it. */}
-                        <button
+                        {/* Add to the queue without opening it. Videos play here instead, so they have no Add. */}
+                        {it.video ? null : <button
                           onClick={() => save(it, false)}
                           disabled={saved || savingUrl === it.url}
                           aria-label={saved ? "In your queue" : "Add to queue"}
@@ -858,9 +867,16 @@ function Feeds({
                               <Plus size={12} weight="bold" /> Add
                             </>
                           )}
-                        </button>
+                        </button>}
                       </div>
-                      <FeedThumb url={it.url} image={it.image} />
+                      <button
+                        onClick={() => (it.video ? setWatching(it) : save(it, true))}
+                        tabIndex={-1}
+                        aria-hidden
+                        className="shrink-0"
+                      >
+                        <FeedThumb url={it.url} image={it.image} video={Boolean(it.video)} />
+                      </button>
                     </div>
                   </li>
                 );
@@ -871,6 +887,7 @@ function Feeds({
             {errors.includes(feed.title) ? "This feed couldn’t be loaded just now." : "No posts in this feed."}
           </p>
         ) : null}
+        <VideoSheet item={watching} onClose={() => setWatching(null)} />
         <button
           onClick={() => {
             setOnly(null);
