@@ -19,5 +19,5 @@ export async function POST(req: Request) {
     await hideFromDiscover(body.hide);
     return Response.json({ ok: true });
   }
-  return Response.json(await buildDiscover(), { headers: { "cache-control": "no-store" } });
+  return Response.json(await buildDiscover({ fresh: true }), { headers: { "cache-control": "no-store" } });
 }

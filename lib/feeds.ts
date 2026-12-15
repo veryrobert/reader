@@ -156,8 +156,19 @@ function parse(xml: string, base: string): Parsed | null {
   return null;
 }
 
-/** Load a feed. A web page address works too: its advertised feed is used. */
-export async function loadFeed(url: string): Promise<Parsed & { url: string }> {
+const recent = new Map<string, { at: number; feed: Parsed & { url: string } }>();
+
+/** Load a feed. A web page address works too: its advertised feed is used. Kept for ten minutes. */
+export async function loadFeed(url: string, { fresh = false } = {}): Promise<Parsed & { url: string }> {
+  const hit = recent.get(url);
+  if (hit && !fresh && Date.now() - hit.at < 10 * 60_000) return hit.feed;
+  const feed = await fetchFeed(url);
+  recent.set(url, { at: Date.now(), feed });
+  if (recent.size > 200) recent.delete(recent.keys().next().value!);
+  return feed;
+}
+
+async function fetchFeed(url: string): Promise<Parsed & { url: string }> {
   const first = await get(url);
   const direct = parse(first.body, first.url);
   if (direct) return { ...direct, url: first.url };

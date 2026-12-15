@@ -4,7 +4,15 @@ const DATA = "reader-data-v1";
 const AUDIO = "reader-audio-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// Old versions of the caches are cleared when a new worker takes over.
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => ![SHELL, DATA, AUDIO].includes(k)).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  ),
+);
 
 const isAudio = (url) =>
   url.pathname.endsWith(".mp3") && (url.hostname.endsWith(".blob.vercel-storage.com") || url.pathname.startsWith("/api/files/"));

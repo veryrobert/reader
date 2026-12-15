@@ -266,6 +266,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     } catch {}
   };
 
+  const swipe = useSwipe(!selection && speed === null, onSwipe, swiping);
+
   if (!info) return <div ref={ref} />;
 
   const byline = [
@@ -368,21 +370,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <motion.article
         className="mx-auto max-w-[680px] px-6 sm:px-8"
-        // Swipe sideways for the next or previous article.
-        drag={selection || speed ? false : "x"}
-        dragDirectionLock
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.32}
-        dragSnapToOrigin
-        dragMomentum={false}
-        onDragStart={() => {
-          swiping.current = true;
-        }}
-        onDragEnd={(_, info) => {
-          setTimeout(() => (swiping.current = false), 80);
-          if (info.offset.x < -90 || (info.offset.x < -30 && info.velocity.x < -600)) onSwipe(1);
-          else if (info.offset.x > 90 || (info.offset.x > 30 && info.velocity.x > 600)) onSwipe(-1);
-        }}
+        // Swipe sideways for the next or previous article (handled with plain touch events, so the
+        // article isn't measured on every render the way a draggable element is).
+        {...swipe}
         initial={{ x: enterFrom * 48, opacity: enterFrom ? 0 : 1 }}
         animate={{ x: 0, opacity: 1, transition: { type: "spring", bounce: 0, duration: 0.7 } }}
       >
@@ -689,6 +679,51 @@ function Words({
     e.stopPropagation(); // a link tap shouldn't start the voice
     window.open(href, "_blank", "noopener");
   };
+  // A paragraph that isn't being read only needs splitting where a highlight or link starts or ends,
+  // not into a span per word: far fewer elements on the page.
+  if (word < 0) {
+    const cuts = [...new Set([0, text.length, ...ranges.flatMap((r) => [r.start, r.end]), ...links.flatMap((l) => [l.start, l.end])])]
+      .filter((n) => n >= 0 && n <= text.length)
+      .sort((a, b) => a - b);
+    return (
+      <>
+        {cuts.slice(0, -1).map((a, k) => {
+          const b = cuts[k + 1];
+          const piece = text.slice(a, b);
+          const r = rangeAt(a, b - a);
+          const link = linkAt(a, b - a);
+          if (!r && !link) return piece;
+          return (
+            <span
+              key={a}
+              role={link && !r ? "link" : undefined}
+              onClick={
+                r
+                  ? (e) => {
+                      if (!window.getSelection()?.isCollapsed) return;
+                      e.stopPropagation();
+                      onHighlightTap?.(r.id);
+                    }
+                  : link
+                    ? open(link.href)
+                    : undefined
+              }
+              style={r ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
+              className={`cursor-pointer ${
+                r?.note
+                  ? "underline decoration-2 underline-offset-[5px]"
+                  : link
+                    ? "underline decoration-ink/30 decoration-1 underline-offset-[5px]"
+                    : ""
+              }`}
+            >
+              {piece}
+            </span>
+          );
+        })}
+      </>
+    );
+  }
   return (
     <>
       {tokens.map((t, k) => {
@@ -950,4 +985,49 @@ function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: st
       )}
     </motion.div>
   );
+}
+
+/**
+ * Sideways swipes on the article: it follows the finger a little, then moves on to the next or previous
+ * article, or settles back. Written straight to the element's style, with no re-render while moving.
+ */
+function useSwipe(enabled: boolean, onSwipe: (dir: 1 | -1) => void, swiping: React.MutableRefObject<boolean>) {
+  const start = useRef<{ x: number; y: number; t: number; axis: "x" | "y" | null } | null>(null);
+  const move = (el: HTMLElement, dx: number, animate = false) => {
+    el.style.transition = animate ? "translate 0.35s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+    el.style.translate = dx ? `${dx}px 0` : "";
+  };
+  if (!enabled) return {};
+  return {
+    onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
+      const t = e.touches[0];
+      start.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), axis: null } : null;
+    },
+    onTouchMove: (e: React.TouchEvent<HTMLElement>) => {
+      const s = start.current;
+      if (!s) return;
+      const dx = e.touches[0].clientX - s.x;
+      const dy = e.touches[0].clientY - s.y;
+      if (!s.axis && Math.hypot(dx, dy) > 10) s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
+      if (s.axis !== "x") return;
+      swiping.current = true;
+      move(e.currentTarget, dx * 0.32);
+    },
+    onTouchEnd: (e: React.TouchEvent<HTMLElement>) => {
+      const s = start.current;
+      start.current = null;
+      if (!s || s.axis !== "x") return;
+      const dx = e.changedTouches[0].clientX - s.x;
+      const speed = dx / Math.max(1, Date.now() - s.t); // px per ms
+      move(e.currentTarget, 0, true);
+      setTimeout(() => (swiping.current = false), 80);
+      if (dx < -90 || (dx < -30 && speed < -0.6)) onSwipe(1);
+      else if (dx > 90 || (dx > 30 && speed > 0.6)) onSwipe(-1);
+    },
+    onTouchCancel: (e: React.TouchEvent<HTMLElement>) => {
+      start.current = null;
+      move(e.currentTarget, 0, true);
+      setTimeout(() => (swiping.current = false), 80);
+    },
+  };
 }

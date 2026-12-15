@@ -51,19 +51,25 @@ export async function elevenVoices(): Promise<ElevenVoice[]> {
   return voices;
 }
 
-/** Credits left this month. */
+let credits: { at: number; left: number; limit: number } | null = null;
+
+/** Credits left this month: asked for at most every couple of minutes, and counted down here in between. */
 export async function elevenCredits(): Promise<{ left: number; limit: number }> {
+  if (credits && Date.now() - credits.at < 120_000) return credits;
   const res = await call("/v1/user/subscription");
   const s = (await res.json()) as { character_count: number; character_limit: number };
-  return { left: Math.max(0, s.character_limit - s.character_count), limit: s.character_limit };
+  credits = { at: Date.now(), left: Math.max(0, s.character_limit - s.character_count), limit: s.character_limit };
+  return credits;
 }
 
 /** MP3 bytes and the start time of each word, for one paragraph. */
 export async function elevenSynthesize(voiceId: string, text: string): Promise<{ audio: Buffer; starts: number[] | null }> {
   const { left } = await elevenCredits();
-  if (text.length > left) {
+  // A margin, since paragraphs are made a few at a time and the count can lag behind.
+  if (text.length > left - 1500) {
     throw new Error(`ElevenLabs' free allowance is used up for this month (${left} characters left). Switch back to Chirp.`);
   }
+  if (credits) credits.left -= text.length; // spent, as far as the next check knows
   const res = await call(`/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST",
     body: JSON.stringify({ text, model_id: ELEVEN_MODEL }),

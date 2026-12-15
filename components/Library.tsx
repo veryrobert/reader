@@ -647,7 +647,7 @@ function FeedSearch({
   );
 }
 
-const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | null } = { items: null, errors: [], only: null };
+const feedCache: { items: FeedItem[] | null; errors: string[]; only: string | null; at: number } = { items: null, errors: [], only: null, at: 0 };
 
 /**
  * A feed in the list. Tap to open it; press and hold, then drag, to move it. No handle: the hold
@@ -783,14 +783,16 @@ function Feeds({
         const items = latest([...d.items, ...(feedCache.items ?? []).filter((it) => !known.has(it.feed) && merged.some((f) => f.url === it.feed))]);
         feedCache.items = items;
         feedCache.errors = d.errors;
+        feedCache.at = Date.now();
         setItems(items);
         setErrors(d.errors);
         onFeeds(merged);
       })
       .catch(() => setItems((cur) => cur ?? []));
 
+  // Posts are fetched again when the tab opens, at most every five minutes (adding a feed brings its own).
   useEffect(() => {
-    load();
+    if (Date.now() - feedCache.at > 5 * 60_000 || !feedCache.items) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

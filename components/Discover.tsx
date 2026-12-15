@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowClockwise, Check, CircleNotch, EyeSlash, Plus, Shuffle } from "@phosphor-icons/react";
 import type { ArticleMeta, DiscoverPick } from "@/lib/types";
@@ -12,12 +12,13 @@ type Data = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
 const dayFmt = new Intl.DateTimeFormat("en-IE", { weekday: "long", day: "numeric", month: "short" });
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 let cache: Data | null = null; // kept while the app is open, so coming back to the tab is instant
+let fetchedAt = 0;
 
 /**
  * Articles you haven't saved, closest to what you read first. Picked again on Monday and Friday
  * mornings, or when you pull down at the top. Tap one to read it; + Add keeps it for later.
  */
-export default function Discover({
+export default memo(function Discover({
   articles,
   onSave,
   onOpen,
@@ -34,20 +35,24 @@ export default function Discover({
   const [badImage, setBadImage] = useState(false);
   const saved = new Map(articles.map((a) => [sameUrl(a.url), a.id]));
 
-  const take = (d: Data) => {
+  const take = useCallback((d: Data) => {
     cache = d;
     setData(d);
     setError("");
-  };
+  }, []);
   useEffect(() => {
+    if (cache && Date.now() - fetchedAt < 5 * 60_000) return;
+    fetchedAt = Date.now();
     fetch("/api/discover", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(take)
       .catch(() => !cache && setError("Couldn’t load picks just now."));
   }, []);
 
-  const refresh = async () => {
-    if (refreshing) return;
+  const busy = useRef(false);
+  const refresh = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
     setRefreshing(true);
     try {
       const r = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
@@ -56,10 +61,14 @@ export default function Discover({
     } catch {
       setError("Couldn’t pick again just now.");
     } finally {
+      busy.current = false;
       setRefreshing(false);
     }
-  };
-  const pull = usePullToRefresh(refresh, refreshing);
+  }, []);
+  const root = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  const icon = useRef<HTMLSpanElement>(null);
+  usePullToRefresh(refresh, refreshing, root, spacer, icon);
 
   const open = async (p: DiscoverPick, openAfter: boolean) => {
     const id = saved.get(sameUrl(p.url));
@@ -77,16 +86,19 @@ export default function Discover({
   const [lead, ...rest] = picks;
 
   return (
-    <div className="mt-1">
+    <div ref={root} className="mt-1">
       {/* Pull to refresh. */}
-      <div className="flex justify-center overflow-hidden" style={{ height: refreshing ? 36 : pull }}>
-        <span
-          className="mt-2 grid size-7 place-items-center text-ink-3"
-          style={{ opacity: refreshing ? 1 : Math.min(1, pull / 70), transform: refreshing ? undefined : `rotate(${pull * 3}deg)` }}
-        >
-          {refreshing ? <CircleNotch size={18} className="animate-spin" /> : <ArrowClockwise size={18} />}
-        </span>
-      </div>
+      {refreshing ? (
+        <div className="flex h-9 justify-center">
+          <CircleNotch size={18} className="mt-2 animate-spin text-ink-3" />
+        </div>
+      ) : (
+        <div ref={spacer} className="flex justify-center overflow-hidden" style={{ height: 0 }}>
+          <span ref={icon} className="mt-2 grid size-7 place-items-center text-ink-3" style={{ opacity: 0 }}>
+            <ArrowClockwise size={18} />
+          </span>
+        </div>
+      )}
 
       <p className="text-[13px] leading-snug text-ink-3">
         {data
@@ -125,7 +137,8 @@ export default function Discover({
           {rest.map((p) => (
             <motion.li
               key={p.url}
-              layout
+              layout="position"
+              layoutDependency={picks.length}
               exit={{ opacity: 0, height: 0, transition: { duration: 0.25 } }}
               className="border-t border-line"
             >
@@ -159,7 +172,7 @@ export default function Discover({
       ) : null}
     </div>
   );
-}
+});
 
 /** Which of your articles it's most like, so you can see what's driving it. */
 function Because({ p }: { p: DiscoverPick }) {
@@ -218,41 +231,50 @@ function Actions({ p, saved, saving, onAdd, onHide }: { p: DiscoverPick; saved: 
   );
 }
 
-/** Pull down at the very top of the page to refresh. Returns how far it's pulled, in pixels. */
-function usePullToRefresh(onRefresh: () => void, busy: boolean) {
-  const [pull, setPull] = useState(0);
+/**
+ * Pull down at the very top of Discover to refresh. The indicator follows the finger through a ref,
+ * so the list doesn't redraw on every move.
+ */
+function usePullToRefresh(onRefresh: () => void, busy: boolean, root: React.RefObject<HTMLDivElement | null>, spacer: React.RefObject<HTMLDivElement | null>, icon: React.RefObject<HTMLSpanElement | null>) {
   const start = useRef<number | null>(null);
   const pulled = useRef(0);
   useEffect(() => {
+    const show = (px: number) => {
+      pulled.current = px;
+      if (spacer.current) spacer.current.style.height = `${px}px`;
+      if (icon.current) {
+        icon.current.style.opacity = String(Math.min(1, px / 64));
+        icon.current.style.transform = `rotate(${px * 3}deg)`;
+      }
+    };
     const down = (e: TouchEvent) => {
-      start.current = window.scrollY <= 0 && !busy ? e.touches[0].clientY : null;
+      // Only from Discover itself, not a sheet or the tab bar.
+      const inside = root.current?.contains(e.target as Node);
+      start.current = inside && window.scrollY <= 0 && !busy ? e.touches[0].clientY : null;
     };
     const move = (e: TouchEvent) => {
       if (start.current === null) return;
       const d = e.touches[0].clientY - start.current;
-      if (d <= 0 || window.scrollY > 0) {
-        pulled.current = 0;
-        return setPull(0);
-      }
-      pulled.current = Math.min(110, d * 0.5);
-      setPull(pulled.current);
+      show(d > 0 && window.scrollY <= 0 ? Math.min(110, d * 0.5) : 0);
     };
     const up = () => {
       if (start.current !== null && pulled.current >= 64) onRefresh();
       start.current = null;
-      pulled.current = 0;
-      setPull(0);
+      show(0);
+    };
+    const cancel = () => {
+      start.current = null;
+      show(0);
     };
     window.addEventListener("touchstart", down, { passive: true });
     window.addEventListener("touchmove", move, { passive: true });
     window.addEventListener("touchend", up);
-    window.addEventListener("touchcancel", up);
+    window.addEventListener("touchcancel", cancel);
     return () => {
       window.removeEventListener("touchstart", down);
       window.removeEventListener("touchmove", move);
       window.removeEventListener("touchend", up);
-      window.removeEventListener("touchcancel", up);
+      window.removeEventListener("touchcancel", cancel);
     };
-  }, [onRefresh, busy]);
-  return pull;
+  }, [onRefresh, busy, root, spacer, icon]);
 }

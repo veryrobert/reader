@@ -1,7 +1,8 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { put, del, list, head } from "@vercel/blob";
+import { put, del, list, head, get, BlobPreconditionFailedError } from "@vercel/blob";
+import { createHash } from "node:crypto";
 
 // Vercel Blob in production. A local ./.data folder when no Blob token is set.
 
@@ -51,10 +52,9 @@ export async function find(pathname: string): Promise<Stored | null> {
 
 export async function readText(pathname: string): Promise<string | null> {
   if (useBlob()) {
-    const found = await find(pathname);
-    if (!found) return null;
-    const res = await fetch(found.url, { cache: "no-store" });
-    return res.ok ? res.text() : null;
+    // One read through the CDN (free when it's cached) rather than a lookup and then a read.
+    const r = await get(pathname, { access: "public" }).catch(() => null);
+    return r?.statusCode === 200 ? new Response(r.stream).text() : null;
   }
   try {
     return await fs.readFile(path.join(LOCAL_ROOT, pathname), "utf8");
@@ -63,24 +63,79 @@ export async function readText(pathname: string): Promise<string | null> {
   }
 }
 
-const knownUrls = new Map<string, string>();
+/** The address of a stored file if it exists, read through the CDN (free when cached). */
+export async function exists(pathname: string): Promise<Stored | null> {
+  if (!useBlob()) return find(pathname);
+  const r = await get(pathname, { access: "public" }).catch(() => null);
+  if (!r) return null;
+  r.stream?.cancel().catch(() => {});
+  return { pathname: r.blob.pathname, url: r.blob.url };
+}
 
-/** Read a file that changes often, skipping the CDN cache. */
+/** Read a file that changes often, straight from storage rather than the CDN. */
 export async function readFresh(pathname: string): Promise<string | null> {
-  if (!useBlob()) return readText(pathname);
-  let url = knownUrls.get(pathname);
-  if (!url) {
-    const found = await find(pathname);
-    if (!found) return null;
-    url = found.url;
-    knownUrls.set(pathname, url);
+  return (await readDoc(pathname)).text;
+}
+
+/** A file read fresh, with the tag that says which version it is. */
+export async function readDoc(pathname: string): Promise<{ text: string | null; etag: string | null }> {
+  if (useBlob()) {
+    const r = await get(pathname, { access: "public", useCache: false });
+    if (!r || r.statusCode !== 200) return { text: null, etag: null };
+    return { text: await new Response(r.stream).text(), etag: r.blob.etag };
   }
-  const res = await fetch(`${url}?cache=0&t=${Date.now()}`, { cache: "no-store" });
-  if (res.status === 404) {
-    knownUrls.delete(pathname);
-    return null;
+  try {
+    const text = await fs.readFile(path.join(LOCAL_ROOT, pathname), "utf8");
+    return { text, etag: createHash("sha1").update(text).digest("hex") };
+  } catch {
+    return { text: null, etag: null };
   }
-  return res.ok ? res.text() : null;
+}
+
+/**
+ * Read a JSON file, change it, and write it back only if nobody else wrote it in between; if they
+ * did, read it again and redo the change. One read and one write, and no change is ever lost.
+ */
+const locks = new Map<string, Promise<unknown>>();
+
+export async function updateDoc<T>(pathname: string, start: () => Promise<T>, change: (value: T) => void): Promise<T> {
+  // Changes from this server go one at a time; ones from elsewhere are caught by the conditional write.
+  const before = locks.get(pathname) ?? Promise.resolve();
+  const run = before.catch(() => {}).then(() => updateOnce(pathname, start, change));
+  locks.set(pathname, run);
+  try {
+    return await run;
+  } finally {
+    if (locks.get(pathname) === run) locks.delete(pathname);
+  }
+}
+
+async function updateOnce<T>(pathname: string, start: () => Promise<T>, change: (value: T) => void): Promise<T> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { text, etag } = await readDoc(pathname);
+    const value = text ? (JSON.parse(text) as T) : await start();
+    change(value);
+    const body = JSON.stringify(value);
+    if (!useBlob()) {
+      await save(pathname, body, "application/json");
+      return value;
+    }
+    try {
+      await put(pathname, body, {
+        access: "public",
+        contentType: "application/json",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        cacheControlMaxAge: 60,
+        ...(etag ? { ifMatch: etag } : {}),
+      });
+      return value;
+    } catch (err) {
+      if (!(err instanceof BlobPreconditionFailedError)) throw err;
+      await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+    }
+  }
+  throw new Error("Couldn't save: too many changes at once");
 }
 
 /** Read an item already returned by listPaths without another lookup. */
@@ -136,8 +191,7 @@ export async function removePrefix(prefix: string): Promise<void> {
 
 export async function remove(pathname: string): Promise<void> {
   if (useBlob()) {
-    const found = await find(pathname);
-    if (found) await del(found.url);
+    await del(pathname).catch(() => {}); // deletes are free and need no lookup first
     return;
   }
   await fs.rm(path.join(LOCAL_ROOT, pathname), { force: true });

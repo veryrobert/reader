@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { listArticles } from "./articles";
 import { loadFeed } from "./feeds";
 import { readFresh, save } from "./storage";
-import { readFeeds, readState } from "./state";
+import { readState } from "./state";
 import { sameUrl } from "./urls";
 import type { ArticleMeta, DiscoverPick } from "./types";
 
@@ -122,8 +122,9 @@ function dot(a: Vec, b: Vec) {
 
 type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard"> & { text: string };
 
-export async function buildDiscover(): Promise<Discover> {
-  const [articles, state, feeds, hidden] = await Promise.all([listArticles(), readState(), readFeeds(), readHidden()]);
+export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
+  const [articles, state, hidden] = await Promise.all([listArticles(), readState(), readHidden()]);
+  const feeds = state.feeds;
   const saved = new Set(articles.map((a) => sameUrl(a.url)));
 
   // What you read, and how much each piece counts.
@@ -145,7 +146,7 @@ export async function buildDiscover(): Promise<Discover> {
 
   // The pool: your feeds' recent posts and the wider sources.
   const sources = [...new Set([...feeds.map((f) => f.url), ...SOURCES])];
-  const loaded = await Promise.allSettled(sources.map((u) => loadFeed(u)));
+  const loaded = await Promise.allSettled(sources.map((u) => loadFeed(u, { fresh })));
   const candidates: Candidate[] = [];
   const seen = new Set<string>();
   loaded.forEach((r, i) => {

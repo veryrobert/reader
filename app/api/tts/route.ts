@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { find, save } from "@/lib/storage";
+import { exists, save } from "@/lib/storage";
 import { audioKey, synthesize } from "@/lib/tts";
 import { SAMPLE_TEXT as SAMPLE, VOICES, providerOf } from "@/lib/voices";
 import { elevenSynthesize, elevenVoices } from "@/lib/eleven";
@@ -57,7 +57,7 @@ export async function GET(req: Request) {
 
   const pathname = `${folder}/${audioKey(provider, voice, style, text)}.mp3`;
 
-  const cached = await find(pathname);
+  const cached = await exists(pathname); // through the CDN, free once cached
   if (cached) return Response.json({ url: cached.url, cached: true });
 
   try {

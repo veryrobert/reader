@@ -203,16 +203,20 @@ export function TopProgress({ player }: { player: PlayerState }) {
   const bar = useRef<HTMLDivElement>(null);
   const active = Boolean(player.article);
   const progressNow = player.progressNow;
+  const running = player.status === "playing";
   useEffect(() => {
     if (!active) return;
+    const draw = () => bar.current && (bar.current.style.transform = `scaleX(${progressNow()})`);
+    // Drawn every frame only while playing; once otherwise, so a paused page can sit idle.
+    if (!running) return void requestAnimationFrame(draw);
     let frame = 0;
     const tick = () => {
-      if (bar.current) bar.current.style.transform = `scaleX(${progressNow()})`;
+      draw();
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [active, progressNow]);
+  }, [active, running, progressNow, player.index]);
   return (
     <AnimatePresence>
       {active ? (

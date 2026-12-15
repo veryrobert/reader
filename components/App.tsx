@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSettings } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "@/lib/voices";
 import { localPosition, spokenIndices, storePosition, usePlayer } from "@/lib/usePlayer";
@@ -17,13 +17,14 @@ import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/d
 type Props = {
   initialArticles: ArticleMeta[];
   initialState?: UserState;
+  renderedAt?: number; // when the server made the page
   /** Public demo: sample articles, nothing saved, no Google calls. */
   demo?: boolean;
 };
 
 const emptyState: UserState = { articles: {}, feeds: [] };
 
-export default function App({ initialArticles, initialState = emptyState, demo = false }: Props) {
+export default function App({ initialArticles, initialState = emptyState, renderedAt, demo = false }: Props) {
   const SETTINGS_KEY = demo ? "reader:demo:settings" : "reader:settings";
   const base = demo ? "/demo" : "/";
   const [articles, setArticles] = useState(initialArticles);
@@ -86,43 +87,71 @@ export default function App({ initialArticles, initialState = emptyState, demo =
     [demo],
   );
 
-  /** Update an article's state here at once; send it to the server now, or batched for positions. */
+  // Positions while listening are held here rather than redrawn and sent at every paragraph: they're
+  // shown and saved when playback pauses or stops, when the app goes to the background, or at most
+  // every five minutes. Each save is a storage write, and the free plan allows about 2,000 a month.
+  const quiet = useRef(new Map<string, Partial<ArticleState>>());
+  const POSITION_EVERY = 5 * 60_000;
+
+  /** Update an article's state here at once and send it to the server soon; positions are held back. */
   const updateArticle = useCallback(
-    (id: string, patch: Partial<ArticleState>, { soon = false } = {}) => {
-      setState((s) => ({
-        ...s,
-        articles: { ...s.articles, [id]: { ...s.articles[id], ...patch, updatedAt: new Date().toISOString() } },
-      }));
+    (id: string, patch: Partial<ArticleState>, { soon = false, held = false } = {}) => {
+      if (held) quiet.current.set(id, { ...quiet.current.get(id), ...patch });
+      else
+        setState((s) => ({
+          ...s,
+          articles: { ...s.articles, [id]: { ...s.articles[id], ...patch, updatedAt: new Date().toISOString() } },
+        }));
       pending.current.set(id, { ...pending.current.get(id), ...patch });
       // Gather quick changes (several highlights, archive) into one write; positions wait longer.
       const since = Date.now() - (lastSync.current.get(id) ?? 0);
       clearTimeout(timers.current.get(id));
-      if (soon && since > 45_000) return flush(id);
-      timers.current.set(id, setTimeout(() => flush(id), soon ? 45_000 - Math.min(since, 45_000) : 1200));
+      if (soon && since > POSITION_EVERY) return flush(id);
+      timers.current.set(id, setTimeout(() => flush(id), soon ? POSITION_EVERY - Math.min(since, POSITION_EVERY) : 1200));
     },
     [flush],
   );
 
-  // Send batched positions when the app goes to the background.
+  /** Show the held positions and send everything waiting. */
+  const settle = useCallback(() => {
+    if (quiet.current.size) {
+      const held = new Map(quiet.current);
+      quiet.current.clear();
+      setState((s) => {
+        const articles = { ...s.articles };
+        for (const [id, patch] of held) articles[id] = { ...articles[id], ...patch, updatedAt: new Date().toISOString() };
+        return { ...s, articles };
+      });
+    }
+    [...pending.current.keys()].forEach(flush);
+  }, [flush]);
+
+  // Send what's waiting when the app goes to the background.
   useEffect(() => {
     const onHide = () => {
-      if (document.visibilityState === "hidden") [...pending.current.keys()].forEach(flush);
+      if (document.visibilityState === "hidden") settle();
     };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
-  }, [flush]);
+  }, [settle]);
 
   // Fetch the state when the app starts, since the page may have opened from the saved offline copy,
   // and again when you come back to it, to pick up changes made on another device.
   useEffect(() => {
     if (demo) return;
-    let last = 0;
+    // A page just made by the server is already up to date; one from the offline copy isn't.
+    let last = renderedAt && Date.now() - renderedAt < 30_000 ? Date.now() : 0;
     const refresh = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 15_000) return;
+      if (document.visibilityState !== "visible" || Date.now() - last < 120_000) return;
       last = Date.now();
       fetch("/api/state")
         .then((r) => (r.ok ? r.json() : null))
         .then((s: UserState | null) => s && setState((cur) => mergeState(cur, s)))
+        .catch(() => {});
+      // Articles saved from elsewhere (the share sheet, another device) since this page was made.
+      fetch("/api/articles")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((list: ArticleMeta[] | null) => list && setArticles(list))
         .catch(() => {});
     };
     refresh();
@@ -194,8 +223,8 @@ export default function App({ initialArticles, initialState = emptyState, demo =
   const player = usePlayer(settings, {
     demo,
     onPosition: (a, index, progress) => {
-      const prev = stateRef.current.articles[a.id]?.progress ?? 0;
-      updateArticle(a.id, { pos: index, progress: Math.max(prev, progress) }, { soon: true });
+      const prev = Math.max(stateRef.current.articles[a.id]?.progress ?? 0, quiet.current.get(a.id)?.progress ?? 0);
+      updateArticle(a.id, { pos: index, progress: Math.max(prev, progress) }, { soon: true, held: true });
     },
     onFinish: async (a) => {
       updateArticle(a.id, { progress: 1, finishedAt: new Date().toISOString(), archived: true, pos: 0 });
@@ -215,6 +244,13 @@ export default function App({ initialArticles, initialState = emptyState, demo =
       }
     },
   });
+
+  // Held positions are shown and saved when the voice pauses or stops, or moves to another article.
+  const playingId = player.article?.id;
+  useEffect(() => {
+    if (player.status !== "playing" && player.status !== "loading") settle();
+  }, [player.status, settle]);
+  useEffect(() => settle(), [playingId, settle]);
 
   // A video or episode played from a feed stops the voice.
   useEffect(() => {
@@ -472,7 +508,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
       <TopProgress player={player} />
       {/* First in the page, so it covers everything from the very first paint. */}
       <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
-      <LayoutGroup>
         <AnimatePresence mode="popLayout" initial={false}>
           {openId ? (
             <Reader
@@ -520,7 +555,6 @@ export default function App({ initialArticles, initialState = emptyState, demo =
             />
           )}
         </AnimatePresence>
-      </LayoutGroup>
 
       <Player
         player={player}

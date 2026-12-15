@@ -2,7 +2,8 @@ import { isAuthed, unauthorized } from "@/lib/auth";
 import { extract, newId, splitLong } from "@/lib/extract";
 import { save } from "@/lib/storage";
 import type { Article, Block } from "@/lib/types";
-import { findSaved, listArticles, saveArticle } from "@/lib/articles";
+import { listArticles, saveArticle } from "@/lib/articles";
+import { sameUrl } from "@/lib/urls";
 import { youTubeArticle } from "@/lib/youtube";
 import { podcastArticle } from "@/lib/podcast";
 
@@ -43,7 +44,9 @@ export async function POST(req: Request) {
 
   try {
     // Already saved: hand back the copy you have rather than adding it again.
-    const before = await findSaved(url);
+    const library = await listArticles(); // read once for both checks
+    const findSaved = (u: string) => library.find((m) => m.url && sameUrl(m.url) === sameUrl(u)) ?? null;
+    const before = findSaved(url);
     if (before) return Response.json({ ...before, existing: true });
     // From a feed: a podcast episode comes with its audio. Otherwise a video, or a page to read.
     const fromFeed = typeof body?.feed === "string" ? await podcastArticle(url, body.feed).catch(() => null) : null;
@@ -52,7 +55,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }
     // The page may name itself differently from the link that led to it.
-    const after = article.url && article.url !== url ? await findSaved(article.url) : null;
+    const after = article.url && article.url !== url ? findSaved(article.url) : null;
     if (after) return Response.json({ ...after, existing: true });
     await saveArticle(article);
     const { blocks: _b, ...meta } = article;

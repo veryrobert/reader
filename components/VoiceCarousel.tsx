@@ -62,8 +62,15 @@ export default function VoiceCarousel({
     el.scrollTo({ left: index * STEP, behavior: "smooth" });
   }, [voice, index]);
 
+  const queued = useRef(false);
   const onScroll = () => {
-    requestAnimationFrame(paint);
+    if (!queued.current) {
+      queued.current = true;
+      requestAnimationFrame(() => {
+        queued.current = false;
+        paint();
+      });
+    }
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const el = scroller.current;
@@ -106,7 +113,7 @@ export default function VoiceCarousel({
               onClick={() => goTo(i)}
               aria-label={`${v.name}, ${v.feel}`}
               aria-pressed={on}
-              className="relative flex shrink-0 snap-center flex-col items-center justify-center rounded-[38px] ring-1 ring-line will-change-transform"
+              className="relative flex shrink-0 snap-center flex-col items-center justify-center rounded-[38px] ring-1 ring-line"
               style={{
                 width: CARD,
                 height: CARD,
@@ -118,7 +125,7 @@ export default function VoiceCarousel({
             >
               <span className="text-[22px] font-medium tracking-[-0.01em] text-ink">{v.feel}</span>
               <span className="mt-1 text-[12.5px] text-ink-3">{v.name}</span>
-              <Wave active={on} playing={playing === v.id} />
+              {on || playing === v.id ? <Wave active={on} playing={playing === v.id} /> : null}
             </button>
           );
         })}

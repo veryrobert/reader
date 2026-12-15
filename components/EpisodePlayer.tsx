@@ -48,6 +48,13 @@ export default function EpisodePlayer({
   const [length, setLength] = useState(duration ?? 0);
   const [speed, setSpeed] = useState(1);
   const key = `reader:episode:${src}`; // by its audio, so a place found in a feed carries into the queue
+  const lastSaved = useRef(-1);
+  const save = (t: number) => {
+    lastSaved.current = t;
+    try {
+      localStorage.setItem(key, String(t));
+    } catch {}
+  };
 
   // Pick up where you left off.
   useEffect(() => {
@@ -74,6 +81,11 @@ export default function EpisodePlayer({
   useEffect(() => {
     if (voicePlaying) audio.current?.pause();
   }, [voicePlaying]);
+  useEffect(() => {
+    const stop = () => audio.current?.pause();
+    window.addEventListener("reader:voice-play", stop);
+    return () => window.removeEventListener("reader:voice-play", stop);
+  }, []);
 
   const toggle = () => {
     const a = audio.current;
@@ -102,7 +114,10 @@ export default function EpisodePlayer({
   useEffect(() => {
     if (!playing || !("mediaSession" in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title, artist: show, artwork: image ? [{ src: image, sizes: "512x512" }] : [] });
-    navigator.mediaSession.setActionHandler("play", () => audio.current?.play());
+    navigator.mediaSession.setActionHandler("play", () => {
+      onPlay(); // stops the voice
+      audio.current?.play();
+    });
     navigator.mediaSession.setActionHandler("pause", () => audio.current?.pause());
     navigator.mediaSession.setActionHandler("seekbackward", () => skip(-15));
     navigator.mediaSession.setActionHandler("seekforward", () => skip(30));
@@ -117,16 +132,18 @@ export default function EpisodePlayer({
         src={src}
         preload="metadata"
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
         onWaiting={() => setWaiting(true)}
         onPlaying={() => setWaiting(false)}
         onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setLength(e.currentTarget.duration)}
         onTimeUpdate={(e) => {
-          const t = e.currentTarget.currentTime;
-          setTime(t);
-          try {
-            localStorage.setItem(key, String(Math.floor(t)));
-          } catch {}
+          // Redrawn once a second rather than at every update, and the place saved every ten.
+          const t = Math.floor(e.currentTarget.currentTime);
+          setTime((prev) => (Math.floor(prev) === t ? prev : t));
+          if (t % 10 === 0 && t !== lastSaved.current) save(t);
+        }}
+        onPause={(e) => {
+          setPlaying(false);
+          save(Math.floor(e.currentTarget.currentTime));
         }}
         onEnded={() => {
           try {

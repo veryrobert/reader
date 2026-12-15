@@ -12,7 +12,12 @@ export function useScrollChrome() {
     const root = document.documentElement;
     let lastY = window.scrollY;
     let touched = 0;
-    const set = (shown: boolean) => (root.dataset.chrome = shown ? "shown" : "hidden");
+    let current = "";
+    // Written only when it changes: a change to the page's root restyles the whole document.
+    const set = (shown: boolean) => {
+      const next = shown ? "shown" : "hidden";
+      if (next !== current) root.dataset.chrome = current = next;
+    };
     const onTouch = () => (touched = Date.now());
     const onScroll = () => {
       const y = window.scrollY;
