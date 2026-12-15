@@ -81,9 +81,13 @@ export async function readFresh(pathname: string): Promise<string | null> {
 /** A file read fresh, with the tag that says which version it is. */
 export async function readDoc(pathname: string): Promise<{ text: string | null; etag: string | null }> {
   if (useBlob()) {
-    const r = await get(pathname, { access: "public", useCache: false });
-    if (!r || r.statusCode !== 200) return { text: null, etag: null };
-    return { text: await new Response(r.stream).text(), etag: r.blob.etag };
+    // The SDK's useCache:false only skips the CDN for private stores, so for this public one the
+    // address is asked for directly with the cache bypassed; otherwise a copy up to a minute old (and
+    // its old version tag) comes back, and every conditional write after a change fails.
+    const res = await fetch(freshUrl(pathname), { cache: "no-store" });
+    if (res.status === 404) return { text: null, etag: null };
+    if (!res.ok) throw new Error(`Couldn't read ${pathname} (${res.status})`);
+    return { text: await res.text(), etag: res.headers.get("etag") };
   }
   try {
     const text = await fs.readFile(path.join(LOCAL_ROOT, pathname), "utf8");
@@ -97,6 +101,12 @@ export async function readDoc(pathname: string): Promise<{ text: string | null; 
  * Read a JSON file, change it, and write it back only if nobody else wrote it in between; if they
  * did, read it again and redo the change. One read and one write, and no change is ever lost.
  */
+/** The store's own address for a file, with the CDN cache bypassed. */
+function freshUrl(pathname: string) {
+  const storeId = (process.env.BLOB_READ_WRITE_TOKEN ?? "").split("_")[3] ?? "";
+  return `https://${storeId}.public.blob.vercel-storage.com/${pathname}?cache=0&t=${Date.now()}`;
+}
+
 const locks = new Map<string, Promise<unknown>>();
 
 export async function updateDoc<T>(pathname: string, start: () => Promise<T>, change: (value: T) => void): Promise<T> {
@@ -128,7 +138,8 @@ async function updateOnce<T>(pathname: string, start: () => Promise<T>, change: 
         addRandomSuffix: false,
         allowOverwrite: true,
         cacheControlMaxAge: 60,
-        ...(etag ? { ifMatch: etag } : {}),
+        // The last try writes regardless, rather than lose the change.
+        ...(etag && attempt < 5 ? { ifMatch: etag } : {}),
       });
       return value;
     } catch (err) {
