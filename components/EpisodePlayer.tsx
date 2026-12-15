@@ -68,12 +68,9 @@ export default function EpisodePlayer({
 
   const done = length ? Math.min(1, time / length) : 0;
   return (
-    <motion.div layoutId={inArticle ? `image-${id}` : undefined} className={`rounded-2xl bg-sunk p-4 ${inArticle ? "mt-8" : ""}`}>
-      {/* The show's artwork, whole and square. */}
-      {image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <Img src={image} alt="" loading="eager" className="mx-auto aspect-square w-full max-w-[340px] rounded-xl bg-sunk object-cover shadow-[0_8px_30px_-12px_rgb(0_0_0/0.35)]" />
-      ) : null}
+    <motion.div layoutId={inArticle ? `image-${id}` : undefined} className={`rounded-2xl bg-ink/[0.035] p-3 ${inArticle ? "mt-8" : ""}`}>
+      {/* The show's artwork, whole and square, with the same margin on every side. */}
+      {image ? <Img src={image} alt="" loading="eager" className="aspect-square w-full rounded-xl bg-sunk object-cover" /> : null}
       <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{show}</p>
 
       <div
@@ -90,19 +87,19 @@ export default function EpisodePlayer({
         }}
         onPointerMove={(e) => e.buttons && seekTo(e.clientX)}
         onKeyDown={(e) => (e.key === "ArrowLeft" ? skip(-15) : e.key === "ArrowRight" ? skip(30) : undefined)}
-        className="relative mt-3 flex h-6 cursor-pointer touch-none items-center"
+        className="relative mx-1 mt-3 flex h-6 cursor-pointer touch-none items-center"
       >
         <div className="h-[3px] w-full overflow-hidden rounded-full bg-ink/10">
           <div className="h-full rounded-full bg-ink" style={{ width: `${done * 100}%` }} />
         </div>
         <div className="absolute size-3 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${done * 100}%` }} />
       </div>
-      <div className="flex justify-between text-[11.5px] tabular-nums text-ink-3">
+      <div className="mx-1 flex justify-between text-[11.5px] tabular-nums text-ink-3">
         <span>{clock(time)}</span>
         <span>-{clock(Math.max(0, length - time))}</span>
       </div>
 
-      <div className="mt-2 grid grid-cols-5 items-center">
+      <div className="mt-2 grid grid-cols-5 items-center px-1">
         <button
           onClick={() => episode.cycleRate()}
           aria-label="Speed"

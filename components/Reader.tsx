@@ -502,9 +502,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           >
             {playingThis ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
           </ToolButton>
-          <ToolButton label="Speed read" onClick={openSpeed}>
-            <Gauge size={22} />
-          </ToolButton>
+          {/* Nothing to speed read in a podcast or a video. */}
+          {info.audio || info.video ? null : (
+            <ToolButton label="Speed read" onClick={openSpeed}>
+              <Gauge size={22} />
+            </ToolButton>
+          )}
           <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
             <Export size={22} />
           </ToolButton>

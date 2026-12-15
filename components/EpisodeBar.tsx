@@ -1,12 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { CircleNotch, Pause, Play, X } from "@phosphor-icons/react";
+import { CircleNotch, Pause, Play } from "@phosphor-icons/react";
 import { episode, useEpisode } from "@/lib/episode";
 
 /**
- * The episode that's playing, from anywhere in the app: its artwork and title, play or pause, and a
- * close button that stops it. Tapping the title opens its article, if it's in the queue.
+ * The episode that's playing, from anywhere in the app: its artwork and title, and play or pause. Tapping the title opens its article, if it's in the queue.
  */
 export default function EpisodeBar({ hidden, onOpen }: { hidden: boolean; onOpen: (articleId: string) => void }) {
   const ep = useEpisode();
@@ -22,7 +21,7 @@ export default function EpisodeBar({ hidden, onOpen }: { hidden: boolean; onOpen
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
             transition={{ type: "spring", bounce: 0.18, duration: 0.55 }}
-            className="pointer-events-auto flex max-w-[360px] items-center gap-2 rounded-full bg-pill p-1 pr-1.5 text-pill-ink shadow-float"
+            className="pointer-events-auto flex max-w-[360px] items-center gap-3 rounded-full bg-pill p-1.5 text-pill-ink shadow-float"
           >
             <button
               onClick={() => info.articleId && onOpen(info.articleId)}
@@ -52,9 +51,6 @@ export default function EpisodeBar({ hidden, onOpen }: { hidden: boolean; onOpen
               ) : (
                 <Play size={14} weight="fill" className="translate-x-[1px]" />
               )}
-            </button>
-            <button onClick={() => episode.close()} aria-label="Stop" className="grid size-8 shrink-0 place-items-center rounded-full text-pill-ink-2 hover:text-pill-ink">
-              <X size={15} />
             </button>
           </motion.div>
         ) : null}
