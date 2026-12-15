@@ -135,6 +135,7 @@
   }
 
   .prose-read {
+    overflow-wrap: anywhere; /* long web addresses wrap rather than run off the page */
     font-family: var(--read-font);
     font-size: var(--read-size);
     font-optical-sizing: auto;

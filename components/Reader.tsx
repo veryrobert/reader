@@ -11,6 +11,7 @@ import SpeedReader from "./SpeedReader";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
+import { withUrlLinks } from "@/lib/linkify";
 import { highlightsMarkdown } from "@/lib/highlights";
 import { HL_ORDER, hlEdge, hlWash, type HlColor } from "@/lib/colors";
 
@@ -180,7 +181,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [fetchedLinks, setFetchedLinks] = useState<Record<number, Link[]>>({});
   useEffect(() => {
     setFetchedLinks({});
-    if (!article || demo || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
+    if (!article || demo || article.video || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
     let gone = false;
     fetch(`/api/articles/${article.id}/links`)
       .then((r) => (r.ok ? r.json() : null))
@@ -190,6 +191,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       gone = true;
     };
   }, [article, demo]);
+  // Saved links, plus addresses written out in the text, made tappable.
+  const linksByBlock = useMemo(
+    () => (article?.blocks ?? []).map((b, i) => withUrlLinks(b.text, b.links ?? fetchedLinks[i])),
+    [article, fetchedLinks],
+  );
 
   const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
     blockRefs.current[i] = el;
@@ -432,7 +438,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   state={active < 0 ? "rest" : i === active ? "active" : "dim"}
                   words={i === active ? player.words : undefined}
                   ranges={rangesByBlock.get(i) ?? NO_RANGES}
-                  links={b.links ?? fetchedLinks[i]}
+                  links={linksByBlock[i]}
                   onHighlightTap={setEditing}
                   onTap={b.type === "img" ? undefined : tapBlock}
                 />

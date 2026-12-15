@@ -3,6 +3,7 @@
 import { ArrowUpRight } from "@phosphor-icons/react";
 import Sheet from "./Sheet";
 import type { FeedItem } from "@/lib/types";
+import { urlLinks } from "@/lib/linkify";
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short", year: "numeric" });
 
@@ -29,7 +30,9 @@ export default function VideoSheet({ item, onClose }: { item: FeedItem | null; o
           ) : null}
           <h3 className="title-serif mt-1 text-[21px] leading-[1.25]">{item.title}</h3>
           {item.description ? (
-            <p className="mt-3 whitespace-pre-line text-[14.5px] leading-relaxed text-ink-2">{item.description}</p>
+            <p className="mt-3 whitespace-pre-line text-[14.5px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+              <Linked text={item.description} />
+            </p>
           ) : null}
           <a
             href={item.url}
@@ -43,4 +46,21 @@ export default function VideoSheet({ item, onClose }: { item: FeedItem | null; o
       ) : null}
     </Sheet>
   );
+}
+
+/** Text with its written-out web addresses as links. */
+function Linked({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (const l of urlLinks(text)) {
+    parts.push(text.slice(at, l.start));
+    parts.push(
+      <a key={l.start} href={l.href} target="_blank" rel="noreferrer" className="text-ink underline decoration-ink/30 underline-offset-4">
+        {text.slice(l.start, l.end)}
+      </a>,
+    );
+    at = l.end;
+  }
+  parts.push(text.slice(at));
+  return <>{parts}</>;
 }
