@@ -30,7 +30,38 @@ async function run(url: string, text: string): Promise<number[] | null> {
   const buf = await res.arrayBuffer();
   const ctx = new OfflineAudioContext(1, 1, SR);
   const audio = await ctx.decodeAudioData(buf);
-  return align(audio.getChannelData(0), audio.sampleRate, text);
+  const data = audio.getChannelData(0);
+  const span = edges(data, audio.sampleRate);
+  if (span) spans.set(url, span);
+  return align(data, audio.sampleRate, text);
+}
+
+const spans = new Map<string, { start: number; end: number }>();
+
+/** When speech starts and stops in a paragraph's audio, once it has been read; the rest is silence. */
+export function speechSpan(url: string): { start: number; end: number } | undefined {
+  return spans.get(url);
+}
+
+function edges(data: Float32Array, rate: number): { start: number; end: number } | null {
+  const size = Math.round(rate * FRAME);
+  const n = Math.floor(data.length / size);
+  if (n < 10) return null;
+  const rms = new Float32Array(n);
+  for (let f = 0; f < n; f++) {
+    let sum = 0;
+    for (let i = f * size, end = i + size; i < end; i++) sum += data[i] * data[i];
+    rms[f] = Math.sqrt(sum / size);
+  }
+  const loud = Array.from(rms).sort((a, b) => a - b)[Math.floor(n * 0.9)];
+  if (!loud) return null;
+  const threshold = loud * 0.05;
+  let first = 0;
+  while (first < n && rms[first] <= threshold) first++;
+  let last = n - 1;
+  while (last > first && rms[last] <= threshold) last--;
+  if (last <= first) return null;
+  return { start: first * FRAME, end: (last + 1) * FRAME };
 }
 
 export function align(data: Float32Array, rate: number, text: string): number[] | null {

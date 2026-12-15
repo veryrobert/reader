@@ -5,7 +5,7 @@ import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
 import { SAMPLE_TEXT } from "./voices";
 import { wordAt, wordAtChar, wordTimeline } from "./words";
-import { alignWords, wordAtTime } from "./align";
+import { alignWords, speechSpan, wordAtTime } from "./align";
 import { ttsPath } from "./offline";
 
 export type Status = "idle" | "loading" | "playing" | "paused" | "error";
@@ -125,6 +125,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   const previewing = useRef(false);
   const speaking = useRef(false);
   const stepRef = useRef<(dir: 1 | -1) => void>(() => {});
+  const advancing = useRef(false); // the next paragraph is starting by itself, not from a tap
+  const current = useRef(""); // the audio address of the paragraph playing
+  const nextReady = useRef(""); // "article|block" whose audio is loaded and waiting
   const state = useRef({ article, index, settings });
   state.current = { article, index, settings };
   // What's playing right now, set the moment it changes rather than on the next render.
@@ -182,6 +185,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       if (!order.includes(i)) i = order.find((x) => x > i) ?? order[0];
 
       const token = ++run.current;
+      // Moving on by itself from the paragraph before: keep showing it as playing unless the next is slow to come.
+      const auto = advancing.current;
+      advancing.current = false;
       previewing.current = false;
       speaking.current = false;
       stopSpeaking();
@@ -192,7 +198,8 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       timeline.current = wordTimeline(a.blocks[i].text);
       starts.current = null;
       setError("");
-      setStatus("loading");
+      if (auto) setTimeout(() => token === run.current && audio.paused && setStatus("loading"), 900);
+      else setStatus("loading");
       storePosition(a.id, i);
       callbacks.current.onPosition?.(a, i, (order.indexOf(i) + 1) / order.length);
 
@@ -216,7 +223,10 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
           setStatus("playing");
           return;
         }
-        audio.src = url;
+        current.current = url;
+        // Skip the silence the voice leaves before it starts, keeping a breath of it.
+        const span = auto && fromEnd === undefined ? speechSpan(url) : undefined;
+        audio.src = span && span.start > 0.2 ? `${url}#t=${(span.start - 0.1).toFixed(2)}` : url;
         audio.defaultPlaybackRate = s.speed;
         audio.playbackRate = s.speed;
         if (fromEnd !== undefined) {
@@ -365,6 +375,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (!audio) return;
     const onEnded = () => {
       if (audio.src.endsWith("/silence.mp3") || previewing.current) return;
+      advancing.current = true;
       step(1);
     };
     audio.addEventListener("ended", onEnded);
@@ -401,6 +412,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         el.src = u;
         el.load();
         warmAudio.current = el;
+        nextReady.current = `${a.id}|${n}`;
         if (exactOn.current) exactTimings(a.id, n, s);
         else alignWords(u, a.blocks[n].text);
       })
@@ -424,12 +436,28 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     let frame = 0;
     let last = -2;
     let warmed = false;
+    let advanced = false;
     const tick = () => {
       const audio = audioRef.current;
       // With a few seconds of this paragraph left, load the next one's audio so it starts without a gap.
       if (!warmed && audio && !demo && audio.duration > 0 && audio.duration - audio.currentTime < 5 * audio.playbackRate) {
         warmed = true;
         warmNext();
+      }
+      // Once the voice has stopped speaking, move on after a short pause rather than playing out the
+      // silence at the end of the file, as long as the next paragraph is ready to go.
+      if (!advanced && audio && !speaking.current && !previewing.current && audio.duration > 0) {
+        const { article: a, index: i } = state.current;
+        const span = speechSpan(current.current);
+        if (a && span && audio.currentTime >= span.end + 0.35 * audio.playbackRate && audio.currentTime < audio.duration - 0.05) {
+          const order = spokenIndices(a);
+          const n = order[order.indexOf(i) + 1];
+          if (n !== undefined && nextReady.current === `${a.id}|${n}`) {
+            advanced = true;
+            advancing.current = true;
+            stepRef.current(1);
+          }
+        }
       }
       if (audio && !speaking.current && !previewing.current && audio.duration > 0) {
         // A few hundredths ahead, so the mark lands as the word is heard rather than after.
