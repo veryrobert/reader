@@ -421,6 +421,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
   /** Start or continue an article from a tap. */
   const listen = useCallback(
     (a: Article, from?: number) => {
+      if (a.audio || a.video) return; // these play in their own player, not the voice
       unlock();
       const sameArticle = state.current.article?.id === a.id;
       if (!sameArticle) alt.current = false;

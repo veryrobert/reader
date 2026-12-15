@@ -232,8 +232,11 @@ export default function App({ initialArticles, initialState = emptyState, render
     onFinish: async (a) => {
       updateArticle(a.id, { progress: 1, finishedAt: new Date().toISOString(), archived: true, pos: 0 });
       if (!settingsRef.current.autoplay) return null;
-      // Next unarchived article below this one in the queue, else the newest one.
-      const list = articlesRef.current.filter((m) => !stateRef.current.articles[m.id]?.archived && m.id !== a.id);
+      // Next unarchived article below this one in the queue, else the newest one. Podcasts and videos
+      // are skipped: they have their own players and their notes aren't for reading aloud.
+      const list = articlesRef.current.filter(
+        (m) => !stateRef.current.articles[m.id]?.archived && m.id !== a.id && !m.audio && !m.video,
+      );
       const all = articlesRef.current;
       const after = all.slice(all.findIndex((m) => m.id === a.id) + 1);
       const next = after.find((m) => list.includes(m)) ?? list[0];
