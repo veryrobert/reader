@@ -40,8 +40,8 @@ const SOURCES = [
 const FILE = "state/discover.json";
 const HIDDEN = "state/discover-hidden.json";
 const MAX_AGE_DAYS = 45;
-const PICKS = 24;
-const PER_SOURCE = 3;
+const PICKS = 42;
+const PER_SOURCE = 4;
 
 export type Discover = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
 
@@ -241,13 +241,13 @@ export async function pick({
   const rest: typeof scored = [];
   for (const s of scored) {
     const n = perSource.get(s.c.source) ?? 0;
-    if (picks.length < PICKS - 2 && n < PER_SOURCE) {
+    if (picks.length < PICKS - 4 && n < PER_SOURCE) {
       perSource.set(s.c.source, n + 1);
       picks.push(toPick(s, top));
     } else rest.push(s);
   }
   const wild = rest.filter((s) => !picks.some((p) => p.source === s.c.source));
-  for (let k = 0; k < 2 && wild.length; k++) {
+  for (let k = 0; k < 4 && wild.length; k++) {
     const s = wild.splice(Math.floor(Math.random() * Math.min(wild.length, 30)), 1)[0];
     picks.push({ ...toPick(s, top), wildcard: true, because: undefined });
   }
@@ -258,11 +258,58 @@ export async function pick({
   return picks;
 }
 
+// ---- Themes ----------------------------------------------------------------------------------
+// Picks are grouped into sections by subject. A piece goes in the theme whose words it uses most;
+// failing that, the one its source usually writes about.
+
+const THEMES: { id: string; name: string; words: string[] }[] = [
+  { id: "ai", name: "AI and technology", words: ["ai", "model", "llm", "openai", "anthropic", "claude", "gpt", "gemini", "machine", "learning", "software", "code", "coding", "computer", "chip", "data", "algorithm", "robot", "internet", "tech", "technology", "startup", "agent", "neural", "silicon", "app", "programming", "developer", "open-source", "benchmark"] },
+  { id: "science", name: "Science and nature", words: ["science", "scientist", "physic", "biology", "quantum", "math", "mathematic", "mathematician", "universe", "climate", "specy", "brain", "evolution", "cell", "ocean", "planet", "space", "earth", "energy", "gene", "dna", "particle", "ice", "earthquake", "fossil", "animal", "plant", "virus"] },
+  { id: "society", name: "Politics and society", words: ["politic", "political", "government", "election", "policy", "war", "democracy", "law", "economy", "economic", "power", "state", "public", "labour", "labor", "migration", "city", "housing", "trade", "tariff", "country", "president", "minister", "court", "money", "market", "worker"] },
+  { id: "culture", name: "Books and culture", words: ["book", "novel", "poetry", "poem", "poet", "art", "artist", "film", "music", "writer", "writing", "reading", "literature", "culture", "museum", "painting", "song", "theatre", "story", "author", "library", "translation"] },
+  { id: "history", name: "History", words: ["history", "historian", "century", "ancient", "medieval", "empire", "archive", "victorian", "war", "revolution", "civilization", "civilisation", "past"] },
+  { id: "design", name: "Design and making", words: ["design", "designer", "architecture", "architect", "building", "craft", "typography", "making", "infrastructure", "construction", "engineering", "manufacturing", "factory", "material", "industry", "tool"] },
+  { id: "life", name: "Life and mind", words: ["life", "death", "love", "family", "grief", "memory", "mind", "psychology", "happiness", "health", "body", "sleep", "attention", "friendship", "childhood", "parent", "loneliness", "meaning", "faith"] },
+];
+const SOURCE_THEME: Record<string, string> = {
+  "quantamagazine.org": "science",
+  "knowablemagazine.org": "science",
+  "construction-physics.com": "design",
+  "publicdomainreview.org": "history",
+  "lrb.co.uk": "culture",
+  "longreads.com": "culture",
+  "restofworld.org": "society",
+  "programmablemutter.com": "society",
+  "interconnects.ai": "ai",
+  "importai.substack.com": "ai",
+  "oneusefulthing.org": "ai",
+  "simonwillison.net": "ai",
+};
+
+function themeOf(c: Candidate): string {
+  const ws = words(c.text);
+  let best = "";
+  let most = 0;
+  for (const t of THEMES) {
+    const n = ws.filter((w) => t.words.includes(w)).length;
+    if (n > most) {
+      most = n;
+      best = t.id;
+    }
+  }
+  if (best && most >= 2) return best;
+  let host = "";
+  try {
+    host = new URL(c.source).hostname.replace(/^www\./, "");
+  } catch {}
+  return SOURCE_THEME[host] ?? (best || "ideas");
+}
+
 function toPick(s: { c: Candidate; score: number; because?: string }, top: number): DiscoverPick {
   const { text: _t, ...c } = s.c;
   // How close it is, shown as a match: the closest in this set near the top of the range.
   const match = Math.round(55 + 43 * Math.pow(Math.max(0, s.score) / top, 0.6));
-  return { ...c, match, because: s.because };
+  return { ...c, match, because: s.because, theme: themeOf(s.c) };
 }
 
 export const pickId = (url: string) => createHash("sha256").update(sameUrl(url)).digest("hex").slice(0, 12);

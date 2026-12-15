@@ -30,6 +30,7 @@ type Props = {
   notice: string;
   onDismissNotice: () => void;
   onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
+  onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   onSaveFile: (file: File) => Promise<boolean>;
   onOpen: (id: string) => void;
   onArchive: (id: string) => void;
@@ -57,6 +58,7 @@ const Library = memo(
     notice,
     onDismissNotice,
     onSave,
+    onPreview,
     onSaveFile,
     onOpen,
     onArchive,
@@ -190,7 +192,7 @@ const Library = memo(
           exit="leave"
         >
         {tab === "discover" ? (
-          <Discover articles={articles} onSave={onSave} onOpen={onOpen} demo={demo} />
+          <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
           <Feeds
             feeds={feeds}
@@ -198,6 +200,7 @@ const Library = memo(
             articles={articles}
             onSave={onSave}
             onOpen={onOpen}
+            onPreview={onPreview}
             adding={addingFeed}
             onAdding={setAddingFeed}
             sort={feedSort}
@@ -735,6 +738,7 @@ function Feeds({
   articles,
   onSave,
   onOpen,
+  onPreview,
   adding,
   onAdding: setAdding,
   sort,
@@ -746,6 +750,7 @@ function Feeds({
   articles: ArticleMeta[];
   onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
   onOpen: (id: string) => void;
+  onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   adding: boolean;
   onAdding: (open: boolean) => void;
   sort: FeedSort;
@@ -850,8 +855,8 @@ function Feeds({
   const time = (s?: string) => (s && !Number.isNaN(Date.parse(s)) ? dateFmt.format(new Date(s)) : "");
 
   const save = async (it: FeedItem, openAfter: boolean) => {
-    // The demo can't save, so a post opens on its own site.
-    if (demo && openAfter) return void window.open(it.url, "_blank", "noopener");
+    // Tapping a post opens it to read first; + Add keeps it.
+    if (openAfter) return onPreview({ url: it.url, title: it.title, site: it.feedTitle, image: it.image, feed: it.audio ? it.feed : undefined });
     const savedId = savedByUrl.get(sameUrl(it.url));
     if (savedId) return openAfter ? onOpen(savedId) : undefined;
     setSavingUrl(it.url);

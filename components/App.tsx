@@ -6,6 +6,7 @@ import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSet
 import { DEFAULT_SETTINGS } from "@/lib/voices";
 import { localPosition, spokenIndices, storePosition, usePlayer } from "@/lib/usePlayer";
 import { DEMO_ARTICLES } from "@/lib/demo";
+import { sameUrl } from "@/lib/urls";
 import { downloadArticle, isDownloaded, registerOffline } from "@/lib/offline";
 import Library, { type Tab } from "./Library";
 import Reader, { setSwipeDirection } from "./Reader";
@@ -329,6 +330,74 @@ export default function App({ initialArticles, initialState = emptyState, render
     [demo],
   );
 
+  const lastSaved = useRef<string | null>(null);
+
+  // ---- Preview: a post from Feeds or Discover, read before deciding to keep it ----------------
+  const [preview, setPreview] = useState<{ meta: ArticleMeta; article: Article | null; url: string; feed?: string } | null>(null);
+
+  const openPreview = useCallback(
+    (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => {
+      const saved = articlesRef.current.find((a) => a.url && sameUrl(a.url) === sameUrl(item.url));
+      if (saved) return openArticle(saved.id);
+      if (demo) return void window.open(item.url, "_blank", "noopener");
+      const id = `preview-${Math.abs([...item.url].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)).toString(36)}`;
+      const meta: ArticleMeta = {
+        id,
+        url: item.url,
+        title: item.title,
+        site: item.site ?? "",
+        domain: "",
+        image: item.image,
+        wordCount: 0,
+        minutes: 0,
+        savedAt: new Date().toISOString(),
+      };
+      setPreview({ meta, article: null, url: item.url, feed: item.feed });
+      libraryScroll.current = window.scrollY;
+      setOpenId(id);
+      window.history.pushState({ a: null }, "", `${base}?a=${id}`);
+      window.scrollTo({ top: 0 });
+      const q = new URLSearchParams({ url: item.url, ...(item.feed ? { feed: item.feed } : {}) });
+      fetch(`/api/articles/preview?${q}`)
+        .then(async (r) => {
+          const json = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(json.error || "Couldn't open that page.");
+          const a = { ...(json as Article), id };
+          setPreview((cur) => (cur?.meta.id === id ? { ...cur, meta: { ...meta, ...withoutBlocks(a), id }, article: a } : cur));
+        })
+        .catch((err) => {
+          setPreview((cur) => (cur?.meta.id === id ? null : cur));
+          setOpenId((cur) => (cur === id ? null : cur));
+          setNotice(err instanceof Error ? err.message : "Couldn't open that page.");
+        });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [demo, base],
+  );
+
+  /** Keep the article being previewed: it's saved, and the view becomes the saved article. */
+  const keepPreview = useCallback(
+    async (listenFrom?: number) => {
+      const p = previewRef.current;
+      if (!p) return;
+      lastSaved.current = null;
+      const ok = await saveLinkRef.current(p.url, { feed: p.feed });
+      const id = lastSaved.current as string | null;
+      if (!ok || !id) return;
+      setPreview(null);
+      window.history.replaceState({ a: id }, "", `${base}?a=${id}`);
+      openArticle(id, false);
+      if (listenFrom !== undefined) {
+        const a = await loadArticle(id).catch(() => null);
+        if (a) player.listen(a, listenFrom);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [base, openArticle, loadArticle],
+  );
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+
   const saveLink = useCallback(
     async (url: string, { openAfter = false, feed }: { openAfter?: boolean; feed?: string } = {}) => {
       if (demo) {
@@ -346,6 +415,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);
         setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
+        lastSaved.current = json.id;
         if (openAfter) {
           setTab("queue");
           openArticle(json.id);
@@ -360,6 +430,8 @@ export default function App({ initialArticles, initialState = emptyState, render
     },
     [demo, openArticle],
   );
+  const saveLinkRef = useRef(saveLink);
+  saveLinkRef.current = saveLink;
 
   // Back/forward, deep links and share links.
   useEffect(() => {
@@ -459,7 +531,8 @@ export default function App({ initialArticles, initialState = emptyState, render
 
   // ---- Render --------------------------------------------------------------------
 
-  const openMeta = articles.find((a) => a.id === openId) ?? null;
+  const inPreview = Boolean(preview && openId === preview.meta.id);
+  const openMeta = inPreview ? preview!.meta : (articles.find((a) => a.id === openId) ?? null);
   const counts = useMemo(() => {
     const archived = articles.filter((a) => state.articles[a.id]?.archived).length;
     return { queue: articles.length - archived, archive: archived, discover: 0, feeds: state.feeds.length };
@@ -513,7 +586,7 @@ export default function App({ initialArticles, initialState = emptyState, render
             <Reader
               key={`reader-${openId}`}
               meta={openMeta}
-              article={open?.id === openId ? open : null}
+              article={inPreview ? preview!.article : open?.id === openId ? open : null}
               articleState={state.articles[openId]}
               player={player}
               onBack={() => openArticle(null)}
@@ -528,6 +601,7 @@ export default function App({ initialArticles, initialState = emptyState, render
               onPosition={rememberPosition}
               onSwipe={swipeArticle}
               demo={demo}
+              onKeep={inPreview ? keepPreview : undefined}
             />
           ) : (
             <Library
@@ -545,6 +619,7 @@ export default function App({ initialArticles, initialState = emptyState, render
               notice={notice}
               onDismissNotice={clearNotice}
               onSave={saveLink}
+              onPreview={openPreview}
               onSaveFile={saveFile}
               onOpen={openArticle}
               onArchive={toggleArchive}
@@ -588,3 +663,5 @@ function mergeState(local: UserState, remote: UserState): UserState {
   const recent = local.feeds.filter((f) => !known.has(f.url) && Date.now() - Date.parse(f.addedAt ?? "0") < 10 * 60_000);
   return { articles, feeds: [...remote.feeds, ...recent] };
 }
+
+const withoutBlocks = ({ blocks: _b, ...meta }: Article): ArticleMeta => meta;

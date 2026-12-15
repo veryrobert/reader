@@ -30,7 +30,7 @@ Thirty Google voices, in Chirp or Gemini. Swipe through and each one plays a sam
 
 ## Feeds
 
-Follow blogs and news sites, YouTube channels and podcasts. Press and hold a feed to move it.
+Follow blogs and news sites, YouTube channels and podcasts. Tap a post to read it first, and + Add to keep it. Press and hold a feed to move it.
 
 <img src="https://raw.githubusercontent.com/veryrobert/reader/HEAD/docs/feeds.png" width="280" alt="Feeds">
 
@@ -42,7 +42,7 @@ Episodes and videos play right in the feed. Add one to the queue to come back to
 
 ## Discover
 
-Articles you haven’t saved, picked to match what you read and highlight. It refreshes on Monday and Friday mornings, or when you pull down.
+Articles you haven’t saved, picked to match what you read and highlight, in sections by theme. Tap one to read it first. It refreshes on Monday and Friday mornings, or when you pull down.
 
 <img src="https://raw.githubusercontent.com/veryrobert/reader/HEAD/docs/discover.png" width="280" alt="Discover">
 

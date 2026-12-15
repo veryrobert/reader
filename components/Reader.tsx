@@ -2,7 +2,7 @@
 
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
+import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
@@ -32,6 +32,8 @@ type Props = {
   onSettings: () => void;
   onPosition: (id: string, block: number) => void;
   onSwipe: (direction: 1 | -1) => void;
+  /** Set when previewing a post from Feeds or Discover: keeps it, then listens from a paragraph if given. */
+  onKeep?: (listenFrom?: number) => void;
   demo?: boolean;
 };
 
@@ -73,6 +75,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     onSettings,
     onPosition,
     onSwipe,
+    onKeep,
     demo = false,
   },
   ref,
@@ -201,8 +204,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
     blockRefs.current[i] = el;
   }, []);
-  const live = useRef({ article, player });
-  live.current = { article, player };
+  const live = useRef({ article, player, keep: onKeep });
+  live.current = { article, player, keep: onKeep };
   // Double-tap a paragraph to listen from there; a single tap only brings the bars back.
   const lastTap = useRef({ i: -1, at: 0 });
   const tapBlock = useCallback((i: number) => {
@@ -211,8 +214,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const double = lastTap.current.i === i && now - lastTap.current.at < 400;
     lastTap.current = double ? { i: -1, at: 0 } : { i, at: now };
     if (!double) return;
-    const { article: a, player: p } = live.current;
-    if (a) p.listen(a, i);
+    const { article: a, player: p, keep } = live.current;
+    if (keep) keep(i); // a preview is kept before it's read aloud
+    else if (a) p.listen(a, i);
   }, []);
 
   const isLive = Boolean(article && player.article?.id === article.id && player.status !== "idle");
@@ -266,7 +270,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     } catch {}
   };
 
-  const swipe = useSwipe(!selection && speed === null, onSwipe, swiping);
+  const swipe = useSwipe(!selection && speed === null && !onKeep, onSwipe, swiping);
 
   if (!info) return <div ref={ref} />;
 
@@ -293,9 +297,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             className="flex items-center gap-0.5 rounded-full py-2 pl-1.5 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
           >
             <CaretLeft size={20} />
-            Library
+            {onKeep ? "Back" : "Library"}
           </button>
-          <div className="flex items-center">
+          <div className={`flex items-center ${onKeep ? "invisible" : ""}`}>
             <button
               onClick={() => setListOpen(true)}
               aria-label="Highlights"
@@ -453,7 +457,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       </motion.article>
 
       <AnimatePresence>
-        {selection ? (
+        {selection && !onKeep ? (
           <motion.div
             key="hl"
             initial={{ opacity: 0, y: -4, scale: 0.95 }}
@@ -491,7 +495,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             label={playingThis ? "Pause" : "Listen"}
             onClick={() => {
               if (!article) return;
-              if (liveThis) player.toggle();
+              if (onKeep) onKeep(startFor(article));
+              else if (liveThis) player.toggle();
               else player.listen(article, startFor(article));
             }}
           >
@@ -503,9 +508,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
             <Export size={22} />
           </ToolButton>
-          <ToolButton label={archived ? "Unarchive" : "Archive"} onClick={() => onArchive(info.id)}>
-            {archived ? <TrayArrowUp size={22} /> : <Archive size={22} />}
-          </ToolButton>
+          {onKeep ? (
+            <ToolButton label="Add" onClick={() => onKeep()}>
+              <Plus size={22} />
+            </ToolButton>
+          ) : (
+            <ToolButton label={archived ? "Unarchive" : "Archive"} onClick={() => onArchive(info.id)}>
+              {archived ? <TrayArrowUp size={22} /> : <Archive size={22} />}
+            </ToolButton>
+          )}
         </div>
       </nav>
 

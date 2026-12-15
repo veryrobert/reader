@@ -1,11 +1,12 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ArrowClockwise, Check, CircleNotch, EyeSlash, Plus, Shuffle } from "@phosphor-icons/react";
 import type { ArticleMeta, DiscoverPick } from "@/lib/types";
 import { sameUrl } from "@/lib/urls";
 import FeedThumb from "./FeedThumb";
+import CoverArt from "./CoverArt";
+import { THEME_NAMES } from "@/lib/themes";
 
 type Data = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
 
@@ -22,11 +23,13 @@ export default memo(function Discover({
   articles,
   onSave,
   onOpen,
+  onPreview,
   demo = false,
 }: {
   articles: ArticleMeta[];
   onSave: (url: string, opts?: { openAfter?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
+  onPreview: (item: { url: string; title: string; site?: string; image?: string }) => void;
   demo?: boolean;
 }) {
   const [data, setData] = useState<Data | null>(cache);
@@ -75,8 +78,8 @@ export default memo(function Discover({
   usePullToRefresh(refresh, refreshing, root, spacer, icon);
 
   const open = async (p: DiscoverPick, openAfter: boolean) => {
-    // The demo can't save, so a pick opens on its own site.
-    if (demo && openAfter) return void window.open(p.url, "_blank", "noopener");
+    // Tapping a pick opens it to read first; + Add keeps it.
+    if (openAfter) return onPreview({ url: p.url, title: p.title, site: p.site, image: p.image });
     const id = saved.get(sameUrl(p.url));
     if (id) return openAfter ? onOpen(id) : undefined;
     setSavingUrl(p.url);
@@ -91,6 +94,19 @@ export default memo(function Discover({
 
   const picks = (data?.picks ?? []).filter((p) => !hidden.has(p.url));
   const [lead, ...rest] = picks;
+  // The next three closest, then the rest by theme: themes with more than one piece get a section,
+  // closest themes first; the odd ones out and the wildcards go together at the end.
+  const top = rest.filter((p) => !p.wildcard).slice(0, 3);
+  const others = rest.filter((p) => !top.includes(p));
+  const byTheme = new Map<string, DiscoverPick[]>();
+  for (const p of others.filter((p) => !p.wildcard)) byTheme.set(p.theme ?? "ideas", [...(byTheme.get(p.theme ?? "ideas") ?? []), p]);
+  const avg = (list: DiscoverPick[]) => list.reduce((n, p) => n + p.match, 0) / list.length;
+  const themed = [...byTheme.entries()].filter(([, list]) => list.length > 1).sort((a, b) => avg(b[1]) - avg(a[1]));
+  const loose = [...[...byTheme.values()].filter((l) => l.length === 1).flat(), ...others.filter((p) => p.wildcard)];
+  const sections = [
+    ...themed.map(([id, items]) => ({ id, title: THEME_NAMES[id] ?? "More", items })),
+    ...(loose.length ? [{ id: "different", title: "Something different", items: loose }] : []),
+  ];
 
   return (
     <div ref={root} className="mt-1">
@@ -139,34 +155,50 @@ export default memo(function Discover({
         </article>
       ) : null}
 
-      <ul className="mt-6">
-        <AnimatePresence initial={false}>
-          {rest.map((p) => (
-            <motion.li
-              key={p.url}
-              layout="position"
-              layoutDependency={picks.length}
-              exit={{ opacity: 0, height: 0, transition: { duration: 0.25 } }}
-              className="border-t border-line"
-            >
-              <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4">
-                <div className="min-w-0 flex-1">
-                  <button onClick={() => open(p, true)} className="block w-full text-left">
-                    <Meta p={p} />
-                    <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{p.title}</h3>
-                    {p.summary ? <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{p.summary}</p> : null}
-                    <Because p={p} />
+      {/* The next few closest, then a section per theme, each a row to swipe through. */}
+      {top.length ? (
+        <section className="mt-8">
+          <SectionTitle>Top picks</SectionTitle>
+          <ul className="mt-1">
+            {top.map((p) => (
+              <li key={p.url} className="border-t border-line first:border-t-0">
+                <div className="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-4">
+                  <div className="min-w-0 flex-1">
+                    <button onClick={() => open(p, true)} className="block w-full text-left">
+                      <Meta p={p} />
+                      <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{p.title}</h3>
+                      <Because p={p} />
+                    </button>
+                    <Actions p={p} saved={saved.has(sameUrl(p.url))} saving={savingUrl === p.url} onAdd={() => open(p, false)} onHide={() => hide(p)} />
+                  </div>
+                  <button onClick={() => open(p, true)} tabIndex={-1} aria-hidden className="shrink-0">
+                    <FeedThumb url={p.url} image={p.image} />
                   </button>
-                  <Actions p={p} saved={saved.has(sameUrl(p.url))} saving={savingUrl === p.url} onAdd={() => open(p, false)} onHide={() => hide(p)} />
                 </div>
-                <button onClick={() => open(p, true)} tabIndex={-1} aria-hidden className="shrink-0">
-                  <FeedThumb url={p.url} image={p.image} />
-                </button>
-              </div>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {sections.map(({ id, title, items }) => (
+        <section key={id} className="mt-9">
+          <SectionTitle count={items.length}>{title}</SectionTitle>
+          <div className="no-scrollbar -mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8" style={{ scrollPaddingInline: 20 }}>
+            {items.map((p) => (
+              <Card
+                key={p.url}
+                p={p}
+                saved={saved.has(sameUrl(p.url))}
+                saving={savingUrl === p.url}
+                onOpen={() => open(p, true)}
+                onAdd={() => open(p, false)}
+                onHide={() => hide(p)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
 
       {data && !picks.length ? (
         <p className="mt-6 text-[15px] leading-relaxed text-ink-3">Nothing new to suggest. Pull down to look again.</p>
@@ -181,6 +213,51 @@ export default memo(function Discover({
   );
 });
 
+function SectionTitle({ children, count }: { children: React.ReactNode; count?: number }) {
+  return (
+    <h2 className="flex items-baseline justify-between">
+      <span className="title-serif text-[23px] leading-none">{children}</span>
+      {count ? <span className="text-[12px] tabular-nums text-ink-3">{count}</span> : null}
+    </h2>
+  );
+}
+
+/** A pick in a themed row: picture, where it's from, title, Add and hide. */
+function Card({
+  p,
+  saved,
+  saving,
+  onOpen,
+  onAdd,
+  onHide,
+}: {
+  p: DiscoverPick;
+  saved: boolean;
+  saving: boolean;
+  onOpen: () => void;
+  onAdd: () => void;
+  onHide: () => void;
+}) {
+  const [bad, setBad] = useState(false);
+  return (
+    <article className="w-[236px] shrink-0 snap-start">
+      <button onClick={onOpen} className="block w-full text-left">
+        <div className="aspect-[16/10] overflow-hidden rounded-xl bg-sunk">
+          {p.image && !bad ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.image} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} className="size-full object-cover" />
+          ) : (
+            <CoverArt seed={p.url} />
+          )}
+        </div>
+        <Meta p={p} className="mt-2.5" />
+        <h3 className="title-serif mt-1 line-clamp-3 text-[17px] leading-[1.25]">{p.title}</h3>
+      </button>
+      <Actions p={p} saved={saved} saving={saving} onAdd={onAdd} onHide={onHide} />
+    </article>
+  );
+}
+
 /** Which of your articles it's most like, so you can see what's driving it. */
 function Because({ p }: { p: DiscoverPick }) {
   if (!p.because || p.wildcard) return null;
@@ -192,13 +269,13 @@ function Meta({ p, className = "" }: { p: DiscoverPick; className?: string }) {
   return (
     <p className={`flex items-center gap-1.5 text-[12px] text-ink-3 ${className}`}>
       {p.wildcard ? (
-        <span className="flex items-center gap-1 text-ink-2">
-          <Shuffle size={12} weight="bold" /> Something different
+        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-ink-2">
+          <Shuffle size={12} weight="bold" /> Different
         </span>
       ) : (
-        <span className="font-medium tabular-nums text-ink-2">{p.match}% match</span>
+        <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-ink-2">{p.match}%</span>
       )}
-      <span className="truncate">
+      <span className="min-w-0 truncate">
         · {p.site}
         {when ? ` · ${when}` : ""}
       </span>

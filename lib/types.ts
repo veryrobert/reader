@@ -96,4 +96,5 @@ export type DiscoverPick = {
   match: number; // 55–98: how close it is to what you read
   because?: string; // the title of the saved article it's most like
   wildcard?: boolean; // something different, mixed in on purpose
+  theme?: string; // the section it goes in: "ai", "science", "society", "culture", "history", "design", "life", "ideas"
 };
