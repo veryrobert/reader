@@ -17,14 +17,19 @@ export function sameUrl(url: string): string {
 }
 
 /**
- * What identifies a picture whatever size it was served at: its address without the query or a size
- * in the file name ("-800x450"). Two copies of the same photo give the same key.
+ * What identifies a picture whatever size, crop or file type it was served at: its address without
+ * the query, the extension, or the endings sites add per copy ("-800x450", "-scaled", "-Social",
+ * "-Lede"). Two copies of the same photo give the same key.
  */
+const COPY_ENDING = /-(?:\d{2,4}x\d{2,4}|\d{3,4}|scaled|social|lede|default|mobile|desktop|hero|featured|share|og|thumb|thumbnail|wide|square|large|medium|small|full)$/;
+
 export function imageKey(src: string | undefined): string {
   if (!src) return "";
   try {
     const u = new URL(src);
-    return `${u.hostname}${u.pathname}`.replace(/-\d{2,4}x\d{2,4}(?=\.\w+$)/, "").replace(/-\d{3,4}(?=\.\w+$)/, "").toLowerCase();
+    let key = `${u.hostname}${u.pathname}`.toLowerCase().replace(/\.\w+$/, "");
+    while (COPY_ENDING.test(key)) key = key.replace(COPY_ENDING, "");
+    return key;
   } catch {
     return src;
   }
