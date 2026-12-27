@@ -6,22 +6,25 @@ import { useState, type CSSProperties } from "react";
 // gets a made one: cloth-bound, one colour pair, and one of four layouts, picked from the book itself
 // so it always looks the same. Newsreader and Geist only, like the rest of the app.
 
+// Every pair has enough contrast for large type (4:1 or more) and no two loud colours side by side.
 const PAIRS: [ground: string, ink: string][] = [
-  ["#ec6f1f", "#22a447"], // orange, green
-  ["#2f6a3b", "#f4a3c4"], // bottle green, pink
+  ["#ec6f1f", "#14204a"], // orange, midnight
+  ["#2f6a3b", "#f6c4d8"], // bottle green, pink
   ["#2c4f8f", "#ffffff"], // navy, white
-  ["#3f80d2", "#ffffff"], // cornflower, white
+  ["#3874c4", "#ffffff"], // cornflower, white
   ["#23743a", "#ffffff"], // green, white
   ["#e9e1d0", "#1f3a8a"], // linen, ultramarine
   ["#8e2a25", "#f2dcc2"], // oxblood, cream
   ["#1c1c1c", "#d6e04a"], // black, lime
-  ["#f0c63c", "#c8341f"], // yellow, red
+  ["#f0c63c", "#1d2f4f"], // yellow, ink blue
   ["#d9a9b9", "#7a1f2b"], // dusty pink, maroon
   ["#5a6b4e", "#f1ead8"], // olive, bone
   ["#1d2f4f", "#f0a34a"], // ink blue, amber
+  ["#c9dcc8", "#1f5a33"], // sage, forest
+  ["#f2ece0", "#b8321e"], // paper, vermilion
 ];
 
-type Layout = "stack" | "split" | "top" | "stagger";
+type Layout = "stack" | "split" | "top" | "stagger" | "centre" | "crest";
 
 function hash(s: string) {
   let h = 2166136261;
@@ -38,7 +41,7 @@ function pick(title: string, author: string) {
   const h = hash(`${title}|${author}`);
   const words = title.split(/\s+/);
   const short = words.length <= 2 && words.every((w) => w.length <= 9) && title.length >= 5;
-  const layouts: Layout[] = short ? ["stagger", "stack", "split", "top"] : ["stack", "split", "top", "stack"];
+  const layouts: Layout[] = short ? ["stagger", "centre", "stack", "crest", "split", "top"] : ["centre", "stack", "crest", "split", "top", "centre"];
   return { pair: PAIRS[h % PAIRS.length], layout: layouts[(h >>> 8) % layouts.length] };
 }
 
@@ -80,6 +83,25 @@ function MadeCover({ title, author }: { title: string; author: string }) {
             {title}
           </p>
           <p className="mt-[3cqw] text-[5cqw] tracking-[0.08em] opacity-85">{author}</p>
+        </div>
+      )}
+      {layout === "centre" && (
+        // The title centred on the cover in serif, the author small and centred at the foot.
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-[10cqw] text-center font-serif" style={{ fontVariationSettings: '"opsz" 72' }}>
+          <p className="leading-[1.02] tracking-[-0.02em] [text-wrap:balance]" style={{ fontSize: fit(title, 16, 132) }}>
+            {title}
+          </p>
+          <p className="absolute inset-x-0 bottom-[9cqw] font-sans text-[5.5cqw] tracking-[0.01em] opacity-90">{author}</p>
+        </div>
+      )}
+      {layout === "crest" && (
+        // Serif capitals centred across the top, a short rule, the author beneath.
+        <div className="absolute inset-x-0 top-0 flex flex-col items-center px-[10cqw] pt-[13cqw] text-center font-serif uppercase" style={{ fontVariationSettings: '"opsz" 36' }}>
+          <p className="leading-[1.08] tracking-[0.02em] [text-wrap:balance]" style={{ fontSize: fit(title, 11, 84) }}>
+            {title}
+          </p>
+          <span className="my-[5cqw] block h-px w-[12cqw] bg-current opacity-70" />
+          <p className="text-[4.8cqw] tracking-[0.12em] opacity-90">{author}</p>
         </div>
       )}
       {layout === "stagger" && <Stagger title={title} surname={surname} />}
