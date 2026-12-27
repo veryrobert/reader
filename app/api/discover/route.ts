@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   return Response.json({ ...current, shown: undefined }, { headers: { "cache-control": "no-store" } });
 }
 
-/** POST → rebuild now (pull to refresh). POST { hide: url } → not for me. */
+/** POST → rebuild now with other pieces (pull to refresh). POST { hide: url } → not for me. */
 export async function POST(req: Request) {
   if (!(await isAuthed(req))) return unauthorized();
   const body = (await req.json().catch(() => ({}))) as { hide?: string };
@@ -29,5 +29,5 @@ export async function POST(req: Request) {
     await hideFromDiscover(body.hide);
     return Response.json({ ok: true });
   }
-  return Response.json({ ...(await buildDiscover({ fresh: true })), shown: undefined }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ ...(await buildDiscover({ fresh: true, again: true })), shown: undefined }, { headers: { "cache-control": "no-store" } });
 }

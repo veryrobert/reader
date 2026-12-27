@@ -154,6 +154,8 @@ const PER_SOURCE = 4;
 
 /** How long a shown piece keeps half its score; after a few of these it gives way to new ones. */
 const SHOWN_HALF_LIFE_DAYS = 1.5;
+/** Pull to refresh counts what's on screen as shown this long ago, an eighth of its score. */
+const SEEN_ON_REFRESH_DAYS = 4.5;
 /** How long a piece is remembered as shown once it has left the pool, so it doesn't come straight back. */
 const SHOWN_KEEP_DAYS = 30;
 
@@ -242,7 +244,12 @@ function dot(a: Vec, b: Vec) {
 
 type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard" | "fixed"> & { text: string; loose?: boolean };
 
-export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
+/**
+ * Build the picks. With `again` (pull to refresh), what's on screen now counts as long seen, so the
+ * rebuild brings in other pieces instead of reshuffling the same ones. The news and the latest in AI
+ * are by date and stay as they are.
+ */
+export async function buildDiscover({ fresh = false, again = false } = {}): Promise<Discover> {
   const [articles, state, hidden, previous] = await Promise.all([listArticles(), readState(), readHidden(), readDiscover()]);
   const feeds = state.feeds;
   const saved = new Set(articles.map((a) => sameUrl(a.url)));
@@ -267,6 +274,13 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
   // When each piece was first shown. Picks from builds before this was kept count from that build.
   const shown: Record<string, string> = { ...previous?.shown };
   for (const p of previous?.picks ?? []) shown[sameUrl(p.url)] ??= previous!.builtAt;
+  if (again) {
+    const long = new Date(now - SEEN_ON_REFRESH_DAYS * 86_400_000).toISOString();
+    for (const p of previous?.picks ?? []) {
+      const k = sameUrl(p.url);
+      if (!p.fixed && shown[k] > long) shown[k] = long;
+    }
+  }
 
   const pool = new Set<string>();
   const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh, shown, pool });
