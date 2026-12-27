@@ -13,7 +13,7 @@ import { FIXED_ORDER, THEME_NAMES } from "@/lib/themes";
 
 type Data = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
 
-const dayFmt = new Intl.DateTimeFormat("en-IE", { weekday: "long", day: "numeric", month: "short" });
+const dayFmt = new Intl.DateTimeFormat("en-IE", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 let cache: Data | null = null; // kept while the app is open, so coming back to the tab is instant
 let fetchedAt = 0;
