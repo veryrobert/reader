@@ -18,73 +18,85 @@
           "title": "Great Expectations",
           "author": "Charles Dickens",
           "gutenberg": 1400,
-          "librivox": 2591
+          "librivox": 2591,
+          "cover": "https://www.gutenberg.org/cache/epub/1400/pg1400.cover.medium.jpg"
         },
         {
           "title": "Oliver Twist",
           "author": "Charles Dickens",
           "gutenberg": 730,
-          "librivox": 578
+          "librivox": 578,
+          "cover": "https://www.gutenberg.org/cache/epub/730/pg730.cover.medium.jpg"
         },
         {
           "title": "A Tale of Two Cities",
           "author": "Charles Dickens",
           "gutenberg": 98,
-          "librivox": 510
+          "librivox": 510,
+          "cover": "https://www.gutenberg.org/cache/epub/98/pg98.cover.medium.jpg"
         },
         {
           "title": "David Copperfield",
           "author": "Charles Dickens",
           "gutenberg": 766,
-          "librivox": 1411
+          "librivox": 1411,
+          "cover": "https://www.gutenberg.org/cache/epub/766/pg766.cover.medium.jpg"
         },
         {
           "title": "Bleak House",
           "author": "Charles Dickens",
           "gutenberg": 1023,
-          "librivox": 53
+          "librivox": 53,
+          "cover": "https://www.gutenberg.org/cache/epub/1023/pg1023.cover.medium.jpg"
         },
         {
           "title": "Hard Times",
           "author": "Charles Dickens",
           "gutenberg": 786,
-          "librivox": 845
+          "librivox": 845,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt/Hard_Times_1003.jpg"
         },
         {
           "title": "A Christmas Carol",
           "author": "Charles Dickens",
           "gutenberg": 19337,
-          "librivox": 140
+          "librivox": 140,
+          "cover": "https://archive.org/download/A_Christmas_Carol/Christmas_Carol_1108.jpg"
         },
         {
           "title": "Little Dorrit",
           "author": "Charles Dickens",
           "gutenberg": 963,
-          "librivox": 1950
+          "librivox": 1950,
+          "cover": "https://www.gutenberg.org/cache/epub/963/pg963.cover.medium.jpg"
         },
         {
           "title": "Our Mutual Friend",
           "author": "Charles Dickens",
           "gutenberg": 883,
-          "librivox": 316
+          "librivox": 316,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt/Our_Mutual_Friend_1003.jpg"
         },
         {
           "title": "The Pickwick Papers",
           "author": "Charles Dickens",
           "gutenberg": 580,
-          "librivox": 942
+          "librivox": 942,
+          "cover": "https://www.gutenberg.org/cache/epub/580/pg580.cover.medium.jpg"
         },
         {
           "title": "Nicholas Nickleby",
           "author": "Charles Dickens",
           "gutenberg": 967,
-          "librivox": 10908
+          "librivox": 10908,
+          "cover": "https://www.gutenberg.org/cache/epub/967/pg967.cover.medium.jpg"
         },
         {
           "title": "The Old Curiosity Shop",
           "author": "Charles Dickens",
           "gutenberg": 700,
-          "librivox": 1013
+          "librivox": 1013,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt11/Old_Curiosity_Shop_1111.jpg"
         }
       ]
     },
@@ -96,72 +108,84 @@
           "title": "Dubliners",
           "author": "James Joyce",
           "gutenberg": 2814,
-          "librivox": 963
+          "librivox": 963,
+          "cover": "https://www.gutenberg.org/cache/epub/2814/pg2814.cover.medium.jpg"
         },
         {
           "title": "Ulysses",
           "author": "James Joyce",
           "gutenberg": 4300,
-          "librivox": 457
+          "librivox": 457,
+          "cover": "https://www.gutenberg.org/cache/epub/4300/pg4300.cover.medium.jpg"
         },
         {
           "title": "A Portrait of the Artist as a Young Man",
           "author": "James Joyce",
           "gutenberg": 4217,
-          "librivox": 890
+          "librivox": 890,
+          "cover": "https://www.gutenberg.org/cache/epub/4217/pg4217.cover.medium.jpg"
         },
         {
           "title": "The Picture of Dorian Gray",
           "author": "Oscar Wilde",
           "gutenberg": 174,
-          "librivox": 365
+          "librivox": 365,
+          "cover": "https://www.gutenberg.org/cache/epub/174/pg174.cover.medium.jpg"
         },
         {
           "title": "The Importance of Being Earnest",
           "author": "Oscar Wilde",
           "gutenberg": 844,
-          "librivox": 90
+          "librivox": 90,
+          "cover": "https://www.gutenberg.org/cache/epub/844/pg844.cover.medium.jpg"
         },
         {
           "title": "Gulliver's Travels",
           "author": "Jonathan Swift",
           "gutenberg": 65473,
-          "librivox": 693
+          "librivox": 693,
+          "cover": "https://www.gutenberg.org/cache/epub/65473/pg65473.cover.medium.jpg"
         },
         {
           "title": "Castle Rackrent",
           "author": "Maria Edgeworth",
           "gutenberg": 1424,
-          "librivox": 10315
+          "librivox": 10315,
+          "cover": "https://archive.org/download/castlerackrent_1602_librivox/Castle_Rackrent_1602.jpg"
         },
         {
           "title": "The Playboy of the Western World",
           "author": "J. M. Synge",
-          "gutenberg": 1240
+          "gutenberg": 1240,
+          "cover": "https://www.gutenberg.org/cache/epub/1240/pg1240.cover.medium.jpg"
         },
         {
           "title": "The Celtic Twilight",
           "author": "W. B. Yeats",
           "gutenberg": 10459,
-          "librivox": 8535
+          "librivox": 8535,
+          "cover": "https://archive.org/download/celtictwilight_1408_librivox/celtic_twilight_1408.jpg"
         },
         {
           "title": "The Vicar of Wakefield",
           "author": "Oliver Goldsmith",
           "gutenberg": 21601,
-          "librivox": 434
+          "librivox": 434,
+          "cover": "https://archive.org/download/vicar_of_wakefield_librivox/Vicar_of_Wakefield_1003.jpg"
         },
         {
           "title": "Pygmalion",
           "author": "George Bernard Shaw",
           "gutenberg": 3825,
-          "librivox": 720
+          "librivox": 720,
+          "cover": "https://www.gutenberg.org/cache/epub/3825/pg3825.cover.medium.jpg"
         },
         {
           "title": "Tristram Shandy",
           "author": "Laurence Sterne",
           "gutenberg": 1079,
-          "librivox": 2636
+          "librivox": 2636,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt7/tristram_shandy_vol_1_1101.jpg"
         }
       ]
     },
@@ -173,71 +197,83 @@
           "title": "Crime and Punishment",
           "author": "Fyodor Dostoevsky",
           "gutenberg": 2554,
-          "librivox": 755
+          "librivox": 755,
+          "cover": "https://www.gutenberg.org/cache/epub/2554/pg2554.cover.medium.jpg"
         },
         {
           "title": "The Brothers Karamazov",
           "author": "Fyodor Dostoevsky",
           "gutenberg": 28054,
-          "librivox": 743
+          "librivox": 743,
+          "cover": "https://www.gutenberg.org/cache/epub/28054/pg28054.cover.medium.jpg"
         },
         {
           "title": "Notes from Underground",
           "author": "Fyodor Dostoevsky",
           "gutenberg": 600,
-          "librivox": 220
+          "librivox": 220,
+          "cover": "https://www.gutenberg.org/cache/epub/600/pg600.cover.medium.jpg"
         },
         {
           "title": "The Idiot",
           "author": "Fyodor Dostoevsky",
           "gutenberg": 2638,
-          "librivox": 3142
+          "librivox": 3142,
+          "cover": "https://www.gutenberg.org/cache/epub/2638/pg2638.cover.medium.jpg"
         },
         {
           "title": "Anna Karenina",
           "author": "Leo Tolstoy",
           "gutenberg": 1399,
-          "librivox": 6061
+          "librivox": 6061,
+          "cover": "https://www.gutenberg.org/cache/epub/1399/pg1399.cover.medium.jpg"
         },
         {
           "title": "War and Peace",
           "author": "Leo Tolstoy",
-          "gutenberg": 2600
+          "gutenberg": 2600,
+          "cover": "https://www.gutenberg.org/cache/epub/2600/pg2600.cover.medium.jpg"
         },
         {
           "title": "The Death of Ivan Ilyich",
           "author": "Leo Tolstoy",
-          "librivox": 724
+          "librivox": 724,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt8/death_ivanilyitch_1104.jpg"
         },
         {
           "title": "Fathers and Sons",
           "author": "Ivan Turgenev",
           "gutenberg": 47935,
-          "librivox": 3126
+          "librivox": 3126,
+          "cover": "https://www.gutenberg.org/cache/epub/47935/pg47935.cover.medium.jpg"
         },
         {
           "title": "Dead Souls",
           "author": "Nikolai Gogol",
           "gutenberg": 1081,
-          "librivox": 1390
+          "librivox": 1390,
+          "cover": "https://www.gutenberg.org/cache/epub/1081/pg1081.cover.medium.jpg"
         },
         {
           "title": "A Hero of Our Time",
           "author": "Mikhail Lermontov",
           "gutenberg": 913,
-          "librivox": 7372
+          "librivox": 7372,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt29/Hero_of_our_Time_1302.jpg"
         },
         {
           "title": "The Lady with the Dog and Other Stories",
           "author": "Anton Chekhov",
           "gutenberg": 13415,
-          "librivox": 7080
+          "librivox": 7080,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt27/ladywithdog_1301.jpg"
         },
         {
           "title": "Oblomov",
           "author": "Ivan Goncharov",
           "gutenberg": 54700,
-          "librivox": 7518
+          "librivox": 7518,
+          "cover": "https://www.gutenberg.org/cache/epub/54700/pg54700.cover.medium.jpg"
         }
       ]
     },
@@ -249,73 +285,85 @@
           "title": "Frankenstein",
           "author": "Mary Shelley",
           "gutenberg": 84,
-          "librivox": 381
+          "librivox": 381,
+          "cover": "https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg"
         },
         {
           "title": "Dracula",
           "author": "Bram Stoker",
           "gutenberg": 345,
-          "librivox": 271
+          "librivox": 271,
+          "cover": "https://www.gutenberg.org/cache/epub/345/pg345.cover.medium.jpg"
         },
         {
           "title": "Dr Jekyll and Mr Hyde",
           "author": "Robert Louis Stevenson",
           "gutenberg": 43,
-          "librivox": 417
+          "librivox": 417,
+          "cover": "https://www.gutenberg.org/cache/epub/43/pg43.cover.medium.jpg"
         },
         {
           "title": "The Castle of Otranto",
           "author": "Horace Walpole",
           "gutenberg": 696,
-          "librivox": 1890
+          "librivox": 1890,
+          "cover": "https://www.gutenberg.org/cache/epub/696/pg696.cover.medium.jpg"
         },
         {
           "title": "The Monk",
           "author": "Matthew Lewis",
           "gutenberg": 601,
-          "librivox": 6018
+          "librivox": 6018,
+          "cover": "https://www.gutenberg.org/cache/epub/601/pg601.cover.medium.jpg"
         },
         {
           "title": "The Mysteries of Udolpho",
           "author": "Ann Radcliffe",
           "gutenberg": 3268,
-          "librivox": 759
+          "librivox": 759,
+          "cover": "https://www.gutenberg.org/cache/epub/3268/pg3268.cover.medium.jpg"
         },
         {
           "title": "Carmilla",
           "author": "Joseph Sheridan Le Fanu",
           "gutenberg": 10007,
-          "librivox": 977
+          "librivox": 977,
+          "cover": "https://www.gutenberg.org/cache/epub/10007/pg10007.cover.medium.jpg"
         },
         {
           "title": "Uncle Silas",
           "author": "Joseph Sheridan Le Fanu",
           "gutenberg": 14851,
-          "librivox": 2558
+          "librivox": 2558,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt20/Uncle_Silas_1207.jpg"
         },
         {
           "title": "Wuthering Heights",
           "author": "Emily Brontë",
           "gutenberg": 768,
-          "librivox": 911
+          "librivox": 911,
+          "cover": "https://www.gutenberg.org/cache/epub/768/pg768.cover.medium.jpg"
         },
         {
           "title": "The Turn of the Screw",
           "author": "Henry James",
           "gutenberg": 209,
-          "librivox": 431
+          "librivox": 431,
+          "cover": "https://www.gutenberg.org/cache/epub/209/pg209.cover.medium.jpg"
         },
         {
           "title": "Northanger Abbey",
           "author": "Jane Austen",
           "gutenberg": 121,
-          "librivox": 219
+          "librivox": 219,
+          "cover": "https://www.gutenberg.org/cache/epub/121/pg121.cover.medium.jpg"
         },
         {
           "title": "The Hound of the Baskervilles",
           "author": "Arthur Conan Doyle",
           "gutenberg": 2852,
-          "librivox": 901
+          "librivox": 901,
+          "cover": "https://www.gutenberg.org/cache/epub/2852/pg2852.cover.medium.jpg"
         }
       ]
     },
@@ -336,12 +384,14 @@
         {
           "title": "The Gallic War",
           "author": "Julius Caesar",
-          "librivox": 4732
+          "librivox": 4732,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt19/bello_gallico_1206.jpg"
         },
         {
           "title": "The Lives of the Twelve Caesars",
           "author": "Suetonius",
-          "gutenberg": 6400
+          "gutenberg": 6400,
+          "cover": "https://www.gutenberg.org/cache/epub/6400/pg6400.cover.medium.jpg"
         },
         {
           "title": "Plutarch's Lives",
@@ -351,41 +401,48 @@
         {
           "title": "The Decline and Fall of the Roman Empire",
           "author": "Edward Gibbon",
-          "gutenberg": 25717
+          "gutenberg": 25717,
+          "cover": "https://www.gutenberg.org/cache/epub/25717/pg25717.cover.medium.jpg"
         },
         {
           "title": "The Travels of Marco Polo",
           "author": "Marco Polo",
-          "gutenberg": 10636
+          "gutenberg": 10636,
+          "cover": "https://www.gutenberg.org/cache/epub/10636/pg10636.cover.medium.jpg"
         },
         {
           "title": "The French Revolution",
           "author": "Thomas Carlyle",
           "gutenberg": 1301,
-          "librivox": 16866
+          "librivox": 16866,
+          "cover": "https://www.gutenberg.org/cache/epub/1301/pg1301.cover.medium.jpg"
         },
         {
           "title": "Eminent Victorians",
           "author": "Lytton Strachey",
           "gutenberg": 2447,
-          "librivox": 5961
+          "librivox": 5961,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt29/Eminent_Victorians_1302.jpg"
         },
         {
           "title": "The Autobiography of Benjamin Franklin",
           "author": "Benjamin Franklin",
           "gutenberg": 20203,
-          "librivox": 1143
+          "librivox": 1143,
+          "cover": "https://www.gutenberg.org/cache/epub/20203/pg20203.cover.medium.jpg"
         },
         {
           "title": "Narrative of the Life of Frederick Douglass",
           "author": "Frederick Douglass",
-          "librivox": 1123
+          "librivox": 1123,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt4/Narrative_of_the_Life_of_Frederick_Douglass_1003.jpg"
         },
         {
           "title": "Up from Slavery",
           "author": "Booker T. Washington",
           "gutenberg": 2376,
-          "librivox": 2632
+          "librivox": 2632,
+          "cover": "https://www.gutenberg.org/cache/epub/2376/pg2376.cover.medium.jpg"
         }
       ]
     },
@@ -397,60 +454,70 @@
           "title": "Meditations",
           "author": "Marcus Aurelius",
           "gutenberg": 2680,
-          "librivox": 1095
+          "librivox": 1095,
+          "cover": "https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg"
         },
         {
           "title": "The Republic",
           "author": "Plato",
-          "gutenberg": 1497
+          "gutenberg": 1497,
+          "cover": "https://www.gutenberg.org/cache/epub/1497/pg1497.cover.medium.jpg"
         },
         {
           "title": "On Liberty",
           "author": "John Stuart Mill",
           "gutenberg": 34901,
-          "librivox": 304
+          "librivox": 304,
+          "cover": "https://www.gutenberg.org/cache/epub/34901/pg34901.cover.medium.jpg"
         },
         {
           "title": "The Prince",
           "author": "Niccolò Machiavelli",
           "gutenberg": 1232,
-          "librivox": 368
+          "librivox": 368,
+          "cover": "https://www.gutenberg.org/cache/epub/1232/pg1232.cover.medium.jpg"
         },
         {
           "title": "Walden",
           "author": "Henry David Thoreau",
           "gutenberg": 26289,
-          "librivox": 549
+          "librivox": 549,
+          "cover": "https://archive.org/download/walden_librivox/Walden_1105.jpg"
         },
         {
           "title": "The Wealth of Nations",
           "author": "Adam Smith",
           "gutenberg": 3300,
-          "librivox": 20619
+          "librivox": 20619,
+          "cover": "https://www.gutenberg.org/cache/epub/3300/pg3300.cover.medium.jpg"
         },
         {
           "title": "Beyond Good and Evil",
           "author": "Friedrich Nietzsche",
           "gutenberg": 4363,
-          "librivox": 152
+          "librivox": 152,
+          "cover": "https://www.gutenberg.org/cache/epub/4363/pg4363.cover.medium.jpg"
         },
         {
           "title": "Thus Spake Zarathustra",
           "author": "Friedrich Nietzsche",
           "gutenberg": 1998,
-          "librivox": 509
+          "librivox": 509,
+          "cover": "https://www.gutenberg.org/cache/epub/1998/pg1998.cover.medium.jpg"
         },
         {
           "title": "Common Sense",
           "author": "Thomas Paine",
           "gutenberg": 147,
-          "librivox": 1126
+          "librivox": 1126,
+          "cover": "https://www.gutenberg.org/cache/epub/147/pg147.cover.medium.jpg"
         },
         {
           "title": "A Vindication of the Rights of Woman",
           "author": "Mary Wollstonecraft",
           "gutenberg": 3420,
-          "librivox": 83
+          "librivox": 83,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt9/Vindication_Rights_Woman_1107.jpg"
         },
         {
           "title": "On the Origin of Species",
@@ -461,7 +528,8 @@
           "title": "Democracy in America",
           "author": "Alexis de Tocqueville",
           "gutenberg": 815,
-          "librivox": 803
+          "librivox": 803,
+          "cover": "https://www.gutenberg.org/cache/epub/815/pg815.cover.medium.jpg"
         }
       ]
     },
@@ -473,7 +541,8 @@
           "title": "The Stones of Venice",
           "author": "John Ruskin",
           "gutenberg": 30755,
-          "librivox": 5806
+          "librivox": 5806,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt20/Stones_of_Venice_1_1207.jpg"
         },
         {
           "title": "Hopes and Fears for Art",
@@ -499,7 +568,8 @@
           "title": "The Book of Tea",
           "author": "Kakuzo Okakura",
           "gutenberg": 769,
-          "librivox": 681
+          "librivox": 681,
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt6/book_of_tea_1011.jpg"
         },
         {
           "title": "Ten Books on Architecture",
@@ -515,19 +585,22 @@
           "title": "The Decoration of Houses",
           "author": "Edith Wharton",
           "gutenberg": 40367,
-          "librivox": 7523
+          "librivox": 7523,
+          "cover": "https://www.gutenberg.org/cache/epub/40367/pg40367.cover.medium.jpg"
         },
         {
           "title": "Concerning the Spiritual in Art",
           "author": "Wassily Kandinsky",
           "gutenberg": 5321,
-          "librivox": 8272
+          "librivox": 8272,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt33/kandinsky_1310.jpg"
         },
         {
           "title": "Lives of the Artists",
           "author": "Giorgio Vasari",
           "gutenberg": 28420,
-          "librivox": 3175
+          "librivox": 3175,
+          "cover": "https://archive.org/download/LibrivoxCdCoverArt23/lives_most_eminent_1210.jpg"
         },
         {
           "title": "The Elements of Drawing",

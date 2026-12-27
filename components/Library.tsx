@@ -3,7 +3,7 @@
 import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
-import { Archive, ArrowUp, Books as BooksIcon, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, BookOpen, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import AddButton from "./AddButton";
@@ -108,7 +108,7 @@ const Library = memo(
       {t === "queue" ? (
         <Queue size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "library" ? (
-        <BooksIcon size={23} weight={tab === t ? "fill" : "regular"} />
+        <BookOpen size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "archive" ? (
         <Archive size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "discover" ? (

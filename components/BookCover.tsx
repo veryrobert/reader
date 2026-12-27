@@ -1,6 +1,10 @@
+"use client";
+
+import { useState } from "react";
+
 // A typographic cover for a book: its title and author on a flat colour. The colour comes from the
 // author, so an author's books sit together on the wall, and every cover uses the same grid and type
-// so the wall reads as a set. Source covers vary too much to use; an EPUB you import shows its own.
+// so the wall reads as a set. Used when a book has no good source cover, or it fails to load.
 
 const GROUNDS = [
   "#c8402f", // vermilion
@@ -67,17 +71,22 @@ export default function BookCover({
   image?: string;
   className?: string;
 }) {
-  if (image)
+  const [failed, setFailed] = useState(false);
+  const [square, setSquare] = useState(false);
+  // Book-shaped covers fill the frame, so a row lines up exactly even when scans differ by a few pixels.
+  // Square ones (LibriVox recordings) keep their shape and sit on the row's baseline.
+  if (image && !failed)
     return (
-      <div
-        className={`aspect-[2/3] overflow-hidden rounded-[4px] bg-sunk ${className}`}
-      >
+      <div className={`flex aspect-[2/3] items-end ${className}`}>
         <img
           src={image}
           alt=""
-          className="size-full object-cover"
+          className={`w-full rounded-[4px] bg-sunk ${square ? "max-h-full object-contain object-bottom" : "h-full object-cover"}`}
           loading="lazy"
           decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={(e) => setSquare(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight > 0.8)}
+          onError={() => setFailed(true)}
         />
       </div>
     );
