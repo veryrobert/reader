@@ -1,34 +1,124 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
-// A plain cover for a book with no good source cover, or one that fails to load: the title and author
-// in white on one grey, with the same grid and type on every book.
+// A book's cover. A real one keeps its own shape; a book with no good cover, or one that fails to load,
+// gets a made one: cloth-bound, one colour pair, and one of four layouts, picked from the book itself
+// so it always looks the same. Newsreader and Geist only, like the rest of the app.
 
-const GROUND = "#5f5c58";
-const INK = "#ffffff";
+const PAIRS: [ground: string, ink: string][] = [
+  ["#ec6f1f", "#22a447"], // orange, green
+  ["#2f6a3b", "#f4a3c4"], // bottle green, pink
+  ["#2c4f8f", "#ffffff"], // navy, white
+  ["#3f80d2", "#ffffff"], // cornflower, white
+  ["#23743a", "#ffffff"], // green, white
+  ["#e9e1d0", "#1f3a8a"], // linen, ultramarine
+  ["#8e2a25", "#f2dcc2"], // oxblood, cream
+  ["#1c1c1c", "#d6e04a"], // black, lime
+  ["#f0c63c", "#c8341f"], // yellow, red
+  ["#d9a9b9", "#7a1f2b"], // dusty pink, maroon
+  ["#5a6b4e", "#f1ead8"], // olive, bone
+  ["#1d2f4f", "#f0a34a"], // ink blue, amber
+];
 
-/** Title size as a share of the cover's width: long titles step down so they still fit. */
-function titleSize(title: string) {
-  const longest = Math.max(...title.split(/\s+/).map((w) => w.length));
-  const n = title.length;
-  let size = n <= 10 ? 15 : n <= 20 ? 13 : n <= 34 ? 11 : 9.5;
-  // A single long word must fit on its line.
-  size = Math.min(size, 128 / Math.max(longest, 1));
-  return `${size}cqw`;
+type Layout = "stack" | "split" | "top" | "stagger";
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
 }
 
-export default function BookCover({
-  title,
-  author,
-  image,
-  className = "",
-}: {
-  title: string;
-  author: string;
-  image?: string;
-  className?: string;
-}) {
+/** Linen: fine noise stretched across and down, laid over the colour. */
+const CLOTH = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='0.9 0.08' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 0'/></filter><filter id='h'><feTurbulence type='fractalNoise' baseFrequency='0.08 0.9' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.35 0'/></filter><rect width='160' height='160' filter='url(#w)'/><rect width='160' height='160' filter='url(#h)'/></svg>`,
+)}")`;
+
+function pick(title: string, author: string) {
+  const h = hash(`${title}|${author}`);
+  const words = title.split(/\s+/);
+  const short = words.length <= 2 && words.every((w) => w.length <= 9) && title.length >= 5;
+  const layouts: Layout[] = short ? ["stagger", "stack", "split", "top"] : ["stack", "split", "top", "stack"];
+  return { pair: PAIRS[h % PAIRS.length], layout: layouts[(h >>> 8) % layouts.length] };
+}
+
+/** Big type sized so the longest word fits the cover's width. */
+function fit(text: string, max: number, perChar: number) {
+  const longest = Math.max(...text.split(/\s+/).map((w) => w.length), 1);
+  return `${Math.min(max, perChar / longest)}cqw`;
+}
+
+function MadeCover({ title, author }: { title: string; author: string }) {
+  const { pair, layout } = pick(title, author);
+  const [ground, ink] = pair;
+  const surname = author.split(/\s+/).pop() ?? author;
+  return (
+    <div aria-hidden className="@container relative aspect-[2/3] overflow-hidden rounded-[3px]" style={{ background: ground, color: ink }}>
+      {layout === "stack" && (
+        // Title and author in one large serif, top-left, like a cloth monograph.
+        <div
+          className="absolute inset-0 p-[8cqw] font-serif leading-[0.98] tracking-[-0.02em]"
+          style={{ fontSize: fit(`${title} ${author}`, 17, 150), fontVariationSettings: '"opsz" 72' }}
+        >
+          <p className="[text-wrap:balance]">{title}</p>
+          <p className="mt-[0.35em]">{author}</p>
+        </div>
+      )}
+      {layout === "split" && (
+        // Sans, title at the top and the author at the foot.
+        <div className="absolute inset-0 flex flex-col justify-between p-[9cqw] font-sans font-medium leading-[1.05] tracking-[-0.025em]">
+          <p className="[text-wrap:balance]" style={{ fontSize: fit(title, 13, 120) }}>
+            {title}
+          </p>
+          <p style={{ fontSize: "9cqw" }}>{author}</p>
+        </div>
+      )}
+      {layout === "top" && (
+        // A small line of serif capitals across the top, the rest left as cloth.
+        <div className="absolute inset-x-0 top-0 p-[8cqw] font-serif uppercase leading-[1.05] tracking-[0.01em]" style={{ fontVariationSettings: '"opsz" 36' }}>
+          <p className="[text-wrap:balance]" style={{ fontSize: fit(title, 11.5, 88) }}>
+            {title}
+          </p>
+          <p className="mt-[3cqw] text-[5cqw] tracking-[0.08em] opacity-85">{author}</p>
+        </div>
+      )}
+      {layout === "stagger" && <Stagger title={title} surname={surname} />}
+      {/* The cloth, and the hinge a hardback has down its left side. */}
+      <div className="pointer-events-none absolute inset-0 opacity-60 mix-blend-soft-light" style={{ backgroundImage: CLOTH, backgroundSize: "160px 160px" }} />
+      <div className="pointer-events-none absolute inset-y-0 left-[5.5cqw] w-[1.2cqw] bg-gradient-to-r from-black/15 via-white/10 to-transparent" />
+    </div>
+  );
+}
+
+/** The title's letters stepping down and across the cover, in heavy capitals, the author at the foot. */
+function Stagger({ title, surname }: { title: string; surname: string }) {
+  const rows = title.toUpperCase().split(/\s+/).slice(0, 2);
+  const most = Math.max(...rows.map((w) => w.length));
+  const step = 58 / Math.max(most - 1, 1); // across, in cover widths
+  const drop = 92 / (most + 1); // down, in cover widths (the cover is 150 tall)
+  const size = Math.min(19, step * 1.7);
+  return (
+    <>
+      {rows.map((w, r) =>
+        [...w].map((ch, i) => {
+          const style: CSSProperties = {
+            left: `${(r === 0 ? 16 : 7) + i * step}cqw`,
+            top: `${(r === 0 ? 9 : 34) + i * drop}cqw`,
+            fontSize: `${size}cqw`,
+          };
+          return (
+            <span key={`${r}-${i}`} className="absolute font-sans font-extrabold leading-none tracking-[-0.02em]" style={style}>
+              {ch}
+            </span>
+          );
+        }),
+      )}
+      <span className="absolute bottom-[7cqw] right-[8cqw] font-sans text-[6cqw] font-medium tracking-[-0.01em]">{surname}</span>
+    </>
+  );
+}
+
+export default function BookCover({ title, author, image, className = "" }: { title: string; author: string; image?: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   const [square, setSquare] = useState(false);
   // Book-shaped covers fill the frame, so a row lines up exactly even when scans differ by a few pixels.
@@ -39,7 +129,7 @@ export default function BookCover({
         <img
           src={image}
           alt=""
-          className={`w-full rounded-[4px] bg-sunk ${square ? "max-h-full object-contain object-bottom" : "h-full object-cover"}`}
+          className={`w-full rounded-[3px] bg-sunk ${square ? "max-h-full object-contain object-bottom" : "h-full object-cover"}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
@@ -49,24 +139,8 @@ export default function BookCover({
       </div>
     );
   return (
-    // The outer box sets the size, so everything inside can be measured against the cover's width.
-    <div
-      aria-hidden
-      className={`@container aspect-[2/3] overflow-hidden rounded-[4px] ${className}`}
-      style={{ background: GROUND, color: INK }}
-    >
-      <div className="flex size-full flex-col justify-between p-[9cqw]">
-        <p
-          className="font-serif leading-[1.04] tracking-[-0.015em] [hyphens:auto] [text-wrap:balance]"
-          style={{
-            fontSize: titleSize(title),
-            fontVariationSettings: '"opsz" 36',
-          }}
-        >
-          {title}
-        </p>
-        <p className="text-[6.5cqw] leading-tight opacity-80">{author}</p>
-      </div>
+    <div className={className}>
+      <MadeCover title={title} author={author} />
     </div>
   );
 }
