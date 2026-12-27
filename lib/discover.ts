@@ -15,7 +15,9 @@ import type { ArticleMeta, DiscoverPick } from "./types";
 // recently you saved it. Each candidate's title and summary are compared with that, word by word
 // (TF-IDF, worked out here, so it costs nothing), and the closest come first, a few to a source,
 // with a couple of wildcards so it doesn't only ever show more of the same. It's rebuilt every morning,
-// when you open it and it's more than four hours old, and whenever you pull to refresh.
+// when you open it and it's more than four hours old, and whenever you pull to refresh. Each build
+// remembers when it first showed each piece, and a piece sinks the longer it has been shown, so the
+// same ones don't sit at the top day after day.
 
 /** Long-form sources outside your feeds. */
 const SOURCES = [
@@ -108,7 +110,18 @@ const MAX_AGE_DAYS = 45;
 const PICKS = 42;
 const PER_SOURCE = 4;
 
-export type Discover = { builtAt: string; picks: DiscoverPick[]; basedOn: number };
+/** How long a shown piece keeps half its score; after a few of these it gives way to new ones. */
+const SHOWN_HALF_LIFE_DAYS = 1.5;
+/** How long a piece is remembered as shown, so one that dropped out doesn't come straight back. */
+const SHOWN_KEEP_DAYS = 30;
+
+export type Discover = {
+  builtAt: string;
+  picks: DiscoverPick[];
+  basedOn: number;
+  /** When each piece was first shown, by its link. */
+  shown?: Record<string, string>;
+};
 
 export async function readDiscover(): Promise<Discover | null> {
   const raw = await readFresh(FILE).catch(() => null);
@@ -188,7 +201,7 @@ function dot(a: Vec, b: Vec) {
 type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard" | "fixed"> & { text: string };
 
 export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
-  const [articles, state, hidden] = await Promise.all([listArticles(), readState(), readHidden()]);
+  const [articles, state, hidden, previous] = await Promise.all([listArticles(), readState(), readHidden(), readDiscover()]);
   const feeds = state.feeds;
   const saved = new Set(articles.map((a) => sameUrl(a.url)));
 
@@ -209,8 +222,17 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
       return { article: a, weight, text };
     });
 
-  const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh });
-  const result: Discover = { builtAt: new Date().toISOString(), picks, basedOn: taste.length };
+  // When each piece was first shown. Picks from builds before this was kept count from that build.
+  const shown: Record<string, string> = { ...previous?.shown };
+  for (const p of previous?.picks ?? []) shown[sameUrl(p.url)] ??= previous!.builtAt;
+
+  const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh, shown });
+
+  const builtAt = new Date().toISOString();
+  const keep: Record<string, string> = {};
+  for (const [k, at] of Object.entries(shown)) if (now - Date.parse(at) < SHOWN_KEEP_DAYS * 86_400_000) keep[k] = at;
+  for (const p of picks) keep[sameUrl(p.url)] ??= builtAt;
+  const result: Discover = { builtAt, picks, basedOn: taste.length, shown: keep };
   await save(FILE, JSON.stringify(result), "application/json", 60);
   return result;
 }
@@ -223,11 +245,14 @@ export async function pick({
   feedUrls,
   exclude,
   fresh = false,
+  shown = {},
 }: {
   taste: Taste[];
   feedUrls: string[];
   exclude: Set<string>;
   fresh?: boolean;
+  /** When each piece was first shown, by its link: the longer, the further it sinks. */
+  shown?: Record<string, string>;
 }): Promise<DiscoverPick[]> {
   const now = Date.now();
   const feeds = feedUrls.map((url) => ({ url }));
@@ -293,6 +318,10 @@ export async function pick({
     // Fresh pieces and ones from your own feeds get a little lift.
     const age = c.published ? (now - Date.parse(c.published)) / 86_400_000 : 20;
     score *= 1 + Math.max(0, 0.25 - age * 0.01) + (c.yours ? 0.1 : 0);
+    const raw = score; // what the match shows: how close it is, however long it's been shown
+    // Shown before: half as much every day and a half since it was first shown.
+    const seenAt = shown[sameUrl(c.url)];
+    if (seenAt) score *= Math.pow(0.5, Math.max(0, now - Date.parse(seenAt)) / 86_400_000 / SHOWN_HALF_LIFE_DAYS);
     // The piece of yours it's most like, to say why it's here.
     let best: { title: string } | null = null;
     let bestScore = 0.06;
@@ -303,13 +332,14 @@ export async function pick({
         best = t.article;
       }
     }
-    return { c, score, because: best?.title };
+    return { c, score, raw, because: best?.title };
   });
   scored.sort((a, b) => b.score - a.score);
 
   // The fixed sections take their own sources' pieces: the latest news, the closest of the rest.
   const picks: DiscoverPick[] = [];
   const grouped = new Set<string>();
+  const topRaw = Math.max(0, ...scored.map((x) => x.raw)) || 1;
   for (const g of GROUPS) {
     const mine = scored.filter((s) => g.sources.includes(s.c.source) && !grouped.has(s.c.url));
     if (g.latest) mine.sort((a, b) => Date.parse(b.c.published ?? "0") - Date.parse(a.c.published ?? "0"));
@@ -322,13 +352,13 @@ export async function pick({
       per.set(s.c.source, k + 1);
       grouped.add(s.c.url);
       n++;
-      picks.push({ ...toPick(s, scored[0]?.score || 1), theme: g.id, fixed: g.latest || undefined, because: g.latest ? undefined : s.because });
+      picks.push({ ...toPick(s, topRaw), theme: g.id, fixed: g.latest || undefined, because: g.latest ? undefined : s.because });
     }
   }
   const general = scored.filter((s) => !GROUP_OF.has(s.c.source) || (s.c.yours && !grouped.has(s.c.url)));
 
   // From the rest, a few per source, the closest first, then wildcards from further down.
-  const top = general[0]?.score || 1;
+  const top = Math.max(0, ...general.map((s) => s.raw)) || 1;
   const perSource = new Map<string, number>();
   const chosen: DiscoverPick[] = [];
   const rest: typeof scored = [];
@@ -398,10 +428,10 @@ function themeOf(c: Candidate): string {
   return SOURCE_THEME[host] ?? (best || "ideas");
 }
 
-function toPick(s: { c: Candidate; score: number; because?: string }, top: number): DiscoverPick {
+function toPick(s: { c: Candidate; raw: number; because?: string }, top: number): DiscoverPick {
   const { text: _t, ...c } = s.c;
   // How close it is, shown as a match: the closest in this set near the top of the range.
-  const match = Math.round(55 + 43 * Math.pow(Math.max(0, s.score) / top, 0.6));
+  const match = Math.round(55 + 43 * Math.pow(Math.max(0, s.raw) / top, 0.6));
   return { ...c, match, because: s.because, theme: themeOf(s.c) };
 }
 
