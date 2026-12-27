@@ -1,5 +1,6 @@
 // Discover's sections, by the theme id each pick carries (lib/discover.ts decides the theme).
 export const THEME_NAMES: Record<string, string> = {
+  "ai-news": "Latest in AI",
   "irish-news": "Irish news",
   "world-news": "World news",
   "hacker-news": "Hacker News",
@@ -14,4 +15,4 @@ export const THEME_NAMES: Record<string, string> = {
 };
 
 /** Sections that always come in this order, straight after the top picks. */
-export const FIXED_ORDER = ["irish-news", "world-news", "hacker-news", "history"];
+export const FIXED_ORDER = ["ai-news", "irish-news", "world-news", "hacker-news", "history"];

@@ -8,7 +8,7 @@ import { sameUrl } from "./urls";
 import type { ArticleMeta, DiscoverPick } from "./types";
 
 // Discover: articles, videos and episodes you haven't saved, ranked by how close they are to what you read,
-// with the news, Hacker News and history in sections of their own.
+// with the latest in AI, the news, Hacker News and history in sections of their own.
 //
 // The pool is the recent posts from your own feeds plus a set of long-form sources you don't follow.
 // Your taste is what you've saved, weighted up by what you finished and highlighted and by how
@@ -35,7 +35,6 @@ const SOURCES = [
   "https://www.oneusefulthing.org/feed",
   "https://importai.substack.com/feed",
   "https://www.interconnects.ai/feed",
-  "https://simonwillison.net/atom/entries/",
 ];
 
 const yt = (channel: string) => `https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`;
@@ -46,6 +45,23 @@ const yt = (channel: string) => `https://www.youtube.com/feeds/videos.xml?channe
  * lectures (YouTube) and podcasts with articles, and goes back further, since a lecture doesn't date.
  */
 const GROUPS: { id: string; sources: string[]; take: number; latest?: boolean; maxDays: number; perSource: number }[] = [
+  {
+    // The newest in AI: the labs' own news, the trade press, and what's doing well on Hacker News.
+    id: "ai-news",
+    sources: [
+      "https://simonwillison.net/atom/everything/",
+      "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "https://openai.com/news/rss.xml",
+      "https://deepmind.google/blog/rss.xml",
+      "https://huggingface.co/blog/feed.xml",
+      "https://hnrss.org/newest?q=AI+OR+LLM+OR+Claude+OR+OpenAI+OR+Anthropic+OR+Gemini&points=100",
+    ],
+    take: 12,
+    latest: true,
+    maxDays: 3,
+    perSource: 3,
+  },
   {
     id: "irish-news",
     sources: [
@@ -100,6 +116,10 @@ const NAMES: Record<string, string> = {
   "https://www.theguardian.com/world/rss": "The Guardian",
   "https://feeds.bbci.co.uk/news/world/rss.xml": "BBC News",
   "https://hnrss.org/best": "Hacker News",
+  "https://hnrss.org/newest?q=AI+OR+LLM+OR+Claude+OR+OpenAI+OR+Anthropic+OR+Gemini&points=100": "Hacker News",
+  "https://techcrunch.com/category/artificial-intelligence/feed/": "TechCrunch",
+  "https://www.technologyreview.com/topic/artificial-intelligence/feed": "MIT Technology Review",
+  "https://huggingface.co/blog/feed.xml": "Hugging Face",
   "https://podcasts.files.bbci.co.uk/b006qykl.rss": "In Our Time",
 };
 const GROUP_OF = new Map(GROUPS.flatMap((g) => g.sources.map((u) => [u, g] as const)));
