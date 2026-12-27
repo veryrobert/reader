@@ -1,0 +1,540 @@
+{
+  "shelves": [
+    {
+      "id": "continue",
+      "name": "Continue",
+      "yours": true
+    },
+    {
+      "id": "mine",
+      "name": "My books",
+      "yours": true
+    },
+    {
+      "id": "dickens",
+      "name": "Dickens",
+      "books": [
+        {
+          "title": "Great Expectations",
+          "author": "Charles Dickens",
+          "gutenberg": 1400,
+          "librivox": 2591
+        },
+        {
+          "title": "Oliver Twist",
+          "author": "Charles Dickens",
+          "gutenberg": 730,
+          "librivox": 578
+        },
+        {
+          "title": "A Tale of Two Cities",
+          "author": "Charles Dickens",
+          "gutenberg": 98,
+          "librivox": 510
+        },
+        {
+          "title": "David Copperfield",
+          "author": "Charles Dickens",
+          "gutenberg": 766,
+          "librivox": 1411
+        },
+        {
+          "title": "Bleak House",
+          "author": "Charles Dickens",
+          "gutenberg": 1023,
+          "librivox": 53
+        },
+        {
+          "title": "Hard Times",
+          "author": "Charles Dickens",
+          "gutenberg": 786,
+          "librivox": 845
+        },
+        {
+          "title": "A Christmas Carol",
+          "author": "Charles Dickens",
+          "gutenberg": 19337,
+          "librivox": 140
+        },
+        {
+          "title": "Little Dorrit",
+          "author": "Charles Dickens",
+          "gutenberg": 963,
+          "librivox": 1950
+        },
+        {
+          "title": "Our Mutual Friend",
+          "author": "Charles Dickens",
+          "gutenberg": 883,
+          "librivox": 316
+        },
+        {
+          "title": "The Pickwick Papers",
+          "author": "Charles Dickens",
+          "gutenberg": 580,
+          "librivox": 942
+        },
+        {
+          "title": "Nicholas Nickleby",
+          "author": "Charles Dickens",
+          "gutenberg": 967,
+          "librivox": 10908
+        },
+        {
+          "title": "The Old Curiosity Shop",
+          "author": "Charles Dickens",
+          "gutenberg": 700,
+          "librivox": 1013
+        }
+      ]
+    },
+    {
+      "id": "irish",
+      "name": "Irish",
+      "books": [
+        {
+          "title": "Dubliners",
+          "author": "James Joyce",
+          "gutenberg": 2814,
+          "librivox": 963
+        },
+        {
+          "title": "Ulysses",
+          "author": "James Joyce",
+          "gutenberg": 4300,
+          "librivox": 457
+        },
+        {
+          "title": "A Portrait of the Artist as a Young Man",
+          "author": "James Joyce",
+          "gutenberg": 4217,
+          "librivox": 890
+        },
+        {
+          "title": "The Picture of Dorian Gray",
+          "author": "Oscar Wilde",
+          "gutenberg": 174,
+          "librivox": 365
+        },
+        {
+          "title": "The Importance of Being Earnest",
+          "author": "Oscar Wilde",
+          "gutenberg": 844,
+          "librivox": 90
+        },
+        {
+          "title": "Gulliver's Travels",
+          "author": "Jonathan Swift",
+          "gutenberg": 65473,
+          "librivox": 693
+        },
+        {
+          "title": "Castle Rackrent",
+          "author": "Maria Edgeworth",
+          "gutenberg": 1424,
+          "librivox": 10315
+        },
+        {
+          "title": "The Playboy of the Western World",
+          "author": "J. M. Synge",
+          "gutenberg": 1240
+        },
+        {
+          "title": "The Celtic Twilight",
+          "author": "W. B. Yeats",
+          "gutenberg": 10459,
+          "librivox": 8535
+        },
+        {
+          "title": "The Vicar of Wakefield",
+          "author": "Oliver Goldsmith",
+          "gutenberg": 21601,
+          "librivox": 434
+        },
+        {
+          "title": "Pygmalion",
+          "author": "George Bernard Shaw",
+          "gutenberg": 3825,
+          "librivox": 720
+        },
+        {
+          "title": "Tristram Shandy",
+          "author": "Laurence Sterne",
+          "gutenberg": 1079,
+          "librivox": 2636
+        }
+      ]
+    },
+    {
+      "id": "russian",
+      "name": "Russian",
+      "books": [
+        {
+          "title": "Crime and Punishment",
+          "author": "Fyodor Dostoevsky",
+          "gutenberg": 2554,
+          "librivox": 755
+        },
+        {
+          "title": "The Brothers Karamazov",
+          "author": "Fyodor Dostoevsky",
+          "gutenberg": 28054,
+          "librivox": 743
+        },
+        {
+          "title": "Notes from Underground",
+          "author": "Fyodor Dostoevsky",
+          "gutenberg": 600,
+          "librivox": 220
+        },
+        {
+          "title": "The Idiot",
+          "author": "Fyodor Dostoevsky",
+          "gutenberg": 2638,
+          "librivox": 3142
+        },
+        {
+          "title": "Anna Karenina",
+          "author": "Leo Tolstoy",
+          "gutenberg": 1399,
+          "librivox": 6061
+        },
+        {
+          "title": "War and Peace",
+          "author": "Leo Tolstoy",
+          "gutenberg": 2600
+        },
+        {
+          "title": "The Death of Ivan Ilyich",
+          "author": "Leo Tolstoy",
+          "librivox": 724
+        },
+        {
+          "title": "Fathers and Sons",
+          "author": "Ivan Turgenev",
+          "gutenberg": 47935,
+          "librivox": 3126
+        },
+        {
+          "title": "Dead Souls",
+          "author": "Nikolai Gogol",
+          "gutenberg": 1081,
+          "librivox": 1390
+        },
+        {
+          "title": "A Hero of Our Time",
+          "author": "Mikhail Lermontov",
+          "gutenberg": 913,
+          "librivox": 7372
+        },
+        {
+          "title": "The Lady with the Dog and Other Stories",
+          "author": "Anton Chekhov",
+          "gutenberg": 13415,
+          "librivox": 7080
+        },
+        {
+          "title": "Oblomov",
+          "author": "Ivan Goncharov",
+          "gutenberg": 54700,
+          "librivox": 7518
+        }
+      ]
+    },
+    {
+      "id": "gothic",
+      "name": "Gothic",
+      "books": [
+        {
+          "title": "Frankenstein",
+          "author": "Mary Shelley",
+          "gutenberg": 84,
+          "librivox": 381
+        },
+        {
+          "title": "Dracula",
+          "author": "Bram Stoker",
+          "gutenberg": 345,
+          "librivox": 271
+        },
+        {
+          "title": "Dr Jekyll and Mr Hyde",
+          "author": "Robert Louis Stevenson",
+          "gutenberg": 43,
+          "librivox": 417
+        },
+        {
+          "title": "The Castle of Otranto",
+          "author": "Horace Walpole",
+          "gutenberg": 696,
+          "librivox": 1890
+        },
+        {
+          "title": "The Monk",
+          "author": "Matthew Lewis",
+          "gutenberg": 601,
+          "librivox": 6018
+        },
+        {
+          "title": "The Mysteries of Udolpho",
+          "author": "Ann Radcliffe",
+          "gutenberg": 3268,
+          "librivox": 759
+        },
+        {
+          "title": "Carmilla",
+          "author": "Joseph Sheridan Le Fanu",
+          "gutenberg": 10007,
+          "librivox": 977
+        },
+        {
+          "title": "Uncle Silas",
+          "author": "Joseph Sheridan Le Fanu",
+          "gutenberg": 14851,
+          "librivox": 2558
+        },
+        {
+          "title": "Wuthering Heights",
+          "author": "Emily Brontë",
+          "gutenberg": 768,
+          "librivox": 911
+        },
+        {
+          "title": "The Turn of the Screw",
+          "author": "Henry James",
+          "gutenberg": 209,
+          "librivox": 431
+        },
+        {
+          "title": "Northanger Abbey",
+          "author": "Jane Austen",
+          "gutenberg": 121,
+          "librivox": 219
+        },
+        {
+          "title": "The Hound of the Baskervilles",
+          "author": "Arthur Conan Doyle",
+          "gutenberg": 2852,
+          "librivox": 901
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "name": "History",
+      "books": [
+        {
+          "title": "The Histories",
+          "author": "Herodotus",
+          "gutenberg": 2707
+        },
+        {
+          "title": "The History of the Peloponnesian War",
+          "author": "Thucydides",
+          "gutenberg": 7142
+        },
+        {
+          "title": "The Gallic War",
+          "author": "Julius Caesar",
+          "librivox": 4732
+        },
+        {
+          "title": "The Lives of the Twelve Caesars",
+          "author": "Suetonius",
+          "gutenberg": 6400
+        },
+        {
+          "title": "Plutarch's Lives",
+          "author": "Plutarch",
+          "gutenberg": 14033
+        },
+        {
+          "title": "The Decline and Fall of the Roman Empire",
+          "author": "Edward Gibbon",
+          "gutenberg": 25717
+        },
+        {
+          "title": "The Travels of Marco Polo",
+          "author": "Marco Polo",
+          "gutenberg": 10636
+        },
+        {
+          "title": "The French Revolution",
+          "author": "Thomas Carlyle",
+          "gutenberg": 1301,
+          "librivox": 16866
+        },
+        {
+          "title": "Eminent Victorians",
+          "author": "Lytton Strachey",
+          "gutenberg": 2447,
+          "librivox": 5961
+        },
+        {
+          "title": "The Autobiography of Benjamin Franklin",
+          "author": "Benjamin Franklin",
+          "gutenberg": 20203,
+          "librivox": 1143
+        },
+        {
+          "title": "Narrative of the Life of Frederick Douglass",
+          "author": "Frederick Douglass",
+          "librivox": 1123
+        },
+        {
+          "title": "Up from Slavery",
+          "author": "Booker T. Washington",
+          "gutenberg": 2376,
+          "librivox": 2632
+        }
+      ]
+    },
+    {
+      "id": "ideas",
+      "name": "Ideas",
+      "books": [
+        {
+          "title": "Meditations",
+          "author": "Marcus Aurelius",
+          "gutenberg": 2680,
+          "librivox": 1095
+        },
+        {
+          "title": "The Republic",
+          "author": "Plato",
+          "gutenberg": 1497
+        },
+        {
+          "title": "On Liberty",
+          "author": "John Stuart Mill",
+          "gutenberg": 34901,
+          "librivox": 304
+        },
+        {
+          "title": "The Prince",
+          "author": "Niccolò Machiavelli",
+          "gutenberg": 1232,
+          "librivox": 368
+        },
+        {
+          "title": "Walden",
+          "author": "Henry David Thoreau",
+          "gutenberg": 26289,
+          "librivox": 549
+        },
+        {
+          "title": "The Wealth of Nations",
+          "author": "Adam Smith",
+          "gutenberg": 3300,
+          "librivox": 20619
+        },
+        {
+          "title": "Beyond Good and Evil",
+          "author": "Friedrich Nietzsche",
+          "gutenberg": 4363,
+          "librivox": 152
+        },
+        {
+          "title": "Thus Spake Zarathustra",
+          "author": "Friedrich Nietzsche",
+          "gutenberg": 1998,
+          "librivox": 509
+        },
+        {
+          "title": "Common Sense",
+          "author": "Thomas Paine",
+          "gutenberg": 147,
+          "librivox": 1126
+        },
+        {
+          "title": "A Vindication of the Rights of Woman",
+          "author": "Mary Wollstonecraft",
+          "gutenberg": 3420,
+          "librivox": 83
+        },
+        {
+          "title": "On the Origin of Species",
+          "author": "Charles Darwin",
+          "gutenberg": 8205
+        },
+        {
+          "title": "Democracy in America",
+          "author": "Alexis de Tocqueville",
+          "gutenberg": 815,
+          "librivox": 803
+        }
+      ]
+    },
+    {
+      "id": "design-and-art",
+      "name": "Design and art",
+      "books": [
+        {
+          "title": "The Stones of Venice",
+          "author": "John Ruskin",
+          "gutenberg": 30755,
+          "librivox": 5806
+        },
+        {
+          "title": "Hopes and Fears for Art",
+          "author": "William Morris",
+          "gutenberg": 3773
+        },
+        {
+          "title": "The Renaissance",
+          "author": "Walter Pater",
+          "gutenberg": 2398
+        },
+        {
+          "title": "The Notebooks of Leonardo da Vinci",
+          "author": "Leonardo da Vinci",
+          "gutenberg": 5000
+        },
+        {
+          "title": "Seven Discourses on Art",
+          "author": "Joshua Reynolds",
+          "gutenberg": 2176
+        },
+        {
+          "title": "The Book of Tea",
+          "author": "Kakuzo Okakura",
+          "gutenberg": 769,
+          "librivox": 681
+        },
+        {
+          "title": "Ten Books on Architecture",
+          "author": "Vitruvius",
+          "gutenberg": 20239
+        },
+        {
+          "title": "The Gentle Art of Making Enemies",
+          "author": "James McNeill Whistler",
+          "gutenberg": 24650
+        },
+        {
+          "title": "The Decoration of Houses",
+          "author": "Edith Wharton",
+          "gutenberg": 40367,
+          "librivox": 7523
+        },
+        {
+          "title": "Concerning the Spiritual in Art",
+          "author": "Wassily Kandinsky",
+          "gutenberg": 5321,
+          "librivox": 8272
+        },
+        {
+          "title": "Lives of the Artists",
+          "author": "Giorgio Vasari",
+          "gutenberg": 28420,
+          "librivox": 3175
+        },
+        {
+          "title": "The Elements of Drawing",
+          "author": "John Ruskin",
+          "gutenberg": 30325
+        }
+      ]
+    }
+  ]
+}

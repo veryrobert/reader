@@ -3,20 +3,21 @@
 import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
-import { Archive, ArrowUp, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, Books as BooksIcon, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import AddButton from "./AddButton";
 import VideoSheet from "./VideoSheet";
 import FeedThumb from "./FeedThumb";
 import Discover from "./Discover";
+import Books from "./Books";
 import { sameUrl } from "@/lib/urls";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
 import type { FeedSort } from "@/lib/display";
 
-export type Tab = "queue" | "archive" | "discover" | "feeds";
+export type Tab = "queue" | "library" | "archive" | "discover" | "feeds";
 
 type Props = {
   tab: Tab;
@@ -43,6 +44,8 @@ type Props = {
 };
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
+
+const TAB_NAMES: Record<Tab, string> = { queue: "Queue", library: "Library", archive: "Archive", discover: "Discover", feeds: "Feeds" };
 
 const Library = memo(
   forwardRef<HTMLDivElement, Props>(function Library(
@@ -101,9 +104,11 @@ const Library = memo(
   };
 
   const tabButton = (t: Tab) => (
-    <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={t === "queue" ? "Queue" : t === "archive" ? "Archive" : t === "discover" ? "Discover" : "Feeds"}>
+    <TabButton key={t} on={tab === t} onClick={() => onTab(t)} label={TAB_NAMES[t]}>
       {t === "queue" ? (
         <Queue size={23} weight={tab === t ? "fill" : "regular"} />
+      ) : t === "library" ? (
+        <BooksIcon size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "archive" ? (
         <Archive size={23} weight={tab === t ? "fill" : "regular"} />
       ) : t === "discover" ? (
@@ -118,11 +123,12 @@ const Library = memo(
   const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
-  const left: Tab[] = counts.archive ? ["queue", "archive"] : ["queue"];
+  // The archive opens from Settings, so it has no tab of its own.
+  const left: Tab[] = ["queue", "library"];
   const right: Tab[] = ["discover", "feeds"];
 
   // Tabs slide toward the side they sit on in the bar.
-  const order: Tab[] = ["queue", "archive", "discover", "feeds"];
+  const order: Tab[] = ["queue", "library", "discover", "feeds", "archive"];
   const prevTab = useRef(tab);
   const tabDirection = Math.sign(order.indexOf(tab) - order.indexOf(prevTab.current)) || 0;
   useEffect(() => {
@@ -135,18 +141,27 @@ const Library = memo(
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.5, ease: EASE_OUT } }}
       exit={{ opacity: 0, transition: { duration: 0.32, ease: EASE_OUT } }}
-      className="mx-auto w-full max-w-[680px] px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8"
+      className={`mx-auto w-full ${tab === "library" ? "max-w-[1240px]" : "max-w-[680px]"} px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8`}
     >
       <header className="flex items-center justify-between pt-6">
+        {tab === "archive" ? (
+          <button
+            onClick={() => onTab("queue")}
+            aria-label="Back to the queue"
+            className="-ml-2 mr-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+          >
+            <CaretLeft size={20} />
+          </button>
+        ) : null}
         <AnimatePresence mode="wait" initial={false}>
           <motion.h1
             key={tab}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } }}
             exit={{ opacity: 0, y: -3, transition: { duration: 0.2, ease: EASE_OUT } }}
-            className="title-serif text-[34px] leading-none"
+            className="title-serif mr-auto text-[34px] leading-none"
           >
-            {tab === "queue" ? "Reader" : tab === "archive" ? "Archive" : tab === "discover" ? "Discover" : "Feeds"}
+            {tab === "queue" ? "Reader" : TAB_NAMES[tab]}
           </motion.h1>
         </AnimatePresence>
         <div className="flex items-center gap-2">
@@ -193,7 +208,9 @@ const Library = memo(
           animate="center"
           exit="leave"
         >
-        {tab === "discover" ? (
+        {tab === "library" ? (
+          <Books />
+        ) : tab === "discover" ? (
           <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
           <Feeds

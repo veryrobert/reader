@@ -585,7 +585,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   const openMeta = inPreview ? preview!.meta : (articles.find((a) => a.id === openId) ?? null);
   const counts = useMemo(() => {
     const archived = articles.filter((a) => state.articles[a.id]?.archived).length;
-    return { queue: articles.length - archived, archive: archived, discover: 0, feeds: state.feeds.length };
+    return { queue: articles.length - archived, library: 0, archive: archived, discover: 0, feeds: state.feeds.length };
   }, [articles, state]);
 
   const setFeedSort = useCallback((feedSort: Display["feedSort"]) => changeDisplay({ ...displayRef.current, feedSort }), [changeDisplay]);
@@ -620,11 +620,6 @@ export default function App({ initialArticles, initialState = emptyState, render
     },
     [openId, articles, base, openArticle],
   );
-
-  // Archive only shows once something is in it.
-  useEffect(() => {
-    if (tab === "archive" && counts.archive === 0) setTab("queue");
-  }, [tab, counts.archive]);
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
@@ -703,6 +698,11 @@ export default function App({ initialArticles, initialState = emptyState, render
         onPreview={player.preview}
         display={display}
         onDisplay={changeDisplay}
+        archived={counts.archive}
+        onArchive={() => {
+          setSheet(false);
+          setTab("archive");
+        }}
         demo={demo}
       />
     </MotionConfig>

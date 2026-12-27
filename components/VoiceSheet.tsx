@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
+import { CaretRight, CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
 import { SIZES, type Display, type FeedSort, type Theme } from "@/lib/display";
 
@@ -25,6 +25,8 @@ type Props = {
   display: Display;
   onDisplay: (d: Display) => void;
   demo?: boolean;
+  archived?: number; // how many articles are in the archive
+  onArchive?: () => void; // open the archive
 };
 
 const THEMES: { id: Theme; label: string; bg: string; ink: string }[] = [
@@ -34,7 +36,7 @@ const THEMES: { id: Theme; label: string; bg: string; ink: string }[] = [
   { id: "dark", label: "Dark", bg: "#0f0f0e", ink: "#eeece7" },
 ];
 
-export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, display, onDisplay, demo = false }: Props) {
+export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, display, onDisplay, demo = false, archived = 0, onArchive }: Props) {
   const drag = useDragControls();
   const keyboard = useKeyboardInset(open);
   const [style, setStyle] = useState(settings.style);
@@ -229,6 +231,22 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               </section>
 
               <div className="my-6 h-px bg-line" />
+
+              {onArchive ? (
+                <>
+                  <button
+                    onClick={onArchive}
+                    className="flex w-full items-center justify-between rounded-full bg-sunk px-5 py-3 text-[15px] text-ink transition-colors hover:bg-mark"
+                  >
+                    <span>Archive</span>
+                    <span className="flex items-center gap-1.5 text-ink-3 tabular-nums">
+                      {archived}
+                      <CaretRight size={14} />
+                    </span>
+                  </button>
+                  <div className="my-6 h-px bg-line" />
+                </>
+              ) : null}
 
               <section>
                 <p className="px-1 text-[13px] text-ink-3">Feeds</p>
