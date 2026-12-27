@@ -44,7 +44,19 @@ const yt = (channel: string) => `https://www.youtube.com/feeds/videos.xml?channe
  * Hacker News and history are the closest to what you read from their own sources. History mixes
  * lectures (YouTube) and podcasts with articles, and goes back further, since a lecture doesn't date.
  */
-const GROUPS: { id: string; sources: string[]; take: number; latest?: boolean; maxDays: number; perSource: number }[] = [
+/** Words that mark a piece as being about AI, for feeds that write about other things too. */
+const ABOUT_AI = /\b(AI|A\.I\.)\b|\b(LLMs?|GPT[-\w.]*|Claude|Anthropic|OpenAI|Gemini|DeepMind|ChatGPT|chatbots?|Copilot|Codex|Llama|Mistral|machine learning|neural|language models?|AI agents?|transformers?|fine-tun\w*|inference|embeddings?|prompt\w*)\b/i;
+
+const GROUPS: {
+  id: string;
+  sources: string[];
+  take: number;
+  latest?: boolean;
+  maxDays: number;
+  perSource: number;
+  /** For these sources, only pieces that match; the rest go to the general picks. */
+  only?: { sources: string[]; match: RegExp };
+}[] = [
   {
     // The newest in AI: the labs' own news, the trade press, and what's doing well on Hacker News.
     id: "ai-news",
@@ -61,6 +73,16 @@ const GROUPS: { id: string; sources: string[]; take: number; latest?: boolean; m
     latest: true,
     maxDays: 3,
     perSource: 3,
+    // The labs only write about AI; the others don't always.
+    only: {
+      sources: [
+        "https://simonwillison.net/atom/everything/",
+        "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+        "https://hnrss.org/newest?q=AI+OR+LLM+OR+Claude+OR+OpenAI+OR+Anthropic+OR+Gemini&points=100",
+      ],
+      match: ABOUT_AI,
+    },
   },
   {
     id: "irish-news",
@@ -132,7 +154,7 @@ const PER_SOURCE = 4;
 
 /** How long a shown piece keeps half its score; after a few of these it gives way to new ones. */
 const SHOWN_HALF_LIFE_DAYS = 1.5;
-/** How long a piece is remembered as shown, so one that dropped out doesn't come straight back. */
+/** How long a piece is remembered as shown once it has left the pool, so it doesn't come straight back. */
 const SHOWN_KEEP_DAYS = 30;
 
 export type Discover = {
@@ -218,7 +240,7 @@ function dot(a: Vec, b: Vec) {
 
 // ---- Build -----------------------------------------------------------------------------------
 
-type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard" | "fixed"> & { text: string };
+type Candidate = Omit<DiscoverPick, "match" | "because" | "wildcard" | "fixed"> & { text: string; loose?: boolean };
 
 export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
   const [articles, state, hidden, previous] = await Promise.all([listArticles(), readState(), readHidden(), readDiscover()]);
@@ -246,11 +268,13 @@ export async function buildDiscover({ fresh = false } = {}): Promise<Discover> {
   const shown: Record<string, string> = { ...previous?.shown };
   for (const p of previous?.picks ?? []) shown[sameUrl(p.url)] ??= previous!.builtAt;
 
-  const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh, shown });
+  const pool = new Set<string>();
+  const picks = await pick({ taste, feedUrls: feeds.map((f) => f.url), exclude: new Set([...saved, ...hidden]), fresh, shown, pool });
 
   const builtAt = new Date().toISOString();
   const keep: Record<string, string> = {};
-  for (const [k, at] of Object.entries(shown)) if (now - Date.parse(at) < SHOWN_KEEP_DAYS * 86_400_000) keep[k] = at;
+  // Kept while it could still be picked (history goes back a year), and for a month after.
+  for (const [k, at] of Object.entries(shown)) if (pool.has(k) || now - Date.parse(at) < SHOWN_KEEP_DAYS * 86_400_000) keep[k] = at;
   for (const p of picks) keep[sameUrl(p.url)] ??= builtAt;
   const result: Discover = { builtAt, picks, basedOn: taste.length, shown: keep };
   await save(FILE, JSON.stringify(result), "application/json", 60);
@@ -266,6 +290,7 @@ export async function pick({
   exclude,
   fresh = false,
   shown = {},
+  pool,
 }: {
   taste: Taste[];
   feedUrls: string[];
@@ -273,6 +298,8 @@ export async function pick({
   fresh?: boolean;
   /** When each piece was first shown, by its link: the longer, the further it sinks. */
   shown?: Record<string, string>;
+  /** Filled with every piece that could be picked this time, by its link. */
+  pool?: Set<string>;
 }): Promise<DiscoverPick[]> {
   const now = Date.now();
   const feeds = feedUrls.map((url) => ({ url }));
@@ -293,12 +320,17 @@ export async function pick({
       if (!it.url?.startsWith("http")) continue;
       const key = sameUrl(it.url);
       if (seen.has(key) || exclude.has(key)) continue;
+      const text = `${it.title} ${it.title} ${it.summary ?? ""}`;
+      // Off the group's subject: it's judged as one of the general picks instead.
+      const loose = Boolean(group?.only?.sources.includes(sources[i]) && !group.only.match.test(text));
+      const rules = loose ? undefined : group;
       const published = it.published && !Number.isNaN(Date.parse(it.published)) ? Date.parse(it.published) : 0;
-      if (published && now - published > (group?.maxDays ?? MAX_AGE_DAYS) * 86_400_000) continue;
-      if (group?.latest && !published) continue;
+      if (published && now - published > (rules?.maxDays ?? MAX_AGE_DAYS) * 86_400_000) continue;
+      if (rules?.latest && !published) continue;
       // Episodes under 20 minutes are trailers and bonus clips.
       if (it.audio && it.duration && it.duration < 20 * 60) continue;
       seen.add(key);
+      pool?.add(key);
       candidates.push({
         url: it.url,
         title: it.title,
@@ -312,7 +344,8 @@ export async function pick({
         audio: it.audio,
         duration: it.duration,
         description: it.description,
-        text: `${it.title} ${it.title} ${it.summary ?? ""}`,
+        text,
+        loose,
       });
     }
   });
@@ -361,7 +394,7 @@ export async function pick({
   const grouped = new Set<string>();
   const topRaw = Math.max(0, ...scored.map((x) => x.raw)) || 1;
   for (const g of GROUPS) {
-    const mine = scored.filter((s) => g.sources.includes(s.c.source) && !grouped.has(s.c.url));
+    const mine = scored.filter((s) => g.sources.includes(s.c.source) && !s.c.loose && !grouped.has(s.c.url));
     if (g.latest) mine.sort((a, b) => Date.parse(b.c.published ?? "0") - Date.parse(a.c.published ?? "0"));
     const per = new Map<string, number>();
     let n = 0;
@@ -375,7 +408,7 @@ export async function pick({
       picks.push({ ...toPick(s, topRaw), theme: g.id, fixed: g.latest || undefined, because: g.latest ? undefined : s.because });
     }
   }
-  const general = scored.filter((s) => !GROUP_OF.has(s.c.source) || (s.c.yours && !grouped.has(s.c.url)));
+  const general = scored.filter((s) => !GROUP_OF.has(s.c.source) || s.c.loose || (s.c.yours && !grouped.has(s.c.url)));
 
   // From the rest, a few per source, the closest first, then wildcards from further down.
   const top = Math.max(0, ...general.map((s) => s.raw)) || 1;
@@ -449,7 +482,7 @@ function themeOf(c: Candidate): string {
 }
 
 function toPick(s: { c: Candidate; raw: number; because?: string }, top: number): DiscoverPick {
-  const { text: _t, ...c } = s.c;
+  const { text: _t, loose: _l, ...c } = s.c;
   // How close it is, shown as a match: the closest in this set near the top of the range.
   const match = Math.round(55 + 43 * Math.pow(Math.max(0, s.raw) / top, 0.6));
   return { ...c, match, because: s.because, theme: themeOf(s.c) };
