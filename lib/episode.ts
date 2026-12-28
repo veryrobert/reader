@@ -57,13 +57,18 @@ export type EpisodeState = {
   duration: number;
   rate: number;
   failed: boolean; // the audio couldn't be loaded
+  sleep: Sleep;
 };
+
+/** A sleep timer: off, a time to stop at, or the end of the chapter. */
+export type Sleep = { kind: "off" } | { kind: "time"; until: number; minutes: number } | { kind: "end" };
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 
 const SPEEDS = [1, 1.2, 1.5, 1.75, 2];
 const key = (src: string) => `reader:episode:${src}`; // the place in each episode, kept on this device
 
 let audio: HTMLAudioElement | null = null;
-let state: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false };
+let state: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false, sleep: { kind: "off" } };
 const listeners = new Set<() => void>();
 let lastSaved = -1;
 
@@ -112,8 +117,14 @@ function element(): HTMLAudioElement {
       try {
         localStorage.removeItem(key(info.src));
       } catch {}
-    // A chapter of a book: go straight on to the next one.
+    // A chapter of a book: go straight on to the next one, unless the sleep timer says stop here.
     const next = info && info.chapter !== undefined ? chapterInfo(info, info.chapter + 1) : null;
+    if (next && state.sleep.kind === "end") {
+      set({ sleep: { kind: "off" }, info: null });
+      episode.play(next);
+      audio?.pause();
+      return;
+    }
     if (next) {
       set({ info: null }); // so the finished chapter's place isn't saved again as it changes
       window.dispatchEvent(new CustomEvent("reader:episode-chapter", { detail: { articleId: info?.articleId, chapter: next.chapter } }));
@@ -210,6 +221,17 @@ export const episode = {
     } catch {}
     set({ rate: next });
   },
+  /** Stop after some minutes, at the end of the chapter, or never. */
+  setSleep(v: number | "end" | "off") {
+    clearTimeout(sleepTimer);
+    if (v === "off") return set({ sleep: { kind: "off" } });
+    if (v === "end") return set({ sleep: { kind: "end" } });
+    set({ sleep: { kind: "time", until: Date.now() + v * 60_000, minutes: v } });
+    sleepTimer = setTimeout(() => {
+      audio?.pause();
+      set({ sleep: { kind: "off" } });
+    }, v * 60_000);
+  },
   /** Stop and put it away. */
   close() {
     if (audio) {
@@ -226,7 +248,7 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false };
+const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false, sleep: { kind: "off" } };
 
 /** The episode's state without re-rendering, for code that only needs to react to changes. */
 export function watchEpisode(l: (s: EpisodeState) => void): () => void {

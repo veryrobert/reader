@@ -43,4 +43,10 @@ export default function seed() {
   const all = [book(), audiobook(), article()];
   for (const a of all) fs.writeFileSync(path.join(root, "articles", `${a.id}.json`), JSON.stringify(a));
   fs.writeFileSync(path.join(root, "state", "library.json"), JSON.stringify(all.map(({ blocks: _b, ...m }) => m)));
+  // One highlight in the article, for the Library's list of highlights.
+  const highlight = { id: "hl1", block: 2, start: 0, end: 9, text: "Paragraph", createdAt: "2026-01-01T00:00:00.000Z" };
+  fs.writeFileSync(
+    path.join(root, "state", "user.json"),
+    JSON.stringify({ articles: { [ARTICLE.id]: { highlights: [highlight], updatedAt: "2026-01-01T00:00:00.000Z" } }, feeds: [] }),
+  );
 }

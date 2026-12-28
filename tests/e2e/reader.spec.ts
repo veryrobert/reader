@@ -24,6 +24,13 @@ async function openBook(page: Page) {
   await expect(page.locator(".paged p").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
 }
+/** The bar along the bottom, brought up if it has stepped aside. */
+async function barUp(page: Page) {
+  const bar = page.getByRole("navigation", { name: "Reading" });
+  if (/translate-y-full/.test((await bar.getAttribute("class")) ?? "")) await showControls(page);
+  await expect(bar).not.toHaveClass(/translate-y-full/);
+  return bar;
+}
 async function showControls(page: Page) {
   await page.mouse.click(195, 420);
   await page.waitForTimeout(400);
@@ -111,24 +118,43 @@ test("tapping the page hides the top bar too, without moving the page", async ({
   expect(await shift(page)).toBe(at);
 });
 
-test("Listen offers the recording first, and the AI voice", async ({ page }) => {
+test("Listen plays the recording in the bar, and More switches to the AI voice", async ({ page }) => {
+  await page.route("**/*.mp3", (r) => r.fulfill({ path: "public/silence.mp3", contentType: "audio/mpeg" }));
   await page.goto("/");
   await page.getByRole("button", { name: "Library" }).click();
   await page.getByRole("button", { name: new RegExp(`^${AUDIOBOOK.title}`) }).first().click();
   await expect(page.locator(".paged p").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Listen" }).click();
-  await expect(page.getByRole("radio", { name: "Recording" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("radio", { name: "AI voice" }).click();
-  await expect(page.getByRole("region", { name: "AI voice" }).getByRole("button", { name: "Play" })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: "test-results/listen-ai.png" });
+  const bar = await barUp(page);
+  await bar.getByRole("button", { name: "Listen" }).click();
+  // The bar is now the player, with the recording's skips.
+  const player = page.getByRole("navigation", { name: "Player" });
+  await expect(player.getByRole("button", { name: "Back 15 seconds" })).toBeVisible();
+  await expect(player.getByRole("button", { name: "Forward 30 seconds" })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("button", { name: /^Voice/ })).toContainText("Recording");
+  await expect(page.getByRole("button", { name: /^Sleep timer/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Voice/ }).click();
+  await expect(page.getByRole("button", { name: /^Voice/ })).toContainText("AI voice");
+  await page.getByRole("button", { name: /^Stop listening/ }).click();
+  await expect(bar.getByRole("button", { name: "Listen" })).toBeVisible();
+});
+
+test("the bar is symmetrical, with Listen in the middle", async ({ page }) => {
+  await openBook(page);
+  const bar = await barUp(page);
+  const box = async (name: string) => (await bar.getByRole("button", { name, exact: true }).boundingBox())!;
+  const [l, c, r] = [await box("Contents"), await box("Listen"), await box("Speed read")];
+  const mid = (b: { x: number; width: number }) => b.x + b.width / 2;
+  const vw = page.viewportSize()!.width;
+  expect(Math.abs(mid(c) - vw / 2)).toBeLessThan(2);
+  expect(Math.abs(mid(c) - mid(l) - (mid(r) - mid(c)))).toBeLessThan(2);
 });
 
 test("no text size button over a book", async ({ page }) => {
   await openBook(page);
   await showControls(page);
-  await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Text and theme" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Reading" }).getByRole("button", { name: "Text and theme" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Reading" }).getByRole("button", { name: "Listen" })).toBeVisible();
 });
 
 test("library filters open from the search box and show when they're on", async ({ page }) => {
@@ -167,9 +193,19 @@ test("archiving from an article closes it and offers undo", async ({ page }) => 
   await expect(page.getByText("A long test article").first()).toBeVisible();
 });
 
-test("the chapter line in a book opens Contents", async ({ page }) => {
+test("Contents in the bar opens the book's chapters", async ({ page }) => {
   await openBook(page);
-  await nextPage(page); // the controls step aside for the place line
-  await page.getByRole("button", { name: /Chapter \d+ of \d+\. Contents/ }).click();
+  await (await barUp(page)).getByRole("button", { name: "Contents" }).click();
   await expect(page.getByRole("dialog", { name: "Contents" })).toBeVisible();
+});
+
+test("the Library lists highlighted reading, with Export", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library" }).click();
+  const list = page.getByRole("region", { name: "Highlights" });
+  await expect(list.getByRole("link", { name: "Export" })).toHaveAttribute("href", "/api/highlights");
+  await expect(list.getByRole("button").first()).toContainText(/\d+ highlights?/);
+  await page.goto("/"); // the Queue (the dev badge sits over its tab)
+  await expect(page.getByText(ARTICLE.title)).toBeVisible();
+  await expect(page.getByText("Export all highlights as Markdown")).toHaveCount(0);
 });

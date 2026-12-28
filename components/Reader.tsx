@@ -2,7 +2,7 @@
 
 import Img from "./Img";
 import { mergeHighlights } from "@/lib/highlights";
-import { recordingChapterFor } from "@/lib/chapters";
+import { chapterNumber, recordingChapterFor } from "@/lib/chapters";
 import {
   forwardRef,
   memo,
@@ -13,7 +13,7 @@ import {
   useState,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowUpRight, CaretLeft, CaretRight, ListBullets, NotePencil, Headphones, Scroll, BookOpenText, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Clock, Trash, TrayArrowUp, SkipBack, SkipForward, Copy } from "@phosphor-icons/react";
+import { Archive, ArrowUpRight, CaretLeft, CaretRight, ListBullets, NotePencil, Headphones, Scroll, BookOpenText, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Clock, Trash, TrayArrowUp, SkipBack, SkipForward, Copy, FastForward, Moon, Waveform, Stop } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
@@ -21,6 +21,9 @@ import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
+import ReadingBar, { type NowPlaying } from "./ReadingBar";
+import { chapterInfo, episode, savedChapter, useEpisode } from "@/lib/episode";
+import { SPEEDS } from "@/lib/voices";
 import BookCover, { sized } from "./BookCover";
 import { bookSections, blockWords, opener, isSceneBreak } from "@/lib/chapters";
 import type {
@@ -58,6 +61,8 @@ type Props = {
   /** Set when previewing a post from Feeds or Discover: keeps it, then listens from a paragraph if given. */
   onKeep?: (listenFrom?: number) => void;
   demo?: boolean;
+  voiceSpeed?: number; // the AI voice's speed
+  onVoiceSpeed?: (speed: number) => void;
 };
 
 type Range = {
@@ -81,6 +86,14 @@ function takeSwipeDirection() {
   const d = swipeDirection;
   swipeDirection = 0;
   return d;
+}
+
+/** A chapter named as briefly as it can be: "Chapter 3" from "Chapter III · The Prison-Door", else its own title. */
+function shortChapter(title: string | undefined, index: number) {
+  const n = title ? chapterNumber(title) : undefined;
+  const word = title?.match(/^(chapter|stave|act|book|part|letter)\b/i)?.[1];
+  if (n !== undefined && word) return `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${n}`;
+  return title?.split(" · ")[0] || `Part ${index + 1}`;
 }
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -118,6 +131,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     onSwipe,
     onKeep,
     demo = false,
+    voiceSpeed = 1,
+    onVoiceSpeed,
   },
   ref,
 ) {
@@ -387,8 +402,21 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   // A book with text and a recording: Read and Listen are separate views.
   const twoViews = Boolean(sections && info?.chapters?.length);
   // In Listen: the LibriVox recording, or the AI voice reading the text.
-  const [voiceKind, setVoiceKind] = useState<"recording" | "ai">("recording");
-  const listenView = twoViews && mode === "listen";
+  const [voiceKind, setVoiceKindState] = useState<"recording" | "ai">(() => {
+    try {
+      return localStorage.getItem(`reader:voice:${(article ?? meta)?.id}`) === "ai" ? "ai" : "recording";
+    } catch {
+      return "recording";
+    }
+  });
+  const setVoiceKind = (k: "recording" | "ai") => {
+    setVoiceKindState(k);
+    try {
+      localStorage.setItem(`reader:voice:${(article ?? meta)?.id}`, k);
+    } catch {}
+  };
+  // Listening happens in the bar along the bottom; the text stays on screen.
+  const listenView = false && twoViews && mode === "listen";
   pageRef.current = page;
   const boxRef = useRef<HTMLDivElement | null>(null);
   const topNavRef = useRef<HTMLElement | null>(null);
@@ -789,6 +817,120 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const playingThis =
     liveThis && (player.status === "playing" || player.status === "loading");
 
+  // ---- Listening: the bar along the bottom becomes the player -------------------------------------
+  const ep = useEpisode();
+  const recordingThis = Boolean(info && ep.info?.articleId === info.id);
+  // Stopped from More: the bar goes back to reading until Listen is pressed again.
+  const [stopped, setStopped] = useState(false);
+  const hasRecording = Boolean(sections && info?.chapters?.length);
+  const useRecording = hasRecording && voiceKind === "recording";
+  /** Where listening starts: the page you're on, else where you left off. */
+  const listenFrom = () => {
+    if (!article) return 0;
+    return firstShown.current >= 0 && (pagedRef.current || sections) ? firstShown.current : startFor(article);
+  };
+  const playRecording = () => {
+    if (!info?.chapters?.length || !sections) return;
+    const chapters = info.chapters.map((x) => ({ src: x.src, title: x.title, duration: x.duration }));
+    const n = Math.min(
+      chapters.length - 1,
+      firstShown.current >= 0
+        ? recordingChapterFor(sectionOf(firstShown.current), sections.map((x) => x.title ?? ""), chapters.map((x) => x.title ?? ""))
+        : (savedChapter(info.id, articleState) ?? 0),
+    );
+    const first = chapterInfo(
+      { src: "", title: "", show: info.title, image: info.image, articleId: info.id, chapters, book: info.title },
+      n,
+    );
+    if (first) episode.play({ ...first, start: articleState?.chapter === n ? articleState?.at : 0 });
+  };
+  const listen = () => {
+    if (!article) return;
+    setStopped(false);
+    if (onKeep) return onKeep(listenFrom());
+    if (useRecording) {
+      if (recordingThis && ep.info) return episode.play(ep.info);
+      return playRecording();
+    }
+    if (liveThis) return player.toggle();
+    player.listen(article, listenFrom());
+  };
+  const clock = (t: number) => {
+    const h = Math.floor(t / 3600);
+    const m = Math.floor((t % 3600) / 60);
+    const sec = Math.floor(t % 60).toString().padStart(2, "0");
+    return h ? `${h}:${m.toString().padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  };
+  const now: NowPlaying | null =
+    recordingThis && ep.info && !(stopped && !ep.playing)
+      ? {
+          playing: ep.playing,
+          busy: ep.playing && ep.waiting,
+          progress: ep.duration ? ep.time / ep.duration : 0,
+          times: [clock(ep.time), `−${clock(Math.max(0, (ep.duration || 0) - ep.time))}`],
+          skips: "seconds",
+          onToggle: () => (ep.playing ? episode.pause() : ep.info && episode.play(ep.info)),
+          onBack: () => episode.skip(-15),
+          onForward: () => episode.skip(30),
+        }
+      : liveThis && !(stopped && !playingThis)
+        ? {
+            playing: player.status === "playing",
+            busy: player.status === "loading",
+            progress: (left?.pct ?? 0) / 100,
+            skips: "paragraphs",
+            onToggle: player.toggle,
+            onBack: player.prev,
+            onForward: player.next,
+          }
+        : null;
+  const listening = Boolean(now);
+  const barLabel = recordingThis && now
+    ? (ep.info?.title ?? "")
+    : sections
+      ? shortChapter(sections[liveThis && now && player.index >= 0 ? sectionOf(player.index) : chapter]?.title, chapter)
+      : left
+        ? `${left.pct}%`
+        : "";
+  const sleepLabel = (() => {
+    const sl = recordingThis ? ep.sleep : player.sleep;
+    if (sl.kind === "time") return `${Math.max(1, Math.ceil((sl.until - Date.now()) / 60_000))} min`;
+    if (sl.kind === "end") return sections ? "End of chapter" : "End";
+    return "Off";
+  })();
+  const SLEEPS: (number | "end" | "off")[] = ["off", 15, 30, 60, "end"];
+  const cycleSleep = () => {
+    const sl = recordingThis ? ep.sleep : player.sleep;
+    const cur: number | "end" | "off" = sl.kind === "time" ? sl.minutes : sl.kind;
+    const next = SLEEPS[(SLEEPS.indexOf(cur) + 1) % SLEEPS.length] ?? "off";
+    if (recordingThis) episode.setSleep(next);
+    else player.setSleep(next);
+  };
+  const speedNow = recordingThis ? ep.rate : voiceSpeed;
+  const cycleSpeed = () => {
+    if (recordingThis) return episode.cycleRate();
+    const i = SPEEDS.indexOf(voiceSpeed);
+    onVoiceSpeed?.(SPEEDS[(i + 1) % SPEEDS.length] ?? 1);
+  };
+  const switchVoice = () => {
+    const next = voiceKind === "recording" ? "ai" : "recording";
+    setVoiceKind(next);
+    if (!listening || !article) return;
+    // Carry on in the other voice from the same place.
+    if (next === "ai") {
+      episode.pause();
+      player.listen(article, listenFrom());
+    } else {
+      player.pause();
+      playRecording();
+    }
+  };
+  const stopListening = () => {
+    if (recordingThis) episode.pause();
+    if (liveThis) player.pause();
+    setStopped(true);
+  };
+
   const share = async () => {
     if (!info) return;
     try {
@@ -850,7 +992,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <CaretLeft size={20} />
             {onKeep ? "Back" : (backTo ?? "Back")}
           </button>
-          <div className={`flex items-center ${onKeep ? "invisible" : ""}`}>
+          {onKeep ? (
+            <button
+              onClick={() => onKeep()}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-pill px-4 text-[14px] text-pill-ink"
+            >
+              <Plus size={16} /> Add
+            </button>
+          ) : null}
+          <div className={`flex items-center ${onKeep ? "hidden" : ""}`}>
             <button
               onClick={() => setListOpen(true)}
               aria-label="Highlights"
@@ -891,6 +1041,35 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
               className="fixed right-3 top-[calc(env(safe-area-inset-top)+52px)] z-30 w-[236px] origin-top-right rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-line sm:right-[max(12px,calc(50vw-348px))]"
             >
+              {listening ? (
+                <>
+                  <MenuItem icon={<FastForward size={17} />} onClick={cycleSpeed} hint={`${speedNow}×`}>
+                    Speed
+                  </MenuItem>
+                  <MenuItem icon={<Moon size={17} />} onClick={cycleSleep} hint={sleepLabel}>
+                    Sleep timer
+                  </MenuItem>
+                  {hasRecording ? (
+                    <MenuItem icon={<Waveform size={17} />} onClick={switchVoice} hint={voiceKind === "recording" ? "Recording" : "AI voice"}>
+                      Voice
+                    </MenuItem>
+                  ) : null}
+                  <MenuItem
+                    icon={<Stop size={17} />}
+                    onClick={() => {
+                      setMenu(false);
+                      stopListening();
+                    }}
+                  >
+                    Stop listening
+                  </MenuItem>
+                  <div className="mx-3 my-1 h-px bg-line" />
+                </>
+              ) : hasRecording ? (
+                <MenuItem icon={<Waveform size={17} />} onClick={switchVoice} hint={voiceKind === "recording" ? "Recording" : "AI voice"}>
+                  Voice
+                </MenuItem>
+              ) : null}
               {sections && sections.length > 1 ? (
                 <MenuItem
                   icon={<ListBullets size={17} />}
@@ -1301,22 +1480,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       </motion.article>
 
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
-      {sections && left && !listenView && !(pagedOn && barsShown) ? (
+      {sections && left && pagedOn && !barsShown ? (
         <div ref={placeRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
           <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
           </span>
           <span className="w-20">{left.pct}%</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setContents(true);
-            }}
-            aria-label={`Chapter ${chapter + 1} of ${sections.length}. Contents`}
-            className="hit pointer-events-auto relative z-10"
-          >
-            Chapter {chapter + 1} of {sections.length}
-          </button>
+          <span>{shortChapter(sections[chapter]?.title, chapter)}</span>
           <span className="w-20 text-right">{left.min ? `${left.min} min left` : "End"}</span>
         </div>
       ) : null}
@@ -1428,128 +1598,27 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : null}
       </AnimatePresence>
 
-      {book ? (
-        // Books: a few floating controls rather than a bar. In pages they step aside for the place line.
-        <nav
-          aria-label="Book"
-          className={`chrome pointer-events-none fixed inset-x-0 z-30 flex items-center justify-center gap-1.5 px-3 transition-[opacity,translate] duration-200 ${
-            pagedOn && !listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : "bottom-[calc(max(env(safe-area-inset-bottom),10px)+34px)]"
-          } ${pagedOn && !barsShown && !listenView ? "translate-y-4 opacity-0 [&_*]:!pointer-events-none" : ""}`}
-        >
-          {left && !listenView ? (
-            <span className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[14px] text-pill-ink tabular-nums">
-              <Clock size={17} />
-              {left.min < 60 ? `${left.min} min` : `${Math.floor(left.min / 60)} h ${left.min % 60} min`}
-            </span>
-          ) : null}
-          {twoViews ? (
-            <div className="pointer-events-auto grid grid-cols-2 rounded-full bg-pill p-[3px] text-[14px]">
-              {(["read", "listen"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => pickMode(m)}
-                  aria-pressed={mode === m}
-                  className={`h-[34px] rounded-full px-3.5 transition-colors duration-200 ${mode === m ? "bg-bg text-ink" : "text-pill-ink/70"}`}
-                >
-                  {m === "read" ? "Read" : "Listen"}
-                </button>
-              ))}
+      {media ? (
+        onKeep ? (
+          <nav aria-label="Article" className="chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]">
+            <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
+              <ToolButton label="Add" onClick={() => onKeep()}>
+                <Plus size={22} />
+              </ToolButton>
             </div>
-          ) : null}
-          {listenView ? null : (
-            <button
-              aria-label="Speed read"
-              title="Speed read"
-              onClick={openSpeed}
-              className="hit pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
-            >
-              <Gauge size={18} className="-translate-y-px" /* the dial is heavy at the bottom: up to look centred */ />
-            </button>
-          )}
-          {listenView ? null : (
-            // The voice reads from the page you're on; the paragraph being read is marked and the pages follow it.
-            <button
-              aria-label={playingThis ? "Pause" : "Play"}
-              title={playingThis ? "Pause" : "Play"}
-              onClick={() => {
-                if (!article) return;
-                const from = pagedRef.current && firstShown.current >= 0 ? firstShown.current : startFor(article);
-                if (onKeep) onKeep(from);
-                else if (liveThis) player.toggle();
-                else player.listen(article, from);
-              }}
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
-            >
-              {playingThis ? <Pause size={17} weight="fill" /> : <Play size={17} weight="fill" className="translate-x-px" /* the triangle looks left of centre */ />}
-            </button>
-          )}
-          {onKeep ? (
-            <button
-              aria-label="Add"
-              title="Add"
-              onClick={() => onKeep()}
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
-            >
-              <Plus size={18} />
-            </button>
-          ) : null}
-        </nav>
+          </nav>
+        ) : null
       ) : (
-      <nav
-        aria-label="Article"
-        className={`chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)] transition-transform duration-200 ${pagedOn && !barsShown && !listenView ? "pointer-events-none translate-y-full" : ""}`}
-      >
-        <div className={`relative mx-auto flex h-[52px] max-w-[520px] items-center px-2 ${twoViews ? "justify-end" : "justify-around"}`}>
-          {/* A book with a recording: the bar switches between reading the text and listening to it. */}
-          {twoViews ? (
-            <div className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 grid-cols-2 rounded-full bg-sunk p-0.5 text-[14px]">
-              {(["read", "listen"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => pickMode(m)}
-                  aria-pressed={mode === m}
-                  className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-5 transition-colors duration-200 ${mode === m ? "bg-pill text-pill-ink" : "text-ink-2"}`}
-                >
-                  {m === "read" ? <BookOpenText size={16} /> : <Headphones size={16} />}
-                  {m === "read" ? "Read" : "Listen"}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {twoViews && listenView ? null : twoViews ? (
-            <ToolButton label="Speed read" onClick={openSpeed}>
-              <Gauge size={22} />
-            </ToolButton>
-          ) : media ? null : (
-            <>
-              <ToolButton
-                label={playingThis ? "Pause" : info.audio ? "Read aloud" : "Listen"}
-                onClick={() => {
-                  if (!article) return;
-                  if (onKeep) onKeep(startFor(article));
-                  else if (liveThis) player.toggle();
-                  else player.listen(article, startFor(article));
-                }}
-              >
-                {playingThis ? (
-                  <Pause size={22} weight="fill" />
-                ) : (
-                  <Play size={22} weight="fill" />
-                )}
-              </ToolButton>
-              <ToolButton label="Speed read" onClick={openSpeed}>
-                <Gauge size={22} />
-              </ToolButton>
-            </>
-          )}
-          {/* Share and Archive live in the ⋯ menu. */}
-          {onKeep ? (
-            <ToolButton label="Add" onClick={() => onKeep()}>
-              <Plus size={22} />
-            </ToolButton>
-          ) : null}
-        </div>
-      </nav>
+        <ReadingBar
+          label={barLabel}
+          left={left?.min ? (left.min < 60 ? `${left.min} min left` : `${Math.floor(left.min / 60)} h ${left.min % 60} min left`) : ""}
+          progress={(left?.pct ?? 0) / 100}
+          hidden={pagedOn && !barsShown}
+          onContents={sections && sections.length > 1 ? () => setContents(true) : null}
+          onListen={article ? listen : null}
+          onSpeedRead={openSpeed}
+          now={now}
+        />
       )}
 
       <AnimatePresence>
@@ -2105,6 +2174,7 @@ function MenuItem({
         {icon ?? hint}
       </span>
       <span className="flex-1">{children}</span>
+      {icon && hint ? <span className="text-[13px] tabular-nums text-ink-3">{hint}</span> : null}
     </>
   );
   return href ? (

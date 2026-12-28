@@ -703,6 +703,8 @@ export default function App({ initialArticles, initialState = emptyState, render
               onPosition={rememberPosition}
               onSwipe={swipeArticle}
               demo={demo}
+              voiceSpeed={settings.speed}
+              onVoiceSpeed={(speed) => updateSettings({ speed })}
               onKeep={inPreview ? keepPreview : undefined}
             />
           ) : (
@@ -743,7 +745,7 @@ export default function App({ initialArticles, initialState = emptyState, render
       <Player
         player={player}
         // Not over an open book: its own controls play and pause the voice, and the page shows where it is.
-        hidden={lastPlayed !== "voice" || Boolean(openId && articles.find((a) => a.id === openId && isBook(a)))}
+        hidden={lastPlayed !== "voice" || Boolean(openId && openId === player.article?.id)}
         settings={settings}
         onSpeed={(speed) => updateSettings({ speed })}
       />

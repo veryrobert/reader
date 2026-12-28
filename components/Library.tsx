@@ -4,7 +4,7 @@ import { plainError } from "@/lib/plain";
 import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
-import { Archive, ArrowUp, BookOpen, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
+import { Archive, ArrowUp, BookOpen, CaretLeft, CaretRight, Check, ClipboardText, Compass, DownloadSimple, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import AddButton from "./AddButton";
@@ -162,7 +162,6 @@ const Library = memo(
   );
   const yours = useMemo(() => yourBooks(articles, states), [articles, states]);
   // Offered under a list only when something in it has highlights.
-  const anyHighlights = shown.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
   // The archive opens from Settings, so it has no tab of its own.
   const left: Tab[] = ["queue", "library"];
@@ -250,7 +249,10 @@ const Library = memo(
           exit="leave"
         >
         {tab === "library" ? (
-          <Books onSave={onSave} onOpen={onOpen} yours={yours} />
+          <>
+            <Books onSave={onSave} onOpen={onOpen} yours={yours} />
+            <HighlightList articles={articles} states={states} onOpen={onOpen} demo={demo} />
+          </>
         ) : tab === "discover" ? (
           <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
@@ -332,15 +334,6 @@ const Library = memo(
               </p>
             ) : null}
   
-            {anyHighlights && !demo ? (
-              <a
-                href="/api/highlights"
-                download
-                className="mt-10 inline-block text-[13px] text-ink-3 underline decoration-ink/20 underline-offset-4 hover:text-ink-2"
-              >
-                Export all highlights as Markdown
-              </a>
-            ) : null}
           </>
         )}
         </motion.div>
@@ -1183,3 +1176,52 @@ export function Bars({ className = "" }: { className?: string }) {
 }
 
 export default Library;
+
+/** Everything you've highlighted, newest first, with the lot to download as Markdown. */
+function HighlightList({
+  articles,
+  states,
+  onOpen,
+  demo,
+}: {
+  articles: ArticleMeta[];
+  states: Record<string, ArticleState>;
+  onOpen: (id: string) => void;
+  demo: boolean;
+}) {
+  const marked = articles
+    .filter((a) => states[a.id]?.highlights?.length)
+    .sort((a, b) => (states[b.id]?.updatedAt ?? "").localeCompare(states[a.id]?.updatedAt ?? ""));
+  if (!marked.length) return null;
+  return (
+    <section aria-label="Highlights" className="mt-10">
+      <div className="flex items-center justify-between">
+        <h2 className="title-serif text-[23px] leading-tight">Highlights</h2>
+        {demo ? null : (
+          <a
+            href="/api/highlights"
+            download
+            className="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px] text-ink-2 ring-1 ring-line transition-colors hover:text-ink"
+          >
+            <DownloadSimple size={16} /> Export
+          </a>
+        )}
+      </div>
+      <ul className="mt-3">
+        {marked.map((a) => {
+          const n = states[a.id]?.highlights?.length ?? 0;
+          return (
+            <li key={a.id} className="border-t border-line first:border-t-0">
+              <button onClick={() => onOpen(a.id)} className="flex w-full items-baseline justify-between gap-4 py-3 text-left">
+                <span className="min-w-0 truncate text-[15px] text-ink">{a.title}</span>
+                <span className="shrink-0 text-[13px] tabular-nums text-ink-3">
+                  {n} {n === 1 ? "highlight" : "highlights"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
