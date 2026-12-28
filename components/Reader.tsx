@@ -15,6 +15,8 @@ import {
   Archive,
   ArrowUpRight,
   CaretLeft,
+  CaretRight,
+  ListBullets,
   CheckCircle,
   DotsThree,
   DownloadSimple,
@@ -37,6 +39,7 @@ import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
 import BookCover from "./BookCover";
+import { bookSections, blockWords } from "@/lib/chapters";
 import type {
   Article,
   ArticleMeta,
@@ -45,7 +48,7 @@ import type {
   Highlight,
   Link,
 } from "@/lib/types";
-import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
+import { savedPosition, useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 import { sameImage } from "@/lib/urls";
 import { withUrlLinks } from "@/lib/linkify";
@@ -333,6 +336,127 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   );
   const active = isLive ? player.index : -1;
 
+  // ---- Books: one chapter at a time, with the place kept -----------------------------------------
+  const sections = useMemo(
+    () =>
+      article &&
+      article.domain === "gutenberg.org" &&
+      article.blocks.length > 60
+        ? bookSections(article.blocks)
+        : null,
+    [article],
+  );
+  const [chapter, setChapter] = useState(0);
+  const [contents, setContents] = useState(false);
+  const [left, setLeft] = useState<{ min: number; pct: number } | null>(null);
+  const sectionOf = useCallback(
+    (i: number) =>
+      sections
+        ? Math.max(
+            0,
+            sections.findIndex((s) => i >= s.start && i < s.end),
+          )
+        : 0,
+    [sections],
+  );
+  // Words before each block, for how far through the book a place is.
+  const before = useMemo(() => {
+    if (!article || !sections) return null;
+    const acc: number[] = [];
+    let n = 0;
+    for (const b of article.blocks) {
+      acc.push(n);
+      n += blockWords(b);
+    }
+    acc.push(n);
+    return acc;
+  }, [article, sections]);
+  // Open where you left off.
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!article || !sections || opened.current === article.id) return;
+    opened.current = article.id;
+    const at = startFor(article);
+    const n = sectionOf(at);
+    setChapter(n);
+    // Only a place you've actually reached, not the first paragraph the voice would start from.
+    const reached = savedPosition(article.id) >= 0 || articleState?.pos !== undefined;
+    if (reached && at > sections[n].start + 1)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          blockRefs.current[at]?.scrollIntoView({ block: "start" }),
+        ),
+      );
+  }, [article, sections, sectionOf, startFor]);
+  // Listening carries on into the next chapter.
+  useEffect(() => {
+    if (sections && active >= 0)
+      setChapter((c) =>
+        active >= sections[c].start && active < sections[c].end
+          ? c
+          : sectionOf(active),
+      );
+  }, [active, sections, sectionOf]);
+  const goTo = useCallback(
+    (n: number, block?: number) => {
+      if (!sections || !article) return;
+      setChapter(n);
+      setContents(false);
+      const at = block ?? sections[n].start;
+      onPosition?.(article.id, at);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const el =
+            block !== undefined ? blockRefs.current[block] : bodyRef.current;
+          if (el)
+            window.scrollTo({
+              top: window.scrollY + el.getBoundingClientRect().top - 90,
+            });
+        }),
+      );
+    },
+    [sections, article, onPosition],
+  );
+  // While reading: keep the place, and work out the time left in the chapter.
+  useEffect(() => {
+    if (!sections || !article || !before) return;
+    const s = sections[chapter];
+    let raf = 0;
+    let saved = -1;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const measure = () => {
+      raf = 0;
+      let first = s.start;
+      for (let i = s.start; i < s.end; i++) {
+        const el = blockRefs.current[i];
+        if (el && el.getBoundingClientRect().bottom > 90) {
+          first = i;
+          break;
+        }
+      }
+      const total = before[before.length - 1] || 1;
+      setLeft({
+        min: Math.max(0, Math.ceil((before[s.end] - before[first]) / 230)),
+        pct: Math.round((before[first] / total) * 100),
+      });
+      if (first !== saved) {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          saved = first;
+          onPosition?.(article.id, first);
+        }, 1500);
+      }
+    };
+    const onScroll = () => (raf ||= requestAnimationFrame(measure));
+    measure();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [sections, chapter, article, before, onPosition]);
+
   // Follow along unless you've scrolled in the last few seconds.
   useEffect(() => {
     const onScroll = () => (lastScroll.current = Date.now());
@@ -465,6 +589,17 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               transition={{ type: "spring", bounce: 0.15, duration: 0.35 }}
               className="fixed right-3 top-[calc(env(safe-area-inset-top)+52px)] z-30 w-[236px] origin-top-right rounded-2xl bg-surface p-1.5 shadow-float ring-1 ring-line sm:right-[max(12px,calc(50vw-348px))]"
             >
+              {sections && sections.length > 1 ? (
+                <MenuItem
+                  icon={<ListBullets size={17} />}
+                  onClick={() => {
+                    setMenu(false);
+                    setContents(true);
+                  }}
+                >
+                  Contents
+                </MenuItem>
+              ) : null}
               {/* Saving for offline makes the voice's audio; a podcast or video has none to save. */}
               {article && !demo && !info.audio && !info.video ? (
                 <MenuItem
@@ -648,7 +783,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         >
           {article ? (
             article.blocks.map((b, i) =>
-              b.type === "img" && sameImage(b.src, info.image) ? null : (
+              (sections &&
+                (i < sections[chapter].start || i >= sections[chapter].end)) ||
+              (b.type === "img" && sameImage(b.src, info.image)) ? null : (
                 <BlockView
                   key={i}
                   index={i}
@@ -667,7 +804,90 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <Skeleton />
           )}
         </motion.div>
+        {sections && sections.length > 1 ? (
+          <nav className="mt-14 border-t border-line pt-6 pb-10">
+            {chapter < sections.length - 1 ? (
+              <button
+                onClick={() => goTo(chapter + 1)}
+                className="flex w-full items-center justify-between gap-4 rounded-2xl bg-sunk px-5 py-4 text-left ring-1 ring-line active:scale-[0.99]"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[12px] text-ink-3">
+                    Next ·{" "}
+                    {Math.max(1, Math.round(sections[chapter + 1].words / 230))}{" "}
+                    min
+                  </span>
+                  <span className="mt-0.5 block truncate text-[16px] text-ink">
+                    {sections[chapter + 1].title ||
+                      `${chapter + 2} of ${sections.length}`}
+                  </span>
+                </span>
+                <CaretRight size={18} className="shrink-0 text-ink-3" />
+              </button>
+            ) : (
+              <p className="text-center text-[14px] text-ink-3">The end</p>
+            )}
+            <div className="mt-4 flex items-center justify-between text-[13px] text-ink-3">
+              {chapter > 0 ? (
+                <button
+                  onClick={() => goTo(chapter - 1)}
+                  className="flex h-10 items-center gap-1"
+                >
+                  <CaretLeft size={14} /> Previous
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                onClick={() => setContents(true)}
+                className="flex h-10 items-center gap-1.5"
+              >
+                <ListBullets size={15} /> Contents
+              </button>
+            </div>
+          </nav>
+        ) : null}
       </motion.article>
+
+      {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
+      {sections && left ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 text-[11px] text-ink-3 tabular-nums">
+          <span>
+            {left.min ? `${left.min} min left in chapter` : "End of chapter"}
+          </span>
+          <span>{left.pct}%</span>
+        </div>
+      ) : null}
+
+      {sections ? (
+        <Sheet
+          open={contents}
+          onClose={() => setContents(false)}
+          title="Contents"
+        >
+          <ol className="-mx-2 mt-1">
+            {sections.map((s, n) => (
+              <li key={s.start}>
+                <button
+                  onClick={() => goTo(n)}
+                  aria-current={n === chapter ? "true" : undefined}
+                  className={`flex w-full items-baseline gap-3 rounded-xl px-2 py-2.5 text-left text-[15px] ${n === chapter ? "bg-sunk text-ink" : "text-ink-2"}`}
+                >
+                  <span className="w-6 shrink-0 text-right text-[12px] text-ink-3 tabular-nums">
+                    {n + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {s.title || `Part ${n + 1}`}
+                  </span>
+                  <span className="shrink-0 text-[12px] text-ink-3 tabular-nums">
+                    {Math.max(1, Math.round(s.words / 230))} min
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </Sheet>
+      ) : null}
 
       <AnimatePresence>
         {selection && !onKeep ? (

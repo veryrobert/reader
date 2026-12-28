@@ -29,12 +29,14 @@ let restore = () => {};
 function lockScroll() {
   if (locks++ === 0) {
     const y = window.scrollY;
+    const page = location.href;
     const body = document.body.style;
     const before = { position: body.position, top: body.top, width: body.width, overflow: body.overflow };
     Object.assign(body, { position: "fixed", top: `-${y}px`, width: "100%", overflow: "hidden" });
     restore = () => {
       Object.assign(body, before);
-      window.scrollTo(0, y);
+      // Back where it was, unless the sheet opened something else (a book from the Library).
+      if (location.href === page) window.scrollTo(0, y);
     };
   }
   return () => {
