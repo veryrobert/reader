@@ -39,3 +39,19 @@ describe("bookSections", () => {
     s.slice(1).forEach((x, i) => expect(x.start).toBe(s[i].end));
   });
 });
+
+import { chapterNumber, recordingChapterFor } from "@/lib/chapters";
+describe("recording chapters follow the reading", () => {
+  it("reads chapter numbers in any form", () => {
+    expect(chapterNumber("CHAPTER III")).toBe(3);
+    expect(chapterNumber("Chapter Three")).toBe(3);
+    expect(chapterNumber("03 - Chapter 3")).toBe(3);
+    expect(chapterNumber("Stave Two")).toBe(2);
+    expect(chapterNumber("Preface")).toBeUndefined();
+  });
+  it("matches by number, then by position", () => {
+    expect(recordingChapterFor(2, ["Chapter I", "Chapter II", "Chapter III"], ["01 - Chapter 1", "02 - Chapter 2", "03 - Chapter 3"])).toBe(2);
+    expect(recordingChapterFor(3, ["Preface", "Chapter I", "Chapter II", "Chapter III"], ["Chapter 1", "Chapter 2", "Chapter 3"])).toBe(2);
+    expect(recordingChapterFor(1, ["Opening", "Middle"], ["Part one", "Part two"])).toBe(1);
+  });
+});

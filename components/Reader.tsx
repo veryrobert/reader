@@ -2,6 +2,7 @@
 
 import Img from "./Img";
 import { mergeHighlights } from "@/lib/highlights";
+import { recordingChapterFor } from "@/lib/chapters";
 import {
   forwardRef,
   memo,
@@ -1084,7 +1085,20 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               ))}
             </div>
             {voiceKind === "recording" ? (
-              <Audiobook info={info} state={articleState} open />
+              <Audiobook
+                info={info}
+                state={articleState}
+                open
+                reading={
+                  article && sections && firstShown.current >= 0
+                    ? recordingChapterFor(
+                        sectionOf(firstShown.current),
+                        sections.map((s) => s.title ?? ""),
+                        (info.chapters ?? []).map((c) => c.title ?? ""),
+                      )
+                    : undefined
+                }
+              />
             ) : article ? (
               (() => {
                 let at = liveThis && player.index >= 0 ? player.index : firstShown.current >= 0 ? firstShown.current : startFor(article);
@@ -1293,9 +1307,16 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
           </span>
           <span className="w-20">{left.pct}%</span>
-          <span>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setContents(true);
+            }}
+            aria-label={`Chapter ${chapter + 1} of ${sections.length}. Contents`}
+            className="hit pointer-events-auto relative z-10"
+          >
             Chapter {chapter + 1} of {sections.length}
-          </span>
+          </button>
           <span className="w-20 text-right">{left.min ? `${left.min} min left` : "End"}</span>
         </div>
       ) : null}

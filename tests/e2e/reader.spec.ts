@@ -166,3 +166,10 @@ test("archiving from an article closes it and offers undo", async ({ page }) => 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("A long test article").first()).toBeVisible();
 });
+
+test("the chapter line in a book opens Contents", async ({ page }) => {
+  await openBook(page);
+  await nextPage(page); // the controls step aside for the place line
+  await page.getByRole("button", { name: /Chapter \d+ of \d+\. Contents/ }).click();
+  await expect(page.getByRole("dialog", { name: "Contents" })).toBeVisible();
+});

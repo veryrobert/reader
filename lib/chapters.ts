@@ -141,3 +141,44 @@ export function opener(heads: string[]): { label?: string; title?: string } {
 
 /** "* * *", "⁂", "———": a break between scenes. */
 export const isSceneBreak = (t: string) => t.length < 16 && /^[\s*·•.⁂~—–_-]+$/.test(t) && /[*·•⁂~—–_]/.test(t);
+
+const WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+function roman(s: string) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const v = ROMAN[s[i]], next = ROMAN[s[i + 1]] ?? 0;
+    n += v < next ? -v : v;
+  }
+  return n;
+}
+
+/** The chapter number a title names: "Chapter 3", "CHAPTER III", "Chapter Three", "03 - Chapter 3". */
+export function chapterNumber(title: string): number | undefined {
+  const t = title.toLowerCase();
+  const m = t.match(/\b(?:chapter|chap\.?|stave|book|part|act|letter)\s+([0-9]+|[ivxlc]+\b|[a-z]+)/);
+  if (m) {
+    const v = m[1];
+    if (/^\d+$/.test(v)) return Number(v);
+    if (/^[ivxlc]+$/.test(v)) return roman(v);
+    const w = WORDS.indexOf(v);
+    if (w >= 0) return w + 1;
+  }
+  const bare = t.match(/^\s*([ivxlc]+|\d+)\.?\s*$/);
+  return bare ? (/^\d+$/.test(bare[1]) ? Number(bare[1]) : roman(bare[1])) : undefined;
+}
+
+/**
+ * The recording's chapter for the chapter you're reading: the one with the same number, else the same
+ * position when the two have as many chapters, else the same share of the way through.
+ */
+export function recordingChapterFor(section: number, sectionTitles: string[], recordingTitles: string[]): number {
+  if (!recordingTitles.length) return 0;
+  const n = chapterNumber(sectionTitles[section] ?? "");
+  if (n !== undefined) {
+    const hit = recordingTitles.findIndex((t) => chapterNumber(t) === n);
+    if (hit >= 0) return hit;
+  }
+  if (sectionTitles.length === recordingTitles.length) return Math.min(section, recordingTitles.length - 1);
+  return Math.min(recordingTitles.length - 1, Math.round((section / Math.max(1, sectionTitles.length)) * recordingTitles.length));
+}

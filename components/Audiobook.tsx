@@ -25,10 +25,12 @@ export default function Audiobook({
   info,
   state,
   open = false,
+  reading,
 }: {
   info: ArticleMeta;
   state?: ArticleState;
   open?: boolean; // the chapter list shown from the start (the Listen view)
+  reading?: number; // the recording's chapter for where you are in the text: start there
 }) {
   const chapters = info.chapters ?? [];
   const ep = useEpisode();
@@ -38,8 +40,8 @@ export default function Audiobook({
       : null;
   const [resume, setResume] = useState(state?.chapter ?? 0);
   useEffect(
-    () => setResume(savedChapter(info.id, state) ?? 0),
-    [info.id, state],
+    () => setResume(reading ?? savedChapter(info.id, state) ?? 0),
+    [info.id, state, reading],
   );
   const n = Math.min(live ?? resume, chapters.length - 1);
   const c = chapters[n];
