@@ -207,7 +207,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       onClick={() => onDisplay({ ...display, size: Math.max(0, display.size - 1) })}
                       disabled={display.size === 0}
                       aria-label="Smaller text"
-                      className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
+                      className="hit grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
                       <Minus size={16} />
                     </button>
@@ -216,7 +216,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       onClick={() => onDisplay({ ...display, size: Math.min(SIZES.length - 1, display.size + 1) })}
                       disabled={display.size === SIZES.length - 1}
                       aria-label="Larger text"
-                      className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
+                      className="hit grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
                       <Plus size={16} />
                     </button>

@@ -152,7 +152,7 @@ export async function synthesize({ provider, voice, text, style }: SynthInput): 
     url += `?key=${encodeURIComponent(apiKey!)}`;
   }
 
-  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(45_000) });
   if (!res.ok) {
     const detail = await res.text();
     let message = detail.slice(0, 300);

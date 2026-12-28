@@ -15,7 +15,7 @@ const decode = (s: string) => (s.includes("&") ? (parseHTML(`<p>${s.replace(/</g
 const https = (u: string) => u.replace(/^http:\/\//, "https://");
 
 async function get(url: string, init: RequestInit & { next?: { revalidate: number } } = {}) {
-  return fetch(url, { headers: { "user-agent": UA }, next: { revalidate: DAY }, ...init });
+  return fetch(url, { headers: { "user-agent": UA }, next: { revalidate: DAY }, signal: AbortSignal.timeout(20_000), ...init });
 }
 
 // ---- Project Gutenberg ------------------------------------------------------------------------

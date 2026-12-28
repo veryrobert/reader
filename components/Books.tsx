@@ -62,7 +62,7 @@ export default function Books({
             onClick={() => setFiltering(true)}
             aria-label={filtered ? "Filters (on)" : "Filters"}
             title="Filters"
-            className="relative -mr-1.5 grid size-8 shrink-0 place-items-center text-ink-2"
+            className="hit relative -mr-1.5 grid size-8 shrink-0 place-items-center text-ink-2"
           >
             <FunnelSimple size={18} weight={filtered ? "fill" : "regular"} />
             {filtered ? <span className="absolute right-0.5 top-1 size-[7px] rounded-full bg-ink ring-2 ring-sunk" /> : null}

@@ -18,6 +18,7 @@ async function transcribe(mp3: Buffer, language: string): Promise<Heard[]> {
   // Inline audio is limited to about a minute, so long paragraphs go in pieces.
   for (const piece of splitMp3(mp3, 50)) {
     const res = await fetch(ENDPOINT + google.query, {
+      signal: AbortSignal.timeout(45_000),
       method: "POST",
       headers: google.headers,
       body: JSON.stringify({

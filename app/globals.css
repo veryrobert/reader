@@ -9,8 +9,8 @@
   --sunk: #eeece7;
   --seg: #ffffff;
   --ink: #171615;
-  --ink-2: #5f5b55;
-  --ink-3: #9a958e;
+  --ink-2: #514d48;
+  --ink-3: #6f6c67; /* 4.8:1 on bg: WCAG AA for small text */
   --line: rgb(23 22 21 / 0.08);
   --pill: #171615;
   --pill-ink: #f6f5f1;
@@ -32,7 +32,7 @@
     --seg: #3a3936;
     --ink: #eeece7;
     --ink-2: #a8a49d;
-    --ink-3: #6e6a64;
+    --ink-3: #817e78;
     --line: rgb(238 236 231 / 0.09);
     --pill: #eeece7;
     --pill-ink: #0f0f0e;
@@ -54,7 +54,7 @@
   --seg: #3a3936;
   --ink: #eeece7;
   --ink-2: #a8a49d;
-  --ink-3: #6e6a64;
+  --ink-3: #817e78;
   --line: rgb(238 236 231 / 0.09);
   --pill: #eeece7;
   --pill-ink: #0f0f0e;
@@ -74,8 +74,8 @@
   --sunk: #e9dfca;
   --seg: #faf5ea;
   --ink: #3a2e22;
-  --ink-2: #6e5d4a;
-  --ink-3: #a08f78;
+  --ink-2: #554737;
+  --ink-3: #756653;
   --line: rgb(58 46 34 / 0.1);
   --pill: #3a2e22;
   --pill-ink: #f3ebdb;

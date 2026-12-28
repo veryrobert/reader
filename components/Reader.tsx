@@ -854,7 +854,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <button
               onClick={() => setListOpen(true)}
               aria-label="Highlights"
-              className="relative grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+              className="hit relative grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
               <Highlighter size={18} />
               {highlights.length ? (
@@ -867,7 +867,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               onClick={() => setMenu((m) => !m)}
               aria-label="More"
               aria-expanded={menu}
-              className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+              className="hit grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
             >
               <DotsThree size={20} />
             </button>
@@ -1461,7 +1461,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               aria-label="Speed read"
               title="Speed read"
               onClick={openSpeed}
-              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
+              className="hit pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
               <Gauge size={18} className="-translate-y-px" /* the dial is heavy at the bottom: up to look centred */ />
             </button>
@@ -2021,6 +2021,7 @@ const BlockView = memo(function BlockView({
       return (
         <pre
           ref={ref}
+          tabIndex={0} // a wide block scrolls sideways: reachable from the keyboard too
           onClick={onTap}
           style={block.comment ? { marginLeft: block.comment.depth * 12 + (block.comment.depth ? 12 : 0) } : undefined}
           className={`${common} ${block.comment ? "my-3" : "my-6"} overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}

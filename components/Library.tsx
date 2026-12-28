@@ -212,7 +212,7 @@ const Library = memo(
           <button
             onClick={onSettings}
             aria-label="Settings"
-            className="-mr-2 grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
+            className="hit -mr-2 grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
           >
             <SlidersHorizontal size={20} />
           </button>

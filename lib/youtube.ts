@@ -19,6 +19,7 @@ export async function youTubeArticle(url: string): Promise<Article | null> {
 
   const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watch)}&format=json`, {
     headers: { "user-agent": UA },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "That video can’t be embedded." : "Couldn’t find that video.");
   const info = (await res.json()) as { title?: string; author_name?: string; author_url?: string; thumbnail_url?: string };
@@ -35,7 +36,7 @@ export async function youTubeArticle(url: string): Promise<Article | null> {
   }
   if (!description) {
     try {
-      const html = await fetch(watch, { headers: { "user-agent": UA, "accept-language": "en" } }).then((r) => r.text());
+      const html = await fetch(watch, { headers: { "user-agent": UA, "accept-language": "en" }, signal: AbortSignal.timeout(10_000) }).then((r) => r.text());
       const raw = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/)?.[1];
       if (raw) description = JSON.parse(`"${raw}"`) as string;
     } catch {}

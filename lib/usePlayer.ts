@@ -166,7 +166,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       urls.current.set(key, p);
     }
     if (!p) {
-      p = fetch(ttsPath(a.id, i, s)).then(async (r) => {
+      p = fetch(ttsPath(a.id, i, s), { signal: AbortSignal.timeout(50_000) }).then(async (r) => {
         const json = await r.json().catch(() => ({}));
         if (!r.ok || !json.url) throw new Error(json.error || "Couldn’t load the audio.");
         return json.url as string;
@@ -678,7 +678,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     }
     const q = new URLSearchParams({ sample: "1", provider: s.provider, voice: s.voice });
     if (s.provider === "gemini") q.set("style", s.style);
-    const res = await fetch(`/api/tts?${q}`);
+    const res = await fetch(`/api/tts?${q}`, { signal: AbortSignal.timeout(50_000) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.url) throw new Error(json.error || "Couldn’t load the sample");
     // A later tap on another voice wins.
