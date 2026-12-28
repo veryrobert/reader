@@ -11,6 +11,7 @@ type Props = {
   player: PlayerState;
   settings: VoiceSettings;
   onSpeed: (speed: number) => void;
+  raised?: boolean; // over an open article: above its reading bar rather than the tabs
   hidden?: boolean; // an episode or a video started after it, and has the bottom of the screen
 };
 
@@ -19,6 +20,7 @@ export default function Player({
   settings,
   onSpeed,
   hidden = false,
+  raised = false,
 }: Props) {
   const { status } = player;
   const active = player.article && status !== "idle" ? player.article : null;
@@ -48,7 +50,7 @@ export default function Player({
   };
 
   return (
-    <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)] z-40 flex justify-center px-3">
+    <div className={`chrome pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${raised ? "bottom-[calc(max(env(safe-area-inset-bottom),8px)+132px)]" : "bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)]"}`}>
       <AnimatePresence mode="popLayout">
         {visible ? (
           <motion.div

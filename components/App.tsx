@@ -740,6 +740,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         hidden={lastPlayed === "video" || (lastPlayed === "voice" && Boolean(player.article && player.status !== "idle"))}
         openId={openId}
         onOpen={(id) => openArticle(id)}
+        raised={Boolean(openId)}
       />
 
       <Player
@@ -748,6 +749,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         hidden={lastPlayed !== "voice" || Boolean(openId && openId === player.article?.id)}
         settings={settings}
         onSpeed={(speed) => updateSettings({ speed })}
+        raised={Boolean(openId)}
       />
 
       <VoiceSheet

@@ -11,7 +11,9 @@ export default function EpisodeBar({
   hidden,
   openId,
   onOpen,
+  raised = false,
 }: {
+  raised?: boolean; // over an open article: above its reading bar rather than the tabs
   hidden: boolean;
   openId: string | null;
   onOpen: (articleId: string) => void;
@@ -21,7 +23,7 @@ export default function EpisodeBar({
   // Not over its own article, which has the full player.
   const show = Boolean(info) && !hidden && !(openId && openId === info?.articleId);
   return (
-    <div className="chrome pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)] z-40 flex justify-center px-3">
+    <div className={`chrome pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${raised ? "bottom-[calc(max(env(safe-area-inset-bottom),8px)+132px)]" : "bottom-[calc(max(env(safe-area-inset-bottom),8px)+62px)]"}`}>
       <AnimatePresence>
         {show && info ? (
           <motion.div

@@ -41,7 +41,7 @@ describe("bookSections", () => {
   });
 });
 
-import { chapterNumber, recordingChapterFor } from "@/lib/chapters";
+import { chapterNumber, recordingChapterFor, shortChapter } from "@/lib/chapters";
 describe("recording chapters follow the reading", () => {
   it("reads chapter numbers in any form", () => {
     expect(chapterNumber("CHAPTER III")).toBe(3);
@@ -71,5 +71,15 @@ describe("book sections", () => {
   it("a title split over two headings is left out", () => {
     const s = bookSections([head("OEDIPUS"), head("KING OF THEBES"), head("PREFACE"), para(400), head("Chapter I"), para(400)], { title: "Oedipus King of Thebes" });
     expect(s[0].title).toBe("Preface");
+  });
+});
+
+describe("shortChapter", () => {
+  it("names the chapter, not the part it's in", () => {
+    expect(shortChapter("Book the First—Recalled to Life · Chapter I. The Period", 0)).toBe("Chapter 1");
+    expect(shortChapter("Chapter III", 2)).toBe("Chapter 3");
+    expect(shortChapter("Act II", 1)).toBe("Act 2");
+    expect(shortChapter("Preface", 0)).toBe("Preface");
+    expect(shortChapter(undefined, 4)).toBe("Part 5");
   });
 });

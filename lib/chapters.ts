@@ -194,3 +194,15 @@ export function recordingChapterFor(section: number, sectionTitles: string[], re
   if (sectionTitles.length === recordingTitles.length) return Math.min(section, recordingTitles.length - 1);
   return Math.min(recordingTitles.length - 1, Math.round((section / Math.max(1, sectionTitles.length)) * recordingTitles.length));
 }
+
+/** A chapter named as briefly as it can be: "Chapter 3" from "Chapter III · The Prison-Door", else its own title. */
+export function shortChapter(title: string | undefined, index: number) {
+  // The most specific part first: "Book the First · Chapter I. The Period" is Chapter 1.
+  const parts = (title ?? "").split(" · ").reverse();
+  for (const part of parts) {
+    const n = chapterNumber(part);
+    const word = part.match(/^(chapter|stave|act|book|part|letter|scene)\b/i)?.[1];
+    if (n !== undefined && word) return `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${n}`;
+  }
+  return parts[0] || `Part ${index + 1}`;
+}

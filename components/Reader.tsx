@@ -2,7 +2,7 @@
 
 import Img from "./Img";
 import { mergeHighlights } from "@/lib/highlights";
-import { chapterNumber, recordingChapterFor } from "@/lib/chapters";
+import { recordingChapterFor, shortChapter } from "@/lib/chapters";
 import {
   forwardRef,
   memo,
@@ -86,14 +86,6 @@ function takeSwipeDirection() {
   const d = swipeDirection;
   swipeDirection = 0;
   return d;
-}
-
-/** A chapter named as briefly as it can be: "Chapter 3" from "Chapter III · The Prison-Door", else its own title. */
-function shortChapter(title: string | undefined, index: number) {
-  const n = title ? chapterNumber(title) : undefined;
-  const word = title?.match(/^(chapter|stave|act|book|part|letter)\b/i)?.[1];
-  if (n !== undefined && word) return `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${n}`;
-  return title?.split(" · ")[0] || `Part ${index + 1}`;
 }
 
 const newId = () => Math.random().toString(36).slice(2, 10);
