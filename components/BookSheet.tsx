@@ -131,8 +131,9 @@ export default function BookSheet({
               {busy === "listen" ? <CircleNotch size={18} className="animate-spin" /> : <Headphones size={18} />}
               Listen
             </button>
+          </div>
 
-          <div className="mt-6 min-h-[88px] text-left">
+          <div className="mt-6 min-h-[88px] w-full text-left">
             {info ? (
               <>
                 {info.description ? <p className="text-[15px] leading-relaxed text-ink-2">{info.description}</p> : null}
@@ -151,8 +152,6 @@ export default function BookSheet({
                 <div className="h-3 w-[70%] rounded-full bg-ink/[0.06]" />
               </div>
             )}
-          </div>
-
           </div>
         </div>
       ) : null}

@@ -49,7 +49,7 @@ export default function EpisodePlayer({
   chapters?: { src: string; title: string; duration?: number }[]; // a recorded book: plays on to the next chapter
   chapter?: number;
   label?: string; // shown under the artwork in place of the show's name
-  art?: React.ReactNode; // shown in place of the image (a book's cover)
+  art?: React.ReactNode; // shown in place of the image (a book's cover); null for none
 }) {
   const ep = useEpisode();
   const mine = ep.info?.src === src;
@@ -81,7 +81,7 @@ export default function EpisodePlayer({
     <div className={`rounded-2xl bg-ink/[0.035] p-3 ${inArticle ? "mt-8" : ""}`}>
       {/* The show's artwork, whole and square, with the same margin on every side. Only the artwork grows
           from the queue's thumbnail; the controls round it just appear. */}
-      {art ? (
+      {art === null ? null : art ? (
         <motion.div layoutId={inArticle ? `image-${id}` : undefined} className="mx-auto mt-3 w-[52%]">
           {art}
         </motion.div>
@@ -93,7 +93,7 @@ export default function EpisodePlayer({
           <Img layout src={image} alt="" loading="eager" className="size-full object-cover" />
         </motion.div>
       ) : null}
-      <p className={`truncate text-center text-[13px] text-ink-3 ${image || art ? "mt-4" : ""}`}>{label ?? show}</p>
+      <p className={`truncate text-center text-[13px] text-ink-3 ${art || (image && art !== null) ? "mt-4" : ""}`}>{label ?? show}</p>
 
       <div
         ref={bar}

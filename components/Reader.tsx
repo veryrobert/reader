@@ -1,9 +1,34 @@
 "use client";
 
 import Img from "./Img";
-import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Archive, ArrowUpRight, CaretLeft, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Trash, TrayArrowUp } from "@phosphor-icons/react";
+import {
+  Archive,
+  ArrowUpRight,
+  CaretLeft,
+  CheckCircle,
+  DotsThree,
+  DownloadSimple,
+  Export,
+  FilePdf,
+  Gauge,
+  Highlighter,
+  Pause,
+  Play,
+  Plus,
+  TextAa,
+  Trash,
+  TrayArrowUp,
+} from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
@@ -12,7 +37,14 @@ import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
 import BookCover from "./BookCover";
-import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
+import type {
+  Article,
+  ArticleMeta,
+  ArticleState,
+  Block,
+  Highlight,
+  Link,
+} from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
 import { sameImage } from "@/lib/urls";
@@ -41,7 +73,13 @@ type Props = {
   demo?: boolean;
 };
 
-type Range = { start: number; end: number; id: string; note?: string; color?: string };
+type Range = {
+  start: number;
+  end: number;
+  id: string;
+  note?: string;
+  color?: string;
+};
 
 const COLOR_KEY = "reader:hl-color";
 const NO_RANGES: Range[] = [];
@@ -60,7 +98,18 @@ function takeSwipeDirection() {
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "long", year: "numeric" });
+/** A book's length for its byline: its recording, else its reading time, in hours past ninety minutes. */
+const bookTime = (a: ArticleMeta) => {
+  const min = a.duration ? a.duration / 60 : a.minutes;
+  if (!min) return "";
+  return min < 90 ? `${Math.round(min)} min` : `${Math.round(min / 60)} hours`;
+};
+
+const dateFmt = new Intl.DateTimeFormat("en-IE", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   {
@@ -90,11 +139,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const following = useRef(0);
   const blockRefs = useRef<(HTMLElement | null)[]>([]);
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const [selection, setSelection] = useState<{ x: number; y: number } | null>(null);
+  const [selection, setSelection] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(null);
+  const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(
+    null,
+  );
   const swiping = useRef(false);
 
   useScrollChrome();
@@ -115,7 +168,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const openSpeed = () => {
     if (active >= 0) return setSpeed({ block: active, resume: false });
     // Otherwise where the speed reader was left, or failing that the first paragraph on screen.
-    const i = blockRefs.current.findIndex((el) => el && el.getBoundingClientRect().bottom > 80);
+    const i = blockRefs.current.findIndex(
+      (el) => el && el.getBoundingClientRect().bottom > 80,
+    );
     setSpeed({ block: Math.max(0, i), resume: true });
   };
   const highlights = articleState?.highlights ?? [];
@@ -126,9 +181,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const onChange = () => {
       const sel = window.getSelection();
       const body = bodyRef.current;
-      if (!sel || sel.isCollapsed || !sel.rangeCount || !body) return setSelection(null);
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !body)
+        return setSelection(null);
       const range = sel.getRangeAt(0);
-      if (!body.contains(range.commonAncestorContainer)) return setSelection(null);
+      if (!body.contains(range.commonAncestorContainer))
+        return setSelection(null);
       const rect = range.getBoundingClientRect();
       setSelection({ x: rect.left + rect.width / 2, y: rect.bottom });
     };
@@ -136,40 +193,65 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     return () => document.removeEventListener("selectionchange", onChange);
   }, []);
 
-  const saveSelection = useCallback((color: HlColor) => {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !article) return;
-    const range = sel.getRangeAt(0);
-    const added: Highlight[] = [];
-    article.blocks.forEach((b, i) => {
-      const el = blockRefs.current[i];
-      if (!el || b.type === "img" || b.type === "pre" || !range.intersectsNode(el)) return;
-      const offset = (node: Node, off: number) => {
-        const r = document.createRange();
-        r.setStart(el, 0);
-        r.setEnd(node, off);
-        return r.toString().length;
-      };
-      let start = el.contains(range.startContainer) ? offset(range.startContainer, range.startOffset) : 0;
-      let end = el.contains(range.endContainer) ? offset(range.endContainer, range.endOffset) : b.text.length;
-      // Snap to whole words.
-      while (start > 0 && /\S/.test(b.text[start - 1])) start--;
-      while (end < b.text.length && /\S/.test(b.text[end])) end++;
-      const text = b.text.slice(start, end).trim();
-      if (text) added.push({ id: newId(), block: i, start, end, text, color, createdAt: new Date().toISOString() });
-    });
-    sel.removeAllRanges();
-    setSelection(null);
-    setLastColor(color);
-    try {
-      localStorage.setItem(COLOR_KEY, color);
-    } catch {}
-    if (added.length) onHighlights(article.id, [...highlights, ...added]);
-  }, [article, highlights, onHighlights]);
+  const saveSelection = useCallback(
+    (color: HlColor) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !article) return;
+      const range = sel.getRangeAt(0);
+      const added: Highlight[] = [];
+      article.blocks.forEach((b, i) => {
+        const el = blockRefs.current[i];
+        if (
+          !el ||
+          b.type === "img" ||
+          b.type === "pre" ||
+          !range.intersectsNode(el)
+        )
+          return;
+        const offset = (node: Node, off: number) => {
+          const r = document.createRange();
+          r.setStart(el, 0);
+          r.setEnd(node, off);
+          return r.toString().length;
+        };
+        let start = el.contains(range.startContainer)
+          ? offset(range.startContainer, range.startOffset)
+          : 0;
+        let end = el.contains(range.endContainer)
+          ? offset(range.endContainer, range.endOffset)
+          : b.text.length;
+        // Snap to whole words.
+        while (start > 0 && /\S/.test(b.text[start - 1])) start--;
+        while (end < b.text.length && /\S/.test(b.text[end])) end++;
+        const text = b.text.slice(start, end).trim();
+        if (text)
+          added.push({
+            id: newId(),
+            block: i,
+            start,
+            end,
+            text,
+            color,
+            createdAt: new Date().toISOString(),
+          });
+      });
+      sel.removeAllRanges();
+      setSelection(null);
+      setLastColor(color);
+      try {
+        localStorage.setItem(COLOR_KEY, color);
+      } catch {}
+      if (added.length) onHighlights(article.id, [...highlights, ...added]);
+    },
+    [article, highlights, onHighlights],
+  );
 
   const updateHighlight = (id: string, patch: Partial<Highlight> | null) => {
     if (!info) return;
-    const next = patch === null ? highlights.filter((h) => h.id !== id) : highlights.map((h) => (h.id === id ? { ...h, ...patch } : h));
+    const next =
+      patch === null
+        ? highlights.filter((h) => h.id !== id)
+        : highlights.map((h) => (h.id === id ? { ...h, ...patch } : h));
     onHighlights(info.id, next);
   };
 
@@ -180,7 +262,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const map = new Map<number, Range[]>();
     for (const h of highlights) {
       const list = map.get(h.block) ?? [];
-      list.push({ start: h.start, end: h.end, id: h.id, note: h.note, color: h.color });
+      list.push({
+        start: h.start,
+        end: h.end,
+        id: h.id,
+        note: h.note,
+        color: h.color,
+      });
       map.set(h.block, list);
     }
     return map;
@@ -189,11 +277,22 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const [fetchedLinks, setFetchedLinks] = useState<Record<number, Link[]>>({});
   useEffect(() => {
     setFetchedLinks({});
-    if (!article || demo || article.video || article.audio || !article.url.startsWith("http") || article.blocks.some((b) => b.links)) return;
+    if (
+      !article ||
+      demo ||
+      article.video ||
+      article.audio ||
+      !article.url.startsWith("http") ||
+      article.blocks.some((b) => b.links)
+    )
+      return;
     let gone = false;
     fetch(`/api/articles/${article.id}/links`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { links?: Record<number, Link[]> } | null) => !gone && j?.links && setFetchedLinks(j.links))
+      .then(
+        (j: { links?: Record<number, Link[]> } | null) =>
+          !gone && j?.links && setFetchedLinks(j.links),
+      )
       .catch(() => {});
     return () => {
       gone = true;
@@ -201,7 +300,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, [article, demo]);
   // Saved links, plus addresses written out in the text, made tappable.
   const linksByBlock = useMemo(
-    () => (article?.blocks ?? []).map((b, i) => withUrlLinks(b.text, b.links ?? fetchedLinks[i])),
+    () =>
+      (article?.blocks ?? []).map((b, i) =>
+        withUrlLinks(b.text, b.links ?? fetchedLinks[i]),
+      ),
     [article, fetchedLinks],
   );
 
@@ -221,11 +323,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     if (!double) return;
     const { article: a, player: p, keep, media: m } = live.current;
     if (m) return; // show notes aren't read aloud
-    if (keep) keep(i); // a preview is kept before it's read aloud
+    if (keep)
+      keep(i); // a preview is kept before it's read aloud
     else if (a) p.listen(a, i);
   }, []);
 
-  const isLive = Boolean(article && player.article?.id === article.id && player.status !== "idle");
+  const isLive = Boolean(
+    article && player.article?.id === article.id && player.status !== "idle",
+  );
   const active = isLive ? player.index : -1;
 
   // Follow along unless you've scrolled in the last few seconds.
@@ -262,24 +367,35 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     return () => clearTimeout(t);
   }, [confirm]);
 
-  const liveThis = Boolean(article && player.article?.id === article.id && player.status !== "idle");
-  const playingThis = liveThis && (player.status === "playing" || player.status === "loading");
+  const liveThis = Boolean(
+    article && player.article?.id === article.id && player.status !== "idle",
+  );
+  const playingThis =
+    liveThis && (player.status === "playing" || player.status === "loading");
 
   const share = async () => {
     if (!info) return;
     try {
-      if (!info.url) return navigator.share?.({ title: info.title, text: info.title });
-      if (navigator.share) return await navigator.share({ title: info.title, url: info.url });
+      if (!info.url)
+        return navigator.share?.({ title: info.title, text: info.title });
+      if (navigator.share)
+        return await navigator.share({ title: info.title, url: info.url });
       await navigator.clipboard.writeText(info.url);
       setShared(true);
       setTimeout(() => setShared(false), 1600);
     } catch {}
   };
 
-  const swipe = useSwipe(!selection && speed === null && !onKeep, onSwipe, swiping);
+  const swipe = useSwipe(
+    !selection && speed === null && !onKeep,
+    onSwipe,
+    swiping,
+  );
 
   if (!info) return <div ref={ref} />;
 
+  const book =
+    info.domain === "gutenberg.org" || info.domain === "librivox.org";
   const byline = [
     info.author,
     info.published && !Number.isNaN(Date.parse(info.published))
@@ -293,7 +409,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       ref={ref}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.4, 0, 0.2, 1] } }}
+      exit={{
+        opacity: 0,
+        transition: { duration: 0.32, ease: [0.4, 0, 0.2, 1] },
+      }}
       className="pb-48"
     >
       <nav className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
@@ -333,7 +452,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       <AnimatePresence>
         {menu ? (
           <>
-            <div key="menu-scrim" className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
+            <div
+              key="menu-scrim"
+              className="fixed inset-0 z-30"
+              onClick={() => setMenu(false)}
+            />
             <motion.div
               key="menu"
               initial={{ opacity: 0, scale: 0.95, y: -6 }}
@@ -345,11 +468,25 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               {/* Saving for offline makes the voice's audio; a podcast or video has none to save. */}
               {article && !demo && !info.audio && !info.video ? (
                 <MenuItem
-                  icon={download ? null : downloaded ? <CheckCircle size={17} /> : <DownloadSimple size={17} />}
-                  onClick={() => !download && !downloaded && onDownload(article)}
-                  hint={download ? `${download.done}/${download.total}` : undefined}
+                  icon={
+                    download ? null : downloaded ? (
+                      <CheckCircle size={17} />
+                    ) : (
+                      <DownloadSimple size={17} />
+                    )
+                  }
+                  onClick={() =>
+                    !download && !downloaded && onDownload(article)
+                  }
+                  hint={
+                    download ? `${download.done}/${download.total}` : undefined
+                  }
                 >
-                  {downloaded ? "Saved for offline" : download ? "Saving for offline" : "Save for offline"}
+                  {downloaded
+                    ? "Saved for offline"
+                    : download
+                      ? "Saving for offline"
+                      : "Save for offline"}
                 </MenuItem>
               ) : null}
               {demo || !info.url ? null : (
@@ -385,27 +522,67 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         // article isn't measured on every render the way a draggable element is).
         {...swipe}
         initial={{ x: enterFrom * 48, opacity: enterFrom ? 0 : 1 }}
-        animate={{ x: 0, opacity: 1, transition: { type: "spring", bounce: 0, duration: 0.7 } }}
+        animate={{
+          x: 0,
+          opacity: 1,
+          transition: { type: "spring", bounce: 0, duration: 0.7 },
+        }}
       >
-        <header className="pt-8">
-          <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
-            {usesCoverArt(info) ? <FilePdf size={16} weight="fill" className="shrink-0" /> : <Favicon src={info.favicon} className="size-4 rounded-[3px]" />}
-            {info.site}
-          </p>
-          <motion.h1
-            layoutId={`title-${info.id}`}
-            className="title-serif mt-3 text-[34px] leading-[1.1] sm:text-[44px]"
-          >
-            {info.title}
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 0.15, duration: 0.6, ease: [0.22, 1, 0.36, 1] } }}
-            className="mt-4 text-[14px] text-ink-2"
-          >
-            {byline.join(" · ")}
-          </motion.p>
-        </header>
+        {book ? (
+          <header className="pt-8 text-center">
+            <motion.div
+              layoutId={`image-${info.id}`}
+              className="mx-auto w-[46%] max-w-[210px]"
+            >
+              <BookCover
+                title={info.title}
+                author={info.author ?? ""}
+                image={info.image}
+              />
+            </motion.div>
+            <motion.h1
+              layoutId={`title-${info.id}`}
+              className="title-serif mt-6 text-[30px] leading-[1.12] sm:text-[38px]"
+            >
+              {info.title}
+            </motion.h1>
+            <p className="mt-2 text-[14px] text-ink-2">
+              {[info.author, bookTime(info)].filter(Boolean).join(" · ")}
+            </p>
+          </header>
+        ) : (
+          <header className="pt-8">
+            <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
+              {usesCoverArt(info) ? (
+                <FilePdf size={16} weight="fill" className="shrink-0" />
+              ) : (
+                <Favicon src={info.favicon} className="size-4 rounded-[3px]" />
+              )}
+              {info.site}
+            </p>
+            <motion.h1
+              layoutId={`title-${info.id}`}
+              className="title-serif mt-3 text-[34px] leading-[1.1] sm:text-[44px]"
+            >
+              {info.title}
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 6 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                transition: {
+                  delay: 0.15,
+                  duration: 0.6,
+                  ease: [0.22, 1, 0.36, 1],
+                },
+              }}
+              className="mt-4 text-[14px] text-ink-2"
+            >
+              {byline.join(" · ")}
+            </motion.p>
+          </header>
+        )}
 
         {info.chapters?.length ? (
           <Audiobook info={info} state={articleState} />
@@ -421,29 +598,52 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             start={articleState?.at}
           />
         ) : info.video ? (
-          <VideoFrame id={info.id} video={info.video} image={info.image} title={info.title} onPlay={() => window.dispatchEvent(new CustomEvent("reader:media-play", { detail: "video" }))} />
+          <VideoFrame
+            id={info.id}
+            video={info.video}
+            image={info.image}
+            title={info.title}
+            onPlay={() =>
+              window.dispatchEvent(
+                new CustomEvent("reader:media-play", { detail: "video" }),
+              )
+            }
+          />
         ) : usesCoverArt(info) ? (
-          <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">
+          <motion.div
+            layoutId={`image-${info.id}`}
+            className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl"
+          >
             <CoverArt seed={info.id} />
           </motion.div>
-        ) : info.image && info.domain === "gutenberg.org" ? (
-          <motion.div layoutId={`image-${info.id}`} className="mx-auto mt-8 w-[46%] max-w-[240px]">
-            <BookCover title={info.title} author={info.author ?? ""} image={info.image} />
-          </motion.div>
-        ) : info.image ? (
+        ) : book ? null : info.image ? (
           <motion.div
             layoutId={`image-${info.id}`}
             className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <Img layout src={info.image} alt="" loading="eager" className="size-full object-cover" />
+            <Img
+              layout
+              src={info.image}
+              alt=""
+              loading="eager"
+              className="size-full object-cover"
+            />
           </motion.div>
         ) : null}
 
         <motion.div
           ref={bodyRef}
           initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0, transition: { delay: 0.22, duration: 0.8, ease: [0.22, 1, 0.36, 1] } }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            transition: {
+              delay: 0.22,
+              duration: 0.8,
+              ease: [0.22, 1, 0.36, 1],
+            },
+          }}
           className="prose-read mt-10 touch-manipulation leading-[1.68]"
         >
           {article ? (
@@ -479,22 +679,30 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             transition={{ duration: 0.15 }}
             onMouseDown={(e) => e.preventDefault()}
             style={{
-              left: Math.min(Math.max(selection.x, 130), window.innerWidth - 130),
+              left: Math.min(
+                Math.max(selection.x, 130),
+                window.innerWidth - 130,
+              ),
               top: Math.min(selection.y + 12, window.innerHeight - 170),
             }}
             className="fixed z-30 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
           >
             <Highlighter size={15} className="mx-1.5 text-pill-ink-2" />
-            {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map((c) => (
-              <button
-                key={c}
-                onClick={() => saveSelection(c)}
-                aria-label={`Highlight ${c}`}
-                className="grid size-8 place-items-center rounded-full"
-              >
-                <span className="size-[22px] rounded-full ring-2 ring-pill-ink/15" style={{ background: hlEdge(c) }} />
-              </button>
-            ))}
+            {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map(
+              (c) => (
+                <button
+                  key={c}
+                  onClick={() => saveSelection(c)}
+                  aria-label={`Highlight ${c}`}
+                  className="grid size-8 place-items-center rounded-full"
+                >
+                  <span
+                    className="size-[22px] rounded-full ring-2 ring-pill-ink/15"
+                    style={{ background: hlEdge(c) }}
+                  />
+                </button>
+              ),
+            )}
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -516,7 +724,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   else player.listen(article, startFor(article));
                 }}
               >
-                {playingThis ? <Pause size={22} weight="fill" /> : <Play size={22} weight="fill" />}
+                {playingThis ? (
+                  <Pause size={22} weight="fill" />
+                ) : (
+                  <Play size={22} weight="fill" />
+                )}
               </ToolButton>
               <ToolButton label="Speed read" onClick={openSpeed}>
                 <Gauge size={22} />
@@ -531,7 +743,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               <Plus size={22} />
             </ToolButton>
           ) : (
-            <ToolButton label={archived ? "Unarchive" : "Archive"} onClick={() => onArchive(info.id)}>
+            <ToolButton
+              label={archived ? "Unarchive" : "Archive"}
+              onClick={() => onArchive(info.id)}
+            >
               {archived ? <TrayArrowUp size={22} /> : <Archive size={22} />}
             </ToolButton>
           )}
@@ -551,18 +766,26 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               // Listening picks up from where the speed reader stopped.
               if (!liveThis && article) onPosition(article.id, block);
               lastScroll.current = 0;
-              requestAnimationFrame(() => blockRefs.current[block]?.scrollIntoView({ block: "center" }));
+              requestAnimationFrame(() =>
+                blockRefs.current[block]?.scrollIntoView({ block: "center" }),
+              );
             }}
           />
         ) : null}
       </AnimatePresence>
 
-      <Sheet open={Boolean(editingHighlight)} onClose={() => setEditing(null)} title="Highlight">
+      <Sheet
+        open={Boolean(editingHighlight)}
+        onClose={() => setEditing(null)}
+        title="Highlight"
+      >
         {editingHighlight ? (
           <NoteEditor
             key={editingHighlight.id}
             highlight={editingHighlight}
-            onSave={(note) => updateHighlight(editingHighlight.id, { note: note || undefined })}
+            onSave={(note) =>
+              updateHighlight(editingHighlight.id, { note: note || undefined })
+            }
             onColor={(color) => updateHighlight(editingHighlight.id, { color })}
             onRemove={() => {
               updateHighlight(editingHighlight.id, null);
@@ -572,7 +795,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : null}
       </Sheet>
 
-      <Sheet open={listOpen} onClose={() => setListOpen(false)} title="Highlights">
+      <Sheet
+        open={listOpen}
+        onClose={() => setListOpen(false)}
+        title="Highlights"
+      >
         {highlights.length ? (
           <>
             <ul className="mt-2 space-y-5">
@@ -583,14 +810,28 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                     <button
                       onClick={() => {
                         setListOpen(false);
-                        setTimeout(() => blockRefs.current[h.block]?.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
+                        setTimeout(
+                          () =>
+                            blockRefs.current[h.block]?.scrollIntoView({
+                              block: "center",
+                              behavior: "smooth",
+                            }),
+                          250,
+                        );
                       }}
                       className="w-full text-left"
                     >
-                      <p className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed" style={{ borderColor: hlEdge(h.color) }}>
+                      <p
+                        className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed"
+                        style={{ borderColor: hlEdge(h.color) }}
+                      >
                         {h.text}
                       </p>
-                      {h.note ? <p className="mt-1.5 pl-3.5 text-[14px] text-ink-2">{h.note}</p> : null}
+                      {h.note ? (
+                        <p className="mt-1.5 pl-3.5 text-[14px] text-ink-2">
+                          {h.note}
+                        </p>
+                      ) : null}
                     </button>
                   </li>
                 ))}
@@ -598,7 +839,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <div className="mt-8 flex gap-2">
               <button
                 onClick={async () => {
-                  await navigator.clipboard.writeText(highlightsMarkdown(info, highlights));
+                  await navigator.clipboard.writeText(
+                    highlightsMarkdown(info, highlights),
+                  );
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1600);
                 }}
@@ -619,7 +862,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </>
         ) : (
           <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-            Select any text in the article, then tap Highlight. Tap a highlight to add a note.
+            Select any text in the article, then tap Highlight. Tap a highlight
+            to add a note.
           </p>
         )}
       </Sheet>
@@ -642,7 +886,10 @@ function NoteEditor({
   const current = (highlight.color ?? "yellow") as HlColor;
   return (
     <div className="mt-2">
-      <p className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed" style={{ borderColor: hlEdge(highlight.color) }}>
+      <p
+        className="prose-serif border-l-[3px] pl-3 text-[16px] leading-relaxed"
+        style={{ borderColor: hlEdge(highlight.color) }}
+      >
         {highlight.text}
       </p>
       <div className="mt-4 flex gap-2">
@@ -654,7 +901,10 @@ function NoteEditor({
             aria-pressed={c === current}
             className={`grid size-9 place-items-center rounded-full ring-2 transition-shadow ${c === current ? "ring-ink" : "ring-transparent"}`}
           >
-            <span className="size-6 rounded-full" style={{ background: hlEdge(c) }} />
+            <span
+              className="size-6 rounded-full"
+              style={{ background: hlEdge(c) }}
+            />
           </button>
         ))}
       </div>
@@ -666,7 +916,10 @@ function NoteEditor({
         rows={3}
         className="mt-4 w-full resize-none rounded-2xl bg-sunk px-4 py-3 text-[16px] leading-relaxed outline-none ring-line placeholder:text-ink-3 focus:ring-1 sm:text-[14px]"
       />
-      <button onClick={onRemove} className="mt-3 text-[14px] text-ink-2 underline decoration-ink/20 underline-offset-4">
+      <button
+        onClick={onRemove}
+        className="mt-3 text-[14px] text-ink-2 underline decoration-ink/20 underline-offset-4"
+      >
         Remove highlight
       </button>
     </div>
@@ -701,8 +954,10 @@ function Words({
 }) {
   const tokens = useMemo(() => tokenize(text), [text]);
   if (word < 0 && !ranges.length && !links.length) return <>{text}</>;
-  const rangeAt = (start: number, len: number) => ranges.find((r) => start < r.end && start + len > r.start);
-  const linkAt = (start: number, len: number) => links.find((l) => start < l.end && start + len > l.start);
+  const rangeAt = (start: number, len: number) =>
+    ranges.find((r) => start < r.end && start + len > r.start);
+  const linkAt = (start: number, len: number) =>
+    links.find((l) => start < l.end && start + len > l.start);
   const open = (href: string) => (e: React.MouseEvent) => {
     if (!window.getSelection()?.isCollapsed) return;
     e.stopPropagation(); // a link tap shouldn't start the voice
@@ -711,7 +966,14 @@ function Words({
   // A paragraph that isn't being read only needs splitting where a highlight or link starts or ends,
   // not into a span per word: far fewer elements on the page.
   if (word < 0) {
-    const cuts = [...new Set([0, text.length, ...ranges.flatMap((r) => [r.start, r.end]), ...links.flatMap((l) => [l.start, l.end])])]
+    const cuts = [
+      ...new Set([
+        0,
+        text.length,
+        ...ranges.flatMap((r) => [r.start, r.end]),
+        ...links.flatMap((l) => [l.start, l.end]),
+      ]),
+    ]
       .filter((n) => n >= 0 && n <= text.length)
       .sort((a, b) => a - b);
     return (
@@ -737,7 +999,14 @@ function Words({
                     ? open(link.href)
                     : undefined
               }
-              style={r ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
+              style={
+                r
+                  ? {
+                      background: hlWash(r.color),
+                      textDecorationColor: r.note ? hlEdge(r.color) : undefined,
+                    }
+                  : undefined
+              }
               className={`cursor-pointer ${
                 r?.note
                   ? "underline decoration-2 underline-offset-[5px]"
@@ -764,14 +1033,22 @@ function Words({
           const a = prev && rangeAt(prev.start, prev.text.length);
           const b = next && rangeAt(next.start, next.text.length);
           r = a && b && a.id === b.id ? a : undefined;
-          const gapLink = prev && next && linkAt(prev.start, prev.text.length) === linkAt(next.start, next.text.length)
-            ? linkAt(prev.start, prev.text.length)
-            : undefined;
+          const gapLink =
+            prev &&
+            next &&
+            linkAt(prev.start, prev.text.length) ===
+              linkAt(next.start, next.text.length)
+              ? linkAt(prev.start, prev.text.length)
+              : undefined;
           return r || gapLink ? (
             <span
               key={k}
               style={r ? { background: hlWash(r.color) } : undefined}
-              className={gapLink ? "underline decoration-ink/30 decoration-1 underline-offset-[5px]" : ""}
+              className={
+                gapLink
+                  ? "underline decoration-ink/30 decoration-1 underline-offset-[5px]"
+                  : ""
+              }
             >
               {t.text}
             </span>
@@ -796,7 +1073,14 @@ function Words({
                   ? open(link.href)
                   : undefined
             }
-            style={r && !spoken ? { background: hlWash(r.color), textDecorationColor: r.note ? hlEdge(r.color) : undefined } : undefined}
+            style={
+              r && !spoken
+                ? {
+                    background: hlWash(r.color),
+                    textDecorationColor: r.note ? hlEdge(r.color) : undefined,
+                  }
+                : undefined
+            }
             className={`${r || link ? "cursor-pointer" : ""} ${
               spoken ? "rounded-[5px] bg-mark-word" : ""
             } ${
@@ -841,13 +1125,28 @@ const BlockView = memo(function BlockView({
   onHighlightTap,
   onTap: tapAt,
 }: BlockProps) {
-  const ref = useCallback((el: HTMLElement | null) => registerRef(index, el), [registerRef, index]);
+  const ref = useCallback(
+    (el: HTMLElement | null) => registerRef(index, el),
+    [registerRef, index],
+  );
   const onTap = tapAt ? () => tapAt(index) : undefined;
   const content =
     state === "active" && words ? (
-      <LiveWords store={words} text={block.text} ranges={ranges} links={links} onHighlightTap={onHighlightTap} />
+      <LiveWords
+        store={words}
+        text={block.text}
+        ranges={ranges}
+        links={links}
+        onHighlightTap={onHighlightTap}
+      />
     ) : (
-      <Words text={block.text} word={-1} ranges={ranges} links={links} onHighlightTap={onHighlightTap} />
+      <Words
+        text={block.text}
+        word={-1}
+        ranges={ranges}
+        links={links}
+        onHighlightTap={onHighlightTap}
+      />
     );
   // Plain colour changes, no transitions: a fade on every paragraph at once is costly on iPhone.
   // The paragraph being read stays full strength; the others fade back a little. No box around it.
@@ -900,16 +1199,16 @@ const BlockView = memo(function BlockView({
       return (
         <figure ref={ref} className={`${common} my-8`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <Img src={block.src} alt={block.alt ?? ""} className="w-full rounded-xl bg-sunk" />
+          <Img
+            src={block.src}
+            alt={block.alt ?? ""}
+            className="w-full rounded-xl bg-sunk"
+          />
         </figure>
       );
     default:
       return (
-        <p
-          ref={ref}
-          onClick={onTap}
-          className={`${common} ${markClass} mb-6`}
-        >
+        <p ref={ref} onClick={onTap} className={`${common} ${markClass} mb-6`}>
           {content}
         </p>
       );
@@ -936,7 +1235,9 @@ function MenuItem({
   }`;
   const inner = (
     <>
-      <span className="grid w-5 place-items-center text-[12px] tabular-nums text-ink-3">{icon ?? hint}</span>
+      <span className="grid w-5 place-items-center text-[12px] tabular-nums text-ink-3">
+        {icon ?? hint}
+      </span>
       <span className="flex-1">{children}</span>
     </>
   );
@@ -951,7 +1252,15 @@ function MenuItem({
   );
 }
 
-function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function ToolButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       onClick={onClick}
@@ -969,7 +1278,11 @@ function Skeleton() {
     <div className="space-y-3">
       {[92, 100, 96, 60, 0, 100, 88, 94, 40].map((w, i) =>
         w ? (
-          <div key={i} className="h-4 animate-pulse rounded-full bg-sunk" style={{ width: `${w}%` }} />
+          <div
+            key={i}
+            className="h-4 animate-pulse rounded-full bg-sunk"
+            style={{ width: `${w}%` }}
+          />
         ) : (
           <div key={i} className="h-4" />
         ),
@@ -981,13 +1294,29 @@ function Skeleton() {
 export default Reader;
 
 /** A saved video: its picture until tapped, then YouTube's player in its place. */
-function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: string; image?: string; title: string; onPlay: () => void }) {
+function VideoFrame({
+  id,
+  video,
+  image,
+  title,
+  onPlay,
+}: {
+  id: string;
+  video: string;
+  image?: string;
+  title: string;
+  onPlay: () => void;
+}) {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
-    if (playing) return () => void window.dispatchEvent(new Event("reader:video-closed"));
+    if (playing)
+      return () => void window.dispatchEvent(new Event("reader:video-closed"));
   }, [playing]);
   return (
-    <motion.div layoutId={`image-${id}`} className="relative mt-8 aspect-video overflow-hidden rounded-2xl bg-black">
+    <motion.div
+      layoutId={`image-${id}`}
+      className="relative mt-8 aspect-video overflow-hidden rounded-2xl bg-black"
+    >
       {playing ? (
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${video}?autoplay=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`}
@@ -1008,7 +1337,12 @@ function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: st
         >
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <Img src={image} alt="" loading="eager" className="absolute inset-0 size-full object-cover" />
+            <Img
+              src={image}
+              alt=""
+              loading="eager"
+              className="absolute inset-0 size-full object-cover"
+            />
           ) : null}
           <span className="relative grid size-14 place-items-center rounded-full bg-black/60 text-white transition-transform group-active:scale-95">
             <Play size={22} weight="fill" className="ml-0.5" />
@@ -1023,24 +1357,39 @@ function VideoFrame({ id, video, image, title, onPlay }: { id: string; video: st
  * Sideways swipes on the article: it follows the finger a little, then moves on to the next or previous
  * article, or settles back. Written straight to the element's style, with no re-render while moving.
  */
-function useSwipe(enabled: boolean, onSwipe: (dir: 1 | -1) => void, swiping: React.MutableRefObject<boolean>) {
-  const start = useRef<{ x: number; y: number; t: number; axis: "x" | "y" | null } | null>(null);
+function useSwipe(
+  enabled: boolean,
+  onSwipe: (dir: 1 | -1) => void,
+  swiping: React.MutableRefObject<boolean>,
+) {
+  const start = useRef<{
+    x: number;
+    y: number;
+    t: number;
+    axis: "x" | "y" | null;
+  } | null>(null);
   const move = (el: HTMLElement, dx: number, animate = false) => {
-    el.style.transition = animate ? "translate 0.35s cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+    el.style.transition = animate
+      ? "translate 0.35s cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none";
     el.style.translate = dx ? `${dx}px 0` : "";
   };
   if (!enabled) return {};
   return {
     onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
       const t = e.touches[0];
-      start.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now(), axis: null } : null;
+      start.current =
+        e.touches.length === 1
+          ? { x: t.clientX, y: t.clientY, t: Date.now(), axis: null }
+          : null;
     },
     onTouchMove: (e: React.TouchEvent<HTMLElement>) => {
       const s = start.current;
       if (!s) return;
       const dx = e.touches[0].clientX - s.x;
       const dy = e.touches[0].clientY - s.y;
-      if (!s.axis && Math.hypot(dx, dy) > 10) s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
+      if (!s.axis && Math.hypot(dx, dy) > 10)
+        s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
       if (s.axis !== "x") return;
       swiping.current = true;
       move(e.currentTarget, dx * 0.32);
