@@ -16,8 +16,12 @@ const HEADERS = {
   "accept-language": "en-GB,en;q=0.9",
 };
 
+/** The page isn't there: no point asking another way. */
+class Gone extends Error {}
+
 async function direct(url: string): Promise<string> {
-  const res = await fetch(url, { headers: HEADERS, redirect: "follow" });
+  const res = await fetch(url, { headers: HEADERS, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+  if (res.status === 404 || res.status === 410) throw new Gone("That page wasn’t found.");
   if (!res.ok) throw new Error(`The page returned ${res.status}`);
   return res.text();
 }
@@ -29,6 +33,7 @@ async function direct(url: string): Promise<string> {
 async function viaReader(url: string): Promise<string> {
   const res = await fetch(`https://r.jina.ai/${url}`, {
     headers: { "x-return-format": "html", accept: "text/html" },
+    signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) throw new Error(`The page couldn't be loaded (${res.status})`);
   return res.text();
@@ -38,20 +43,27 @@ export async function fetchPage(url: string, preferReader = false): Promise<stri
   if (preferReader) return viaReader(url);
   try {
     return await direct(url);
-  } catch {
-    return viaReader(url);
+  } catch (err) {
+    if (err instanceof Gone) throw err;
+    try {
+      return await viaReader(url);
+    } catch (again) {
+      if ((again as Error).name === "TimeoutError" || (err as Error).name === "TimeoutError") throw new Error("The site took too long to answer.");
+      throw again;
+    }
   }
 }
 
 // The text of the pages sites show a script instead of the article.
 const BOT_CHECK = /enable (JS|JavaScript)|disable any ad ?blocker|security verification|verify (that )?you are (a )?human|captcha|access denied|just a moment\.\.\./i;
 // Phrases only a bot check uses (Cloudflare and similar), however long the page around them.
-const BOT_PAGE = /performing security verification|verifies you are not a bot|incompatible browser extension or network configuration|checking (if the site connection is secure|your browser before accessing)|attention required!? \| cloudflare|enable javascript and cookies to continue|press (&|and) hold|are you a robot/i;
+const BOT_PAGE = /performing security verification|verifies you are not a bot|incompatible browser extension or network configuration|checking (if the site connection is secure|your browser before accessing)|attention required!? \| cloudflare|enable javascript and cookies to continue|press (&|and) hold|are you a robot|sorry, you have been blocked|cloudflare ray id|you are unable to access/i;
 
 /** The page is a bot check rather than the article. */
 function isBotCheck(title: string, blocks: Block[]) {
   const text = blocks.filter((b) => b.type !== "img").map((b) => b.text).join(" ");
   const opening = `${title} ${text.split(/\s+/).slice(0, 120).join(" ")}`;
+  if (/^attention required/i.test(title)) return true;
   return BOT_PAGE.test(opening) || (text.split(/\s+/).length < 80 && BOT_CHECK.test(`${title} ${text}`));
 }
 
@@ -76,11 +88,17 @@ export function splitLong(text: string): string[] {
 
 function toBlocks(html: string, baseUrl: string): Block[] {
   const { document } = parseHTML(`<!doctype html><html><body>${html}</body></html>`);
+  // Footnote marks ("aliqua.¹") and the back-arrows in the notes: noise in the text and when read aloud.
+  for (const a of document.querySelectorAll('sup a[href^="#"], a.footnote-ref, a[rel="footnote"], a.footnote-backref, a[rev="footnote"]'))
+    (a.closest("sup") ?? a).remove();
+  for (const a of document.querySelectorAll('a[href^="#"]')) if (/^[↩↑⤴︎\s]+$/.test(a.textContent ?? "")) a.remove();
   const blocks: Block[] = [];
   const seenImages = new Set<string>();
 
-  const pushText = (type: Block["type"], source: string | Element, level?: number) => {
-    const text = clean(typeof source === "string" ? source : (source.textContent ?? ""));
+  const pushText = (type: Block["type"], source: string | Element, level?: number, extra?: Partial<Block>) => {
+    const raw = typeof source === "string" ? source : (source.textContent ?? "");
+    // Code keeps its lines and indents; everything else is one run of text.
+    const text = type === "pre" ? raw.replace(/^\s*\n|\s+$/g, "") : clean(raw);
     if (!text) return;
     const links = typeof source === "string" ? [] : linksIn(source, text, baseUrl);
     let from = 0;
@@ -90,7 +108,7 @@ function toBlocks(html: string, baseUrl: string): Block[] {
       const own = links
         .filter((l) => l.start >= at && l.end <= at + part.length)
         .map((l) => ({ ...l, start: l.start - at, end: l.end - at }));
-      const block: Block = level ? { type, text: part, level } : { type, text: part };
+      const block: Block = { ...(level ? { type, text: part, level } : { type, text: part }), ...extra };
       if (own.length) block.links = own;
       blocks.push(block);
     }
@@ -110,6 +128,27 @@ function toBlocks(html: string, baseUrl: string): Block[] {
     blocks.push({ type: "img", text: "", src, alt: el.getAttribute("alt") ?? "" });
   };
 
+  // Lists: numbered ones keep their numbers, and a list inside an item follows it, stepped in.
+  const list = (el: Element, depth: number) => {
+    const ordered = el.tagName.toLowerCase() === "ol";
+    let n = Number(el.getAttribute("start")) || 1;
+    for (const li of Array.from(el.children)) {
+      if (li.tagName.toLowerCase() !== "li") continue;
+      const nested = Array.from(li.children).filter((c) => /^(ul|ol)$/i.test(c.tagName));
+      nested.forEach((c) => c.remove());
+      pushText("li", li, undefined, { ...(ordered ? { n: n++ } : {}), ...(depth ? { depth } : {}) });
+      nested.forEach((c) => list(c, Math.min(depth + 1, 3)));
+    }
+  };
+  // Tables: kept as a table to look at; the voice skips them.
+  const table = (el: Element) => {
+    const rows = Array.from(el.querySelectorAll("tr"))
+      .map((tr) => Array.from(tr.children).filter((c) => /^t[hd]$/i.test(c.tagName)).map((c) => clean(c.textContent ?? "")))
+      .filter((r) => r.some(Boolean))
+      .slice(0, 80);
+    if (rows.length) blocks.push({ type: "table", text: "", rows });
+  };
+
   const walk = (node: Element) => {
     for (const el of Array.from(node.children)) {
       const tag = el.tagName.toLowerCase();
@@ -121,14 +160,14 @@ function toBlocks(html: string, baseUrl: string): Block[] {
         const inner = el.querySelectorAll("p");
         if (inner.length) inner.forEach((p) => pushText("quote", p as unknown as Element));
         else pushText("quote", el);
-      } else if (tag === "ul" || tag === "ol") {
-        el.querySelectorAll(":scope > li").forEach((li) => pushText("li", li as unknown as Element));
-      } else if (tag === "pre") pushText("pre", el.textContent ?? "");
+      } else if (tag === "ul" || tag === "ol") list(el, 0);
+      else if (tag === "table") table(el);
+      else if (tag === "pre") pushText("pre", el.textContent ?? "");
       else if (tag === "img") pushImage(el);
       else if (tag === "figure" || tag === "picture") {
         el.querySelectorAll("img").forEach(pushImage);
         const cap = el.querySelector("figcaption");
-        if (cap) pushText("p", cap as unknown as Element);
+        if (cap) pushText("p", cap as unknown as Element, undefined, { caption: true });
       } else if (["script", "style", "nav", "footer", "aside", "form", "button"].includes(tag)) {
         continue;
       } else if (el.children.length) walk(el);

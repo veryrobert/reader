@@ -1,6 +1,9 @@
 import { gzipSync } from "node:zlib";
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { createHash } from "node:crypto";
+import { after } from "next/server";
+import { refreshBook } from "@/lib/library/reparse";
+import { PARSER } from "@/lib/library/sources";
 import { deleteArticle, getArticleJson } from "@/lib/articles";
 import { writeArticle } from "@/lib/state";
 
@@ -13,6 +16,8 @@ export async function GET(req: Request, { params }: Ctx) {
   const { id } = await params;
   const json = await getArticleJson(id);
   if (!json) return Response.json({ error: "Not found" }, { status: 404 });
+  // A book made by an older parser is parsed again after this answer, for next time.
+  if (json.includes('"domain":"gutenberg.org"') && !json.includes(`"parser":${PARSER}`)) after(() => refreshBook(id));
   // Checked each time rather than kept for a year, so a re-saved article (a recording added) arrives.
   const etag = `"${createHash("sha1").update(json).digest("base64url").slice(0, 16)}"`;
   if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });

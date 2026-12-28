@@ -79,6 +79,9 @@ function verseText(el: Element) {
     .join("\n");
 }
 
+/** Raise this when the parser changes: books saved with an older one are parsed again (lib/library/reparse.ts). */
+export const PARSER = 2;
+
 export async function gutenbergArticle(url: string): Promise<Article | null> {
   const id = Number(url.match(/^https?:\/\/(?:www\.)?gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
   if (!id) return null;
@@ -193,6 +196,7 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     wordCount,
     minutes: Math.max(1, Math.round(wordCount / 230)),
     savedAt: new Date().toISOString(),
+    parser: PARSER,
     blocks,
   };
 }

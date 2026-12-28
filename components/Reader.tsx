@@ -458,7 +458,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   );
   // Words before each block, for how far through the book a place is.
   const before = useMemo(() => {
-    if (!article || !sections) return null;
+    if (!article) return null;
     const acc: number[] = [];
     let n = 0;
     for (const b of article.blocks) {
@@ -470,6 +470,21 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, [article, sections]);
   // Open where you left off.
   const opened = useRef<string | null>(null);
+  // An article opens where you'd read to (not where the voice would start: that's the first paragraph).
+  useEffect(() => {
+    if (!article || sections || opened.current === article.id) return;
+    opened.current = article.id;
+    const reached = savedPosition(article.id) >= 0 || articleState?.pos !== undefined;
+    const at = startFor(article);
+    if (!reached || at < 2) return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = blockRefs.current[at];
+        if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 90 });
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article, sections, startFor]);
   useEffect(() => {
     if (!article || !sections || opened.current === article.id) return;
     opened.current = article.id;
@@ -546,8 +561,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   );
   // While reading: keep the place, and work out the time left in the chapter.
   useEffect(() => {
-    if (!sections || !article || !before || pagedOn) return;
-    const s = sections[chapter];
+    if (!article || !before || pagedOn) return;
+    // An article is one long section.
+    const s = sections ? sections[chapter] : { start: 0, end: article.blocks.length };
     let raf = 0;
     let saved = -1;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1805,7 +1821,7 @@ const BlockView = memo(function BlockView({
         <h2
           ref={ref}
           onClick={onTap}
-          className={`${common} ${markClass} title-serif mb-4 mt-12 text-[1.35em] leading-[1.2]`}
+          className={`${common} ${markClass} title-serif leading-[1.2] ${(block.level ?? 2) <= 2 ? "mb-4 mt-12 text-[1.35em]" : "mb-3 mt-9 text-[1.12em]"}`}
         >
           {content}
         </h2>
@@ -1831,14 +1847,41 @@ const BlockView = memo(function BlockView({
         </blockquote>
       );
     case "li":
+      // Numbered items keep their numbers; an item inside another list steps in.
       return (
         <p
           ref={ref}
           onClick={onTap}
-          className={`${common} ${markClass} mb-3 pl-6 after:absolute after:left-1 after:top-[0.78em] after:size-[5px] after:rounded-full after:bg-ink-3`}
+          style={block.depth ? { marginLeft: `${block.depth * 1.4}em` } : undefined}
+          className={`${common} ${markClass} mb-3 pl-6 ${
+            block.n !== undefined
+              ? "before:absolute before:left-0 before:w-5 before:text-right before:font-sans before:text-[0.85em] before:leading-[inherit] before:text-ink-3 before:tabular-nums before:content-[attr(data-n)]"
+              : "after:absolute after:left-1 after:top-[0.78em] after:size-[5px] after:rounded-full after:bg-ink-3"
+          }`}
+          data-n={block.n !== undefined ? `${block.n}.` : undefined}
         >
           {content}
         </p>
+      );
+    case "table":
+      return (
+        <div ref={ref} className={`${common} my-7 overflow-x-auto`}>
+          <table className="w-full border-collapse font-sans text-[13.5px] leading-snug">
+            <tbody>
+              {(block.rows ?? []).map((row, r) => (
+                <tr key={r} className="border-b border-line">
+                  {row.map((cell, c) =>
+                    r === 0 ? (
+                      <th key={c} className="py-2 pr-4 text-left align-top font-medium text-ink-2">{cell}</th>
+                    ) : (
+                      <td key={c} className="py-2 pr-4 align-top">{cell}</td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
     case "pre":
       return (
@@ -1883,6 +1926,12 @@ const BlockView = memo(function BlockView({
           </div>
         );
       }
+      if (block.caption)
+        return (
+          <p ref={ref} onClick={onTap} className={`${common} -mt-5 mb-8 font-sans text-[0.72em] leading-snug text-ink-3`}>
+            {content}
+          </p>
+        );
       if (isSceneBreak(block.text))
         return (
           <p ref={ref} className="scene-break my-8 text-center text-ink-3" aria-label="Section break">

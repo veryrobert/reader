@@ -1,4 +1,4 @@
-export type BlockType = "p" | "h" | "quote" | "li" | "img" | "pre";
+export type BlockType = "p" | "h" | "quote" | "li" | "img" | "pre" | "table";
 
 export type Link = { start: number; end: number; href: string };
 
@@ -12,6 +12,10 @@ export type Block = {
   verse?: boolean; // lines of a poem, kept as lines
   cont?: boolean; // the rest of a long paragraph split for the voice: no break shown before it
   comment?: { depth: number; by?: string; at?: string }; // part of a discussion thread; `by` on a comment's first paragraph
+  n?: number; // a numbered list item's number
+  depth?: number; // a list item inside another list
+  caption?: boolean; // the caption under an image
+  rows?: string[][]; // a table's cells, header row first (its text is empty: tables aren't read aloud)
 };
 
 /** One chapter of a recorded book: played from its own address, one after another. */
@@ -35,6 +39,7 @@ export type ArticleMeta = {
   wordCount: number;
   minutes: number;
   savedAt: string;
+  parser?: number; // which version of the book parser made the text (books only)
 };
 
 export type Article = ArticleMeta & { blocks: Block[] };
