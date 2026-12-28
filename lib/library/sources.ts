@@ -64,23 +64,33 @@ const JUNK = [
 ].join(", ");
 // Chapter-like headings: always the start of something, never front or back matter.
 const CHAPTERISH = /^(chapter|chap\.?|book|part|act|stave|canto|letter|federalist)\b|^[IVXLC]+\.?$|^[IVXLC]+\.\s/i;
-const PRINTER = /^(Printed by|Electrotyped|Chiswick Press|Grosset|Copyright|Entered according to|Published by|All rights reserved)|\bCHISWICK PRESS\b|\bGrosset & Dunlap\b/i;
+const PRINTER = /^([A-Z][A-Za-z .]{2,30}:\s*)?(Printed by|PRINTED BY|Electrotyped|Chiswick Press|Grosset|Copyright|Entered according to|Published by|All rights reserved)|\bCHISWICK PRESS\b|\bGrosset & Dunlap\b/i;
 const CONTENTS = /^((table of )?contents( of vol(ume)?\.? [ivx\d]+)?|list of (illustrations|plates)|illustrations|detailed contents|complete contents)\.?$/i;
-const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook|This text is a combination of etexts|Preface to the Project Gutenberg|THIS EBOOK WAS ONE OF PROJECT GUTENBERG|Credits:|Copyright|All rights reserved|Printed in|Published by|Entered according to)/i;
+const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook|This text is a combination of etexts|Preface to the Project Gutenberg|THIS EBOOK WAS ONE OF PROJECT GUTENBERG|Credits:|Copyright|All rights reserved|Printed in|Published by|Entered according to|Note from the original file|THE MODERN LIBRARY|WINDERMERE SERIES|CASSELL['’]S)|\b(Company|Co\.)\b.*\bPublishers?\b|\bPublishers?\s*$|Walter Scott Publishing/i;
 
 /** A poem's lines, one to a line: <br>s and line divs become line breaks. */
 function verseText(el: Element) {
   const html = el.innerHTML.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(div|p)>/gi, "\n");
   const text = parseHTML(`<div>${html}</div>`).document.querySelector("div")?.textContent ?? "";
-  return text
+  const lines = text
     .split("\n")
     .map((l) => clean(l))
-    .filter(Boolean)
-    .join("\n");
+    .filter(Boolean);
+  // Line numbers printed in the margin every five or ten lines ("Hofgarten, 10").
+  return lines.map((l) => (lines.length > 1 ? l.replace(/(\S)\s+(\d{1,3})$/, (m, c, n) => (Number(n) % 5 === 0 ? c : m)) : l)).join("\n");
 }
 
+/** An element's text, with each <br> a line break rather than nothing ("GatsbybyF. Scott"). */
+function linesOf(el: Element) {
+  if (!el.querySelector("br")) return [clean(el.textContent ?? "")];
+  return verseText(el).split("\n");
+}
+/** Lines short enough, and enough of them, to be verse rather than a paragraph with a break in it. */
+const looksLikeVerse = (lines: string[]) =>
+  lines.length >= 2 && lines.every((l) => l.length < 110) && lines.reduce((n, l) => n + l.length, 0) / lines.length < 70;
+
 /** Raise this when the parser changes: books saved with an older one are parsed again (lib/library/reparse.ts). */
-export const PARSER = 2;
+export const PARSER = 3;
 
 export async function gutenbergArticle(url: string): Promise<Article | null> {
   const id = Number(url.match(/^https?:\/\/(?:www\.)?gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
@@ -96,13 +106,25 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
   }
 
   const blocks: Block[] = [];
+  // Verse in pieces of at most 24 lines (and short enough for the voice), carried on without a gap.
+  const pushVerse = (text: string) => {
+    const lines = text.split("\n");
+    for (let i = 0, k = 0; i < lines.length; k++) {
+      let j = i;
+      let size = 0;
+      while (j < lines.length && j - i < 24 && size + lines[j].length < 2000) size += lines[j++].length + 1;
+      if (j === i) j++;
+      blocks.push({ type: "quote", text: lines.slice(i, j).join("\n"), verse: true, ...(k ? { cont: true } : {}) });
+      i = j;
+    }
+  };
   for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote, div.poem, div.stanza, pre, div.l, div.line")) {
     const tag = el.tagName.toLowerCase();
     // Verse set in <pre>: a block per stanza, lines kept.
     if (tag === "pre") {
       for (const stanza of (el.textContent ?? "").split(/\n\s*\n/)) {
         const lines = stanza.split("\n").map((l) => clean(l)).filter(Boolean);
-        if (lines.length) blocks.push({ type: "quote", text: lines.join("\n"), verse: true });
+        if (lines.length) pushVerse(lines.join("\n"));
       }
       continue;
     }
@@ -114,7 +136,7 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
       const lines: string[] = [];
       for (let n: Element | null = el; n?.matches("div.l, div.line"); n = n.nextElementSibling) lines.push(clean(n.textContent ?? ""));
       const text = lines.filter(Boolean).join("\n");
-      if (text) blocks.push({ type: "quote", text, verse: true });
+      if (text) pushVerse(text);
       continue;
     }
     // A quote made of paragraphs is read paragraph by paragraph; one inside another only once.
@@ -124,10 +146,11 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     if (el.matches("div.stanza") && (el.querySelector("p") || el.parentElement?.closest("div.stanza"))) continue;
     if (tag === "div") {
       const text = verseText(el);
-      if (text) blocks.push({ type: "quote", text, verse: true });
+      if (text) pushVerse(text);
       continue;
     }
-    let text = clean(el.textContent ?? "");
+    const lines = tag === "p" || tag.startsWith("h") ? linesOf(el) : [clean(el.textContent ?? "")];
+    let text = lines.join(" ");
     if (!text) continue;
     // A line of a contents list: almost all of it is links within the book.
     const linked = [...el.querySelectorAll('a[href^="#"]')].reduce((n, a) => n + clean(a.textContent ?? "").length, 0);
@@ -138,8 +161,9 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     if (/^(\S ){3,}\S$/.test(text)) text = text.replace(/ /g, ""); // "D R A C U L A"
     const quoted = tag === "blockquote" || tag === "div" || Boolean(el.closest("blockquote"));
     if (tag.startsWith("h")) blocks.push({ type: "h", text: text.slice(0, 300), level: tag === "h1" ? 1 : 2 });
-    else if (el.closest("div.poem, div.stanza") || (tag === "p" && el.querySelector("br") && el.closest("blockquote, .poetry, .verse")))
-      blocks.push({ type: "quote", text: verseText(el), verse: true });
+    // Verse: in a poem's markup, or lines broken short (plays and long poems set as <p> with <br>s).
+    else if (el.closest("div.poem, div.stanza") || (tag === "p" && el.querySelector("br") && (el.closest("blockquote, .poetry, .verse") || looksLikeVerse(lines))))
+      pushVerse(verseText(el));
     else splitLong(text).forEach((part, k) => blocks.push({ type: quoted ? "quote" : "p", text: part, ...(k ? { cont: true } : {}) }));
   }
   // A contents list set as plain paragraphs ("CHAPTER I. Civilizing Huck…"), before the first chapter.
@@ -162,10 +186,18 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     (b, i) =>
       i > blocks.length * 0.66 &&
       b.type === "h" &&
-      /^(index|footnotes|notes|endnotes)[.:]?$/i.test(b.text) &&
+      /^(index|footnotes|notes|endnotes)( (on|to) [\w ’'“”".,-]{1,60})?[.:]?$/i.test(b.text) &&
       !blocks.slice(i + 1).some((c) => c.type === "h" && CHAPTERISH.test(c.text)),
   );
   if (back > 0) blocks.length = back;
+  // The story ends at "The End" (or "Finis"): adverts, cast lists, notes and printers' lines come after.
+  // Only where no chapter follows it, so a collection of several works keeps them all.
+  for (let i = blocks.length - 1; i > blocks.length * 0.85; i--) {
+    if (/^(the end|finis|fin|curtain)\b[\s.!]*$/i.test(blocks[i].text.trim()) || /^the end of (the|this)\b.{0,60}$/i.test(blocks[i].text.trim())) {
+      if (!blocks.slice(i + 1).some((c) => c.type === "h" && CHAPTERISH.test(c.text))) blocks.length = i + 1;
+      break;
+    }
+  }
   // Transcriber's notes, adverts and printers' lines at the very end.
   for (let i = Math.max(0, blocks.length - 40); i < blocks.length; i++) {
     const b = blocks[i];
@@ -175,12 +207,12 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     }
   }
   // Publishers' lists of their other books.
-  const advert = blocks.findIndex((b, i) => i > blocks.length - 30 && /\bG\. ?& ?D\.|Grosset|Copyrighted Fiction|A\. ?L\. ?Burt|Popular Copyrights|It is a selected list|Ask for (a )?complete/i.test(b.text));
+  const advert = blocks.findIndex((b, i) => i > blocks.length - 30 && /\bG\. ?& ?D\.|Grosset|Copyrighted Fiction|A\. ?L\. ?Burt|Popular Copyrights|It is a selected list|Ask for (a )?complete|There['’]s More to Follow|Other (books|works) by|By the same author|Uniform with this (volume|edition)/i.test(b.text));
   if (advert > 0) blocks.length = advert;
   for (let i = blocks.length - 1; i >= Math.max(0, blocks.length - 12); i--)
     if (PRINTER.test(blocks[i].text) || /\bGrosset\b|Transcriber/i.test(blocks[i].text)) blocks.splice(i, 1);
   while (blocks.at(-1)?.type === "h") blocks.pop(); // a heading with nothing after it
-  if (blocks.filter((b) => b.type === "p").length < 5) throw new Error("Couldn't find the text of that book.");
+  if (blocks.filter((b) => b.type === "p" || b.verse).length < 5) throw new Error("Couldn't find the text of that book.");
 
   const wordCount = blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
   const title = entry?.title || clean(document.querySelector("title")?.textContent ?? "").replace(/ \| Project Gutenberg$/, "");

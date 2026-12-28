@@ -266,3 +266,11 @@ html {
   position: absolute;
   inset: -8px;
 }
+
+/* Verse split into pieces for the voice reads as one run of lines. */
+.verse[data-cont] {
+  margin-top: 0;
+}
+.verse:has(+ .verse[data-cont]) {
+  margin-bottom: 0;
+}

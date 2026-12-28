@@ -38,7 +38,11 @@ export function bookSections(blocks: Block[], meta?: { title?: string; author?: 
   blocks.forEach((b, i) => {
     if (b.type === "h") {
       const chapterish = CHAPTERISH.test(b.text);
-      if ((chapterish && cur.words >= 40) || cur.words >= 1000) {
+      // An act or scene always starts afresh, even after a short cast list.
+      const staged =
+        /^(act|scene)\s+([IVXLC\d]+|the|first|second|third|fourth|fifth|one|two|three|four|five)\b/i.test(b.text.trim()) ||
+        /^(first|second|third|fourth|fifth) act\b/i.test(b.text.trim());
+      if ((staged && cur.words > 0) || (chapterish && cur.words >= 40) || cur.words >= 1000) {
         out.push({ ...cur, end: i });
         cur = { start: i, end: 0, title: "", words: 0, heads: [], part };
       }
@@ -101,13 +105,23 @@ export function tidyHeading(h: string) {
     .replace(/\b((?:[A-Z] ){2,}[A-Z])\b/g, (m) => m.replace(/ /g, "")) // "C H A P" → "CHAP"
     .replace(/\s*(\(\d+\)|<\d+>|\[\d+\]|=)+\s*$/, "") // page numbers and note marks
     .replace(/\.\s*$/, "")
-    .replace(/^(CHAPTER|BOOK|PART|STAVE|ACT)(?=\s+[IVXLC\d]+\b)/, (w) => w[0] + w.slice(1).toLowerCase()) // "CHAPTER I" → "Chapter I"
-    .replace(/^((?:chapter|book|part|stave|act)\s+[IVXLC\d]+\.)(?=[A-Z])/i, "$1 ") // "Chapter I.The Period" → "Chapter I. The Period"
+    .replace(/^((?:chapter|book|part|stave|act)\s+[IVXLC\d]+\.)(?=[A-Za-z])/i, "$1 ") // "CHAPTER I.The Period" → "CHAPTER I. The Period"
     .trim();
-  // Mostly capitals ("CHAPTER II JONATHAN HARKER’S JOURNAL—continued") count as capitals.
-  const letters = t.replace(/[^A-Za-z]/g, "");
-  if (letters.replace(/[^a-z]/g, "").length > letters.length * 0.25) return t;
-  return t.toLowerCase().replace(/\b([a-z])([a-z']*)/g, (w, a: string, rest: string) => (/^[ivxlc]+$/.test(w) ? w.toUpperCase() : a.toUpperCase() + rest));
+  // Words in capitals ("CHAPTER VII—CRAVATTE", "JONATHAN HARKER’S JOURNAL—continued") in title case; roman
+  // numerals stay as they are, and small words go lower case unless they start the heading.
+  const SMALL = /^(a|an|and|as|at|but|by|for|in|of|on|or|the|to|with)$/i;
+  let first = true;
+  const out = t.replace(/[A-Za-z][A-Za-z'’]*/g, (w) => {
+    const start = first;
+    first = false;
+    if (w.length < 2 || w !== w.toUpperCase()) return w;
+    if (/^[IVXLC]+$/.test(w)) return w;
+    const lower = w.toLowerCase();
+    if (!start && SMALL.test(lower)) return lower;
+    return lower[0].toUpperCase() + lower.slice(1);
+  });
+  // The title after a number starts with a capital: "I. The Burial of the Dead".
+  return out.replace(/^((?:(?:chapter|book|part|act|canto|stave)\s+)?[IVXLC\d]+[.:—]\s+)([a-z])/i, (_, a: string, c: string) => a + c.toUpperCase());
 }
 
 const LABEL = /^(chapter|book|part|stave|canto|act|scene|letter|volume|section|essay)\b|^[IVXLC]+$|^\d+$/i;

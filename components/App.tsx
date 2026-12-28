@@ -35,8 +35,14 @@ export default function App({ initialArticles, initialState = emptyState, render
   const [state, setState] = useState<UserState>(initialState);
   const [tab, setTab] = useState<Tab>("queue");
   const [booting, setBooting] = useState(true);
+  // The opening mark plays once a visit, briefly: the queue is already there underneath it.
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 1100);
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("reader:booted") === "1";
+      sessionStorage.setItem("reader:booted", "1");
+    } catch {}
+    const t = setTimeout(() => setBooting(false), seen ? 0 : 650);
     return () => clearTimeout(t);
   }, []);
   const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY);
