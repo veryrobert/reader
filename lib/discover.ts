@@ -64,6 +64,8 @@ const GROUPS: {
       "https://simonwillison.net/atom/everything/",
       "https://techcrunch.com/category/artificial-intelligence/feed/",
       "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+      "https://arstechnica.com/ai/feed/",
       "https://openai.com/news/rss.xml",
       "https://deepmind.google/blog/rss.xml",
       "https://huggingface.co/blog/feed.xml",
@@ -142,6 +144,8 @@ const NAMES: Record<string, string> = {
   "https://techcrunch.com/category/artificial-intelligence/feed/": "TechCrunch",
   "https://www.technologyreview.com/topic/artificial-intelligence/feed": "MIT Technology Review",
   "https://huggingface.co/blog/feed.xml": "Hugging Face",
+  "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml": "The Verge",
+  "https://arstechnica.com/ai/feed/": "Ars Technica",
   "https://podcasts.files.bbci.co.uk/b006qykl.rss": "In Our Time",
 };
 const GROUP_OF = new Map(GROUPS.flatMap((g) => g.sources.map((u) => [u, g] as const)));
