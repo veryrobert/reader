@@ -15,7 +15,8 @@ export async function GET(req: Request, { params }: Ctx) {
   const json = JSON.stringify(article);
   const headers: Record<string, string> = { "content-type": "application/json", "cache-control": "private, max-age=31536000, immutable" };
   // A whole book can run to several megabytes, over what a function may send; text squeezes small.
-  if (json.length > 1_000_000 && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "")) {
+  // (On Vercel only: a local server compresses responses itself, and would do it twice.)
+  if (process.env.VERCEL && json.length > 4_000_000 && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "")) {
     return new Response(gzipSync(json), { headers: { ...headers, "content-encoding": "gzip", vary: "accept-encoding" } });
   }
   return new Response(json, { headers });
