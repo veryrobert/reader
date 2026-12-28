@@ -1273,24 +1273,24 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         // Books: a few floating controls rather than a bar. In pages they step aside for the place line.
         <nav
           aria-label="Book"
-          className={`chrome pointer-events-none fixed inset-x-0 z-30 flex items-center justify-center gap-2 px-3 transition-[opacity,translate] duration-200 ${
+          className={`chrome pointer-events-none fixed inset-x-0 z-30 flex items-center justify-center gap-1.5 px-3 transition-[opacity,translate] duration-200 ${
             pagedOn && !listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : "bottom-[calc(max(env(safe-area-inset-bottom),10px)+34px)]"
           } ${pagedOn && !barsShown && !listenView ? "translate-y-4 opacity-0 [&_*]:!pointer-events-none" : ""}`}
         >
           {left && !listenView ? (
-            <span className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-pill px-4 text-[13.5px] text-pill-ink tabular-nums">
+            <span className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[13.5px] text-pill-ink tabular-nums">
               <Clock size={17} />
               {left.min < 60 ? `${left.min} min` : `${Math.floor(left.min / 60)} h ${left.min % 60} min`}
             </span>
           ) : null}
           {twoViews ? (
-            <div className="pointer-events-auto grid grid-cols-2 rounded-full bg-pill p-1 text-[14px]">
+            <div className="pointer-events-auto grid grid-cols-2 rounded-full bg-pill p-[3px] text-[14px]">
               {(["read", "listen"] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => pickMode(m)}
                   aria-pressed={mode === m}
-                  className={`h-9 rounded-full px-4 transition-colors duration-200 ${mode === m ? "bg-bg text-ink" : "text-pill-ink/70"}`}
+                  className={`h-[34px] rounded-full px-3.5 transition-colors duration-200 ${mode === m ? "bg-bg text-ink" : "text-pill-ink/70"}`}
                 >
                   {m === "read" ? "Read" : "Listen"}
                 </button>
@@ -1306,7 +1306,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 else if (liveThis) player.toggle();
                 else player.listen(article, startFor(article));
               }}
-              className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-pill px-4 text-[14px] text-pill-ink"
+              className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[14px] text-pill-ink"
             >
               {playingThis ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
               {playingThis ? "Pause" : "Listen"}
@@ -1317,7 +1317,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               aria-label="Speed read"
               title="Speed read"
               onClick={openSpeed}
-              className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
               <Gauge size={19} />
             </button>
@@ -1326,7 +1326,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             aria-label="Text and theme"
             title="Text and theme"
             onClick={onSettings}
-            className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+            className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
           >
             <TextAa size={19} />
           </button>
@@ -1335,7 +1335,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               aria-label="Add"
               title="Add"
               onClick={() => onKeep()}
-              className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
               <Plus size={19} />
             </button>
