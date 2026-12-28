@@ -182,6 +182,8 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       <button
                         key={t.id}
                         onClick={() => onDisplay({ ...display, theme: t.id })}
+                        aria-pressed={on}
+                        aria-label={t.label}
                         className="flex flex-col items-center gap-1.5"
                       >
                         <span
@@ -225,6 +227,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                         <button
                           key={f}
                           onClick={() => onDisplay({ ...display, font: f })}
+                          aria-pressed={display.font === f}
                           className={`relative z-10 rounded-full text-[14px] transition-colors duration-200 ${
                             on ? "text-ink" : "text-ink-3 hover:text-ink-2"
                           } ${f === "serif" ? "font-serif" : "font-sans"}`}
@@ -271,7 +274,8 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       <button
                         key={o.id}
                         onClick={() => onDisplay({ ...display, feedSort: o.id })}
-                        className={`relative z-10 h-9 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                        aria-pressed={on}
+                        className={`relative z-10 h-10 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
                       >
                         {on ? (
                           <motion.span
@@ -332,13 +336,14 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     return (
                       <button
                         key={n}
+                        aria-pressed={on}
                         onClick={() => {
                           setSkip(n);
                           try {
                             localStorage.setItem("reader:intro-skip", String(n));
                           } catch {}
                         }}
-                        className={`relative z-10 h-9 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                        className={`relative z-10 h-10 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
                       >
                         {on ? (
                           <motion.span
@@ -362,7 +367,8 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                   <button
                     key={p}
                     onClick={() => switchProvider(p)}
-                    className={`relative z-10 h-9 rounded-full text-[14px] transition-colors duration-200 ${
+                    aria-pressed={settings.provider === p}
+                    className={`relative z-10 h-10 rounded-full text-[14px] transition-colors duration-200 ${
                       settings.provider === p ? "text-ink" : "text-ink-3 hover:text-ink-2"
                     }`}
                   >

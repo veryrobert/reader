@@ -17,6 +17,7 @@ import {
   CaretLeft,
   CaretRight,
   ListBullets,
+  NotePencil,
   Headphones,
   Scroll,
   BookOpenText,
@@ -256,6 +257,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         localStorage.setItem(COLOR_KEY, color);
       } catch {}
       if (added.length) onHighlights(article.id, [...highlights, ...added]);
+      return added[0]?.id;
     },
     [article, highlights, onHighlights],
   );
@@ -1264,8 +1266,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             onMouseDown={(e) => e.preventDefault()}
             style={{
               left: Math.min(
-                Math.max(selection.x, 130),
-                window.innerWidth - 130,
+                Math.max(selection.x, 150),
+                window.innerWidth - 150,
               ),
               top: Math.min(selection.y + 12, window.innerHeight - 170),
             }}
@@ -1278,7 +1280,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   key={c}
                   onClick={() => saveSelection(c)}
                   aria-label={`Highlight ${c}`}
-                  className="grid size-8 place-items-center rounded-full"
+                  className="hit grid size-8 place-items-center rounded-full"
                 >
                   <span
                     className="size-[22px] rounded-full ring-2 ring-pill-ink/15"
@@ -1287,6 +1289,17 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 </button>
               ),
             )}
+            {/* Highlight and write a note on it straight away. */}
+            <button
+              onClick={() => {
+                const id = saveSelection(lastColor);
+                if (id) setEditing(id);
+              }}
+              aria-label="Note"
+              className="hit ml-0.5 grid size-8 place-items-center rounded-full text-pill-ink"
+            >
+              <NotePencil size={17} />
+            </button>
           </motion.div>
         ) : null}
       </AnimatePresence>

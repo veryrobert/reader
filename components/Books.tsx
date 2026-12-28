@@ -25,7 +25,14 @@ export default function Books({
   const pick = (b: ShelfBook) => (b.article ? onOpen(b.article) : setOpen(b));
   const shelves = SHELVES.map((s) => ({ ...s, books: s.yours ? (yours[s.id] ?? []) : (s.books ?? []) })).filter((s) => s.books.length);
   const q = query.trim().toLowerCase();
-  const mine = q ? (yours.mine ?? []).filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q)) : [];
+  // Your own books for the same words a search needs: three letters, not just "the" or "of".
+  const meaningful = q.length >= 3 && q.split(/\s+/).some((w) => w.length > 2 && !["the", "and", "for"].includes(w));
+  const mine = meaningful ? (yours.mine ?? []).filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q)) : [];
+  // Search results leave out what's already in My books.
+  const sameBook = (a: ShelfBook, b: ShelfBook) =>
+    (a.gutenberg && a.gutenberg === b.gutenberg) ||
+    (a.title.toLowerCase().replace(/^(the|a|an) /, "") === b.title.toLowerCase().replace(/^(the|a|an) /, "") && a.author.toLowerCase() === b.author.toLowerCase());
+  const others = found.books.filter((b) => !mine.some((m) => sameBook(m, b)));
   return (
     <div className="mt-2">
       <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-1 bg-bg/90 px-1 pb-3 pt-2 backdrop-blur">
@@ -52,8 +59,8 @@ export default function Books({
       {q ? (
         <>
           {mine.length ? <Grid name="My books" books={mine} onPick={pick} /> : null}
-          {found.books.length ? (
-            <Grid name={mine.length ? "Free books" : undefined} books={found.books} onPick={pick} />
+          {others.length ? (
+            <Grid name={mine.length ? "Free books" : undefined} books={others} onPick={pick} />
           ) : !found.busy && found.done ? (
             mine.length ? null : <p className="mt-10 text-center text-[14px] text-ink-3">No books found</p>
           ) : null}

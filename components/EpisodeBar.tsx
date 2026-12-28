@@ -45,7 +45,7 @@ export default function EpisodeBar({
               )}
               <span className="min-w-0">
                 <span className="block max-w-[190px] truncate text-[13px] font-medium leading-tight">{info.title}</span>
-                <span className="block max-w-[190px] truncate text-[11.5px] leading-tight text-pill-ink-2">{info.show}</span>
+                <span className="block max-w-[190px] truncate text-[11.5px] leading-tight text-pill-ink-2">{ep.failed ? "Couldn’t load the audio" : info.show}</span>
               </span>
             </button>
             <button

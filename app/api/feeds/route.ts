@@ -47,7 +47,10 @@ export async function POST(req: Request) {
       .map((it) => ({ ...it, feed: feed.url, feedTitle: title }));
     return Response.json({ feeds, items });
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : "Couldn't add that feed." }, { status: 422 });
+    // A network failure ("fetch failed") means nothing to anyone: say what happened instead.
+    const msg = err instanceof Error ? err.message : "";
+    const plain = !msg || /fetch failed|ENOTFOUND|ECONNREFUSED|TimeoutError|aborted/i.test(msg) ? "That site couldn’t be reached." : msg;
+    return Response.json({ error: plain }, { status: 422 });
   }
 }
 

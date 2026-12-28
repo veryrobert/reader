@@ -49,11 +49,26 @@ const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short
 /** Books you've saved from the Library: the ones you're partway through, and all of them. */
 function yourBooks(articles: ArticleMeta[], states: Record<string, ArticleState>) {
   const books = articles.filter((a) => (a.domain === "gutenberg.org" || a.domain === "librivox.org") && !states[a.id]?.archived);
-  const shelf = (a: ArticleMeta) => ({ title: a.title, author: a.author ?? "", cover: a.image, article: a.id });
+  const shelf = (a: ArticleMeta) => ({
+    title: a.title,
+    author: a.author ?? "",
+    cover: a.image,
+    article: a.id,
+    // Its catalogue numbers, so a search can tell it's already yours.
+    gutenberg: Number(a.url.match(/gutenberg\.org\/ebooks\/(\d+)/)?.[1]) || undefined,
+  });
   // Started means read or listened to a little, not just opened.
   const begun = (s?: ArticleState) => (s?.progress ?? 0) >= 0.02 || (s?.chapter ?? 0) > 0 || (s?.at ?? 0) > 120;
   const started = books.filter((a) => begun(states[a.id])).sort((x, y) => (states[y.id]?.updatedAt ?? "").localeCompare(states[x.id]?.updatedAt ?? ""));
-  return { continue: started.map(shelf), mine: books.map(shelf) };
+  // A book saved twice (as text and as a recording) shows once.
+  const once = (list: ArticleMeta[]) => {
+    const seen = new Set<string>();
+    return list.filter((a) => {
+      const k = `${a.title.toLowerCase().replace(/^(the|a|an) /, "")}|${(a.author ?? "").toLowerCase()}`;
+      return !seen.has(k) && Boolean(seen.add(k));
+    });
+  };
+  return { continue: once(started).map(shelf), mine: once(books).map(shelf) };
 }
 
 /** A book's length: its recording if it has one, else its reading time, in hours. */
@@ -137,9 +152,16 @@ const Library = memo(
   );
 
   const pasteable = /^https?:\/\//.test(value.trim());
-  const shown = articles.filter((a) => (tab === "archive" ? Boolean(states[a.id]?.archived) : !states[a.id]?.archived && !isBook(a)));
+  const [find, setFind] = useState("");
+  const words = tab === "archive" ? find.toLowerCase().split(/\s+/).filter(Boolean) : [];
+  const shown = articles.filter((a) =>
+    tab === "archive"
+      ? Boolean(states[a.id]?.archived) && words.every((w) => `${a.title} ${a.site} ${a.domain}`.toLowerCase().includes(w))
+      : !states[a.id]?.archived && !isBook(a),
+  );
   const yours = useMemo(() => yourBooks(articles, states), [articles, states]);
-  const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
+  // Offered under a list only when something in it has highlights.
+  const anyHighlights = shown.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
   // The archive opens from Settings, so it has no tab of its own.
   const left: Tab[] = ["queue", "library"];
@@ -246,6 +268,16 @@ const Library = memo(
           />
         ) : (
           <>
+            {tab === "archive" ? (
+              <input
+                type="search"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                placeholder="Search"
+                aria-label="Search the archive"
+                className="mt-5 h-11 w-full rounded-full bg-sunk px-5 text-[15px] outline-none placeholder:text-ink-3"
+              />
+            ) : null}
             <ul className="mt-4">
               <AnimatePresence initial={false}>
                 {saving && tab === "queue" ? (
@@ -292,7 +324,9 @@ const Library = memo(
             {!shown.length && !saving ? (
               <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-3">
                 {tab === "archive"
-                  ? "Finished articles move here."
+                  ? words.length
+                    ? "Nothing matches."
+                    : "Finished articles move here."
                   : "Nothing to read. Tap + to add a link, send one from Safari with the share sheet, or follow a feed."}
               </p>
             ) : null}
@@ -791,6 +825,29 @@ function Feeds({
   // Last list shown, kept between visits so the tab opens at once while it refreshes.
   const [items, setItems] = useState<FeedItem[] | null>(feedCache.items);
   const [only, setOnly] = useState<string | null>(feedCache.only);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  useEffect(() => setConfirmRemove(false), [only]);
+  // New posts: published since you last opened that feed (or since you followed it).
+  const seenKey = (url: string) => `reader:feed-seen:${url}`;
+  const seenAt = (f: { url: string; addedAt: string }) => {
+    try {
+      return Number(localStorage.getItem(seenKey(f.url))) || Date.parse(f.addedAt) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  const isNew = (it: FeedItem, since: number) => Boolean(it.published && Date.parse(it.published) > since);
+  // Opening a feed marks its posts seen, from next time; this visit still shows which were new.
+  const [openedSeen, setOpenedSeen] = useState(0);
+  useEffect(() => {
+    const f = feeds.find((x) => x.url === only);
+    if (!f) return;
+    setOpenedSeen(seenAt(f));
+    try {
+      localStorage.setItem(seenKey(f.url), String(Date.now()));
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [only]);
   useEffect(() => {
     feedCache.only = only;
   }, [only]);
@@ -970,7 +1027,8 @@ function Feeds({
                       <div className="min-w-0 flex-1">
                         <button onClick={() => (it.video || it.audio ? setWatching(it) : save(it, true))} className="block w-full text-left">
                           {time(it.published) || it.duration ? (
-                            <p className="text-[12px] text-ink-3">
+                            <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
+                              {openedSeen && isNew(it, openedSeen) ? <span aria-label="New" className="size-1.5 shrink-0 rounded-full bg-ink" /> : null}
                               {[time(it.published), it.duration ? `${Math.max(1, Math.round(it.duration / 60))} min` : ""].filter(Boolean).join(" · ")}
                             </p>
                           ) : null}
@@ -1009,12 +1067,15 @@ function Feeds({
         />
         <button
           onClick={() => {
+            // Tap twice: the first asks.
+            if (!confirmRemove) return setConfirmRemove(true);
             setOnly(null);
             remove(feed.url);
           }}
-          className="mt-10 text-[13px] text-ink-3 underline decoration-ink/20 underline-offset-4 hover:text-ink-2"
+          onBlur={() => setConfirmRemove(false)}
+          className={`mt-10 text-[13px] underline decoration-ink/20 underline-offset-4 hover:text-ink-2 ${confirmRemove ? "text-ink" : "text-ink-3"}`}
         >
-          Remove this feed
+          {confirmRemove ? "Tap again to remove" : "Remove this feed"}
         </button>
       </motion.div>
     );
@@ -1027,6 +1088,7 @@ function Feeds({
         {shown.map((f) => {
           const posts = (items ?? []).filter((it) => it.feed === f.url);
           const latest = posts[0];
+          const fresh = posts.filter((it) => isNew(it, seenAt(f))).length;
           return (
             <FeedRow key={f.url} url={f.url} onOpen={() => setOnly(f.url)} onDrop={commitOrder}>
               <div className="size-[52px] shrink-0 overflow-hidden rounded-xl">
@@ -1044,6 +1106,7 @@ function Feeds({
                         : "No posts"}
                 </p>
               </div>
+              {fresh ? <span className="shrink-0 text-[12px] tabular-nums text-ink-2">{fresh} new</span> : null}
               <CaretRight size={16} className="shrink-0 text-ink-3" />
             </FeedRow>
           );

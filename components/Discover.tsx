@@ -364,7 +364,7 @@ function Actions({ p, saved, saving, onAdd, onHide }: { p: DiscoverPick; saved: 
     <div className="mt-2.5 flex items-center gap-2">
       <AddButton saved={saved} saving={saving} onAdd={onAdd} />
       {saved ? null : (
-        <button onClick={onHide} aria-label="Not for me" title="Not for me" className="grid size-7 place-items-center rounded-full text-ink-3 hover:text-ink-2 active:scale-95">
+        <button onClick={onHide} aria-label="Not for me" title="Not for me" className="hit grid size-7 place-items-center rounded-full text-ink-3 hover:text-ink-2 active:scale-95">
           <EyeSlash size={14} />
         </button>
       )}

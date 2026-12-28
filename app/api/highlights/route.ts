@@ -14,7 +14,8 @@ export async function GET(req: Request) {
     .filter((a) => (!only || a.id === only) && state.articles[a.id]?.highlights?.length)
     .map((a) => highlightsMarkdown(a, state.articles[a.id].highlights ?? []))
     .join("\n\n---\n\n");
-  return new Response(md || "No highlights yet.\n", {
+  if (!md) return Response.json({ error: "No highlights yet." }, { status: 404 });
+  return new Response(md, {
     headers: {
       "content-type": "text/markdown; charset=utf-8",
       "content-disposition": `attachment; filename="${only ? "highlights" : "reader-highlights"}.md"`,

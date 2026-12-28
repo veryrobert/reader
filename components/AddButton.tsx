@@ -10,7 +10,7 @@ export default function AddButton({ saved, saving, onAdd, className = "" }: { sa
       disabled={saved || saving}
       aria-label={saved ? "In your queue" : saving ? "Adding" : "Add to queue"}
       title={saved ? "In your queue" : "Add to queue"}
-      className={`grid size-7 shrink-0 place-items-center rounded-full transition-colors ${
+      className={`hit grid size-7 shrink-0 place-items-center rounded-full transition-colors ${
         saved ? "bg-ink/[0.07] text-ink-3" : "text-ink-2 ring-1 ring-line hover:text-ink active:scale-95"
       } ${className}`}
     >

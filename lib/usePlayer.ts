@@ -50,7 +50,8 @@ export function storeSpeedPosition(id: string, word: number) {
 }
 
 export const spokenIndices = (a: Article | null) =>
-  a ? a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i])) : [];
+  // Code and tables are for looking at: the voice goes past them.
+  a ? a.blocks.flatMap((b, i) => (b.type === "img" || b.type === "pre" || b.type === "table" || !b.text ? [] : [i])) : [];
 
 /** Reads text aloud with the browser's own voice. Used by the demo when no recording exists. */
 function speak(text: string, rate: number, onEnd: () => void, onWord?: (word: number) => void) {
@@ -210,8 +211,11 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       setError("");
       if (auto) setTimeout(() => token === run.current && audio.paused && setStatus("loading"), 900);
       else setStatus("loading");
-      storePosition(a.id, i);
-      callbacks.current.onPosition?.(a, i, (order.indexOf(i) + 1) / order.length);
+      // The place is kept once the voice is actually speaking, not when a Listen that then fails is tapped.
+      const keep = () => {
+        storePosition(a.id, i);
+        callbacks.current.onPosition?.(a, i, (order.indexOf(i) + 1) / order.length);
+      };
 
       const s = voicedRef.current(state.current.settings, a);
       inTitle.current = false;
@@ -230,6 +234,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
             await audio.play();
             if (token !== run.current) return;
             setStatus("playing");
+            keep();
             alignWords(tu, a.title); // finds where its speech ends, so the paragraph can follow promptly
             urlFor(a, i, s)
               .then((u) => {
@@ -258,6 +263,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
           );
           if (!ok) throw new Error("This browser can't read aloud");
           setStatus("playing");
+          keep();
           return;
         }
         current.current = url;
@@ -278,6 +284,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
         await audio.play();
         if (token !== run.current) return;
         setStatus("playing");
+        keep();
         // Time the words once playback has started, so it doesn't hold up the first sound.
         // Exact times from Speech-to-Text win; the estimate from the audio's pauses covers until they arrive.
         // Exact timing costs money per minute, so it only runs when switched on (the sync button in the speed reader).

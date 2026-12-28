@@ -1,7 +1,7 @@
 "use client";
 
 import type { Article, VoiceSettings } from "./types";
-import { localPosition } from "./usePlayer";
+import { localPosition, spokenIndices } from "./usePlayer";
 
 const BOOK_BLOCKS = 300; // about two hours of listening
 
@@ -46,7 +46,7 @@ export async function downloadArticle(
   await data.add(`/api/articles/${a.id}`);
 
   // A book would mean thousands of paragraphs of voice: save the next stretch from where you are.
-  const spoken = a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i]));
+  const spoken = spokenIndices(a);
   const from = Math.max(0, localPosition(a.id).index);
   const blocks = spoken.length > BOOK_BLOCKS ? spoken.filter((i) => i >= from).slice(0, BOOK_BLOCKS) : spoken;
   let done = 0;

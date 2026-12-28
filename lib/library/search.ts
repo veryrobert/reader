@@ -24,6 +24,7 @@ export function titleKey(t: string) {
     .replace(/&/g, " and ")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\b(and other (stories|tales|poems))\b.*$/, "")
+    .replace(/\s+in prose\s*$/, "") // "A Christmas Carol in Prose" is A Christmas Carol
     .replace(/^\s*(the|an|a|les|la|le|el|die|der|das)\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -35,7 +36,8 @@ const shortTitle = (t: string) => {
   const s = t
     .replace(/\s*\((?:[^)]*\b)?(version|vol\.?|volume|abridged)\b[^)]*\)/gi, "")
     .replace(/,\s*(version \d+|complete)\b.*$/i, "")
-    .replace(/\s*\(English\)$/, "");
+    .replace(/\s*\(English\)$/, "")
+    .replace(/\s+in Prose\b/i, "");
   return tidy(s.split(/;|:\s|,\s*or[,\s]/i)[0]) || tidy(s);
 };
 /** "graf Leo Tolstoy" → "Leo Tolstoy"; "Emperor of Rome Marcus Aurelius" → "Marcus Aurelius". */
@@ -47,7 +49,7 @@ const cleanAuthor = (a: string) =>
       .replace(/^([A-Z]\w+\s+)?(Emperor|King|Queen|Pope)( of( the)? [A-Z]\w+)?\s+/, ""),
   );
 // "Book 1", "Vol. 2", "Part III": a piece of a longer work.
-const PART = /\b(book|vol\.?|volume|part|tome|v\.)\s*[\divxlc]+\b/i;
+const PART = /\b(book|vol\.?|volume|part|tome|v\.|issue|no\.|number)\s*[\divxlc]+\b/i;
 
 // Covers chosen for the shelves are reused when a result is a shelf book.
 const shelfCovers = new Map<string, string>();
@@ -117,6 +119,20 @@ const workKey = (title: string, author: string) => `${titleKey(title)}|${surname
 const versioned = (t: string) => /version \d|dramatic|abridged/i.test(t);
 
 export async function searchBooks(query: string): Promise<ShelfBook[]> {
+  const found = await searchOnce(query);
+  if (found.length) return found;
+  // Nothing: a word may be misspelt ("moby dik", "pride and prejudise"). Try without the last word, then the first.
+  const words = query.trim().split(/\s+/);
+  if (words.length < 2) return [];
+  for (const q of [words.slice(0, -1), words.slice(1)].map((w) => w.join(" "))) {
+    if (!plain(q).split(" ").some((w) => w.length > 2 && !STOP.has(w))) continue;
+    const again = await searchOnce(q);
+    if (again.length) return again;
+  }
+  return [];
+}
+
+async function searchOnce(query: string): Promise<ShelfBook[]> {
   // Letters, digits and a few joiners only: Gutenberg stalls on operator-like strings.
   const q = tidy(query.replace(/&/g, " and ").replace(/[^\p{L}\p{N}'’\s-]/gu, " ").replace(/-/g, " ")).slice(0, 100);
   if (!/[\p{L}\p{N}]{2}/u.test(q)) return [];
@@ -181,7 +197,8 @@ export async function searchBooks(query: string): Promise<ShelfBook[]> {
   const left = recordings.filter((r) => !used.has(r.librivox)).sort((a, b) => Number(versioned(a.title)) - Number(versioned(b.title)));
   for (const r of left) {
     const k = workKey(r.title, r.author);
-    if (works.has(k) || PART.test(r.title)) continue;
+    // Only recordings the query itself names: not every recording of the top books' titles.
+    if (works.has(k) || PART.test(r.title) || !fits(r)) continue;
     works.add(k);
     rows.push({ k, title: shortTitle(r.title), author: r.author, librivox: r.librivox, cover: shelfCovers.get(`l${r.librivox}`) ?? r.cover });
   }
@@ -195,7 +212,8 @@ export async function searchBooks(query: string): Promise<ShelfBook[]> {
   };
   const authorQuery = rows.filter(byThem).length >= 3;
   const score = (b: ShelfBook) => {
-    if (authorQuery) return (byThem(b) ? 10 : 0) + (b.gutenberg ? 2 : 0) + (b.gutenberg && b.librivox ? 1 : 0);
+    // Their books in the catalogue's order of popularity: a recording doesn't lift a minor book over a major one.
+    if (authorQuery) return (byThem(b) ? 10 : 0) + (b.gutenberg ? 2 : 0);
     const t = ` ${titleKey(b.title)} `;
     const hay = ` ${titleKey(b.title)} ${plain(b.author).replace(/[^a-z]+/g, " ")} `;
     let s = words.filter((w) => hay.includes(` ${w} `)).length * 2;

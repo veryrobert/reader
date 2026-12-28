@@ -256,3 +256,13 @@ html {
     transition: none;
   }
 }
+
+/* A small control with a finger-sized tap area around it, without changing how it looks. */
+.hit {
+  position: relative;
+}
+.hit::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
