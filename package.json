@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "demo:audio": "node scripts/demo-audio.mjs"
+    "demo:audio": "node scripts/demo-audio.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -27,12 +29,14 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "24.x"

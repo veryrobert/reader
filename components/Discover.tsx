@@ -197,7 +197,7 @@ export default memo(function Discover({
       {sections.map(({ id, title, items }) => (
         <section key={id} className="mt-9">
           <SectionTitle count={items.length}>{title}</SectionTitle>
-          <div className="no-scrollbar -mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8" style={{ scrollPaddingInline: 20 }}>
+          <div className="no-scrollbar -mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 [&_img]:[-webkit-user-drag:none] pb-1 sm:-mx-8 sm:px-8" style={{ scrollPaddingInline: 20 }}>
             {items.map((p) => (
               <Card
                 key={p.url}

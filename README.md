@@ -49,3 +49,8 @@ Articles, videos and podcasts you haven’t saved, picked to match what you read
 ## Built with
 
 Next.js, React and Tailwind on Vercel, with Google Cloud for the voices. [The notes](docs/NOTES.md) cover how it works, running it locally, the Google setup and the iPhone Shortcut.
+
+## Tests
+
+- `npm test` runs the quick checks: book parsing, article extraction, image matching, chapter headings and moving highlights when a book is parsed again. No network needed.
+- `npm run test:e2e` opens the app in a phone-sized browser against its own test library (`.test-data`, made fresh each run) and checks page turns, the page holding through the text sheet, rotation and the speed reader, and books and articles reopening where you left them. Stop `npm run dev` first; both use the same build folder.

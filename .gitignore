@@ -7,3 +7,6 @@ next-env.d.ts
 *.tsbuildinfo
 .vercel
 .DS_Store
+.test-data
+test-results
+playwright-report

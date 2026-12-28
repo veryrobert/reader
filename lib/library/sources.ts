@@ -97,7 +97,12 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
   if (!id) return null;
   const [res, entry] = await Promise.all([get(`https://www.gutenberg.org/cache/epub/${id}/pg${id}-images.html`, { next: { revalidate: 0 } }), gutenbergEntry(id)]);
   if (!res.ok) throw new Error(`Project Gutenberg returned ${res.status} for that book.`);
-  const { document } = parseHTML(await res.text());
+  return parseGutenberg(await res.text(), id, entry);
+}
+
+/** A Gutenberg book's HTML made into blocks: front and back matter cut, verse kept, headings tidied. */
+export function parseGutenberg(html: string, id: number, entry: Awaited<ReturnType<typeof gutenbergEntry>>): Article {
+  const { document } = parseHTML(html);
   for (const el of document.querySelectorAll(JUNK)) el.remove();
   // Drop caps: "A lthough" → "Although".
   for (const cap of document.querySelectorAll(".dropcap, .drop-cap, .dropcaps")) {

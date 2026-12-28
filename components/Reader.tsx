@@ -410,7 +410,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const placeRef = useRef<HTMLDivElement | null>(null);
   const [boxH, setBoxH] = useState(0);
   // Where to land once a chapter has been laid out in pages: a paragraph, its last page, or its start.
-  const want = useRef<{ block?: number; last?: boolean; page?: number } | null>(null);
+  const want = useRef<{ block?: number; part?: number; last?: boolean; page?: number } | null>(null);
   const firstShown = useRef(-1);
   const turned = useRef(false);
   const firstPart = useRef(0); // how far into the first paragraph on the page it begins
@@ -507,7 +507,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     // Only a place you've actually reached, not the first paragraph the voice would start from.
     const reached = savedPosition(article.id) >= 0 || articleState?.pos !== undefined;
     if (pagedRef.current) {
-      want.current = reached && at > sections[n].start + 1 ? { block: at } : {};
+      // How far into that paragraph the page began, so a paragraph running over pages reopens on the right one.
+      let part = 0;
+      try {
+        const saved = JSON.parse(localStorage.getItem(`reader:part:${article.id}`) ?? "null");
+        if (saved?.block === at) part = Number(saved.part) || 0;
+      } catch {}
+      want.current = reached && at > sections[n].start + 1 ? { block: at, part } : {};
       return;
     }
     if (reached && at > sections[n].start + 1)
@@ -668,7 +674,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       laidChapter.current = chapter;
       if (w?.page !== undefined) setPage(Math.min(w.page, pageCount() - 1));
       else if (w?.last) setPage(pageCount() - 1);
-      else if (w?.block !== undefined) setPage(pageOf(w.block));
+      else if (w?.block !== undefined) setPage(w.part ? pageAt(w.block, w.part) : pageOf(w.block));
       else if (w || newChapter) setPage(0);
       else if (firstShown.current >= 0) setPage(pageAt(firstShown.current, firstPart.current));
       if (w) alignPages();
@@ -713,6 +719,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     }
     firstShown.current = first;
     firstPart.current = part;
+    if (turned.current && article) {
+      try {
+        localStorage.setItem(`reader:part:${article.id}`, JSON.stringify({ block: first, part }));
+      } catch {}
+    }
     const total = before[before.length - 1] || 1;
     const min = Math.max(0, Math.ceil((before[s.end] - before[first]) / 230));
     const pct = Math.round((before[first] / total) * 100);
@@ -1907,7 +1918,7 @@ const BlockView = memo(function BlockView({
       );
     case "table":
       return (
-        <div ref={ref} className={`${common} my-7 overflow-x-auto`}>
+        <div ref={ref} className={`${common} my-7 overflow-x-auto overflow-y-hidden overscroll-x-contain`}>
           <table className="w-full border-collapse font-sans text-[13.5px] leading-snug">
             <tbody>
               {(block.rows ?? []).map((row, r) => (
@@ -1931,7 +1942,7 @@ const BlockView = memo(function BlockView({
           ref={ref}
           onClick={onTap}
           style={block.comment ? { marginLeft: block.comment.depth * 12 + (block.comment.depth ? 12 : 0) } : undefined}
-          className={`${common} ${block.comment ? "my-3" : "my-6"} overflow-x-auto rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}
+          className={`${common} ${block.comment ? "my-3" : "my-6"} overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}
         >
           {block.text}
         </pre>

@@ -1,0 +1,96 @@
+import { expect, test, type Page } from "@playwright/test";
+import { ARTICLE, BOOK } from "./seed";
+
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on("pageerror", (e) => errors.push(e.message));
+});
+test.afterEach(() => expect(errors, "errors in the page").toEqual([]));
+
+const shift = (page: Page) => page.evaluate(() => (document.querySelector(".paged") as HTMLElement | null)?.style.translate ?? "");
+async function nextPage(page: Page) {
+  const box = await page.locator(".paged").first().evaluate((e) => {
+    const r = e.parentElement!.getBoundingClientRect();
+    return { x: r.left + r.width * 0.85, y: r.top + r.height / 2 };
+  });
+  await page.mouse.click(box.x, box.y);
+  await page.waitForTimeout(500);
+}
+async function openBook(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${BOOK.title}`) }).first().click();
+  await expect(page.locator(".paged p").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+}
+async function showControls(page: Page) {
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(400);
+}
+
+test("home opens with the queue", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText(ARTICLE.title)).toBeVisible();
+  await expect(page.getByText(BOOK.title)).toHaveCount(0); // books stay out of the queue
+});
+
+test("a page turn moves one page", async ({ page }) => {
+  await openBook(page);
+  const start = await shift(page);
+  await nextPage(page);
+  expect(await shift(page)).not.toBe(start);
+});
+
+test("the page holds through the text sheet and a rotation", async ({ page }) => {
+  await openBook(page);
+  for (let i = 0; i < 4; i++) await nextPage(page);
+  const at = await shift(page);
+  await showControls(page);
+  await page.getByRole("button", { name: "Text and theme" }).click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  expect(await shift(page)).toBe(at);
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.waitForTimeout(800);
+  await page.setViewportSize({ width: 393, height: 659 });
+  await page.waitForTimeout(800);
+  expect(await shift(page)).toBe(at);
+});
+
+test("the speed reader starts on this page and closes back to it", async ({ page }) => {
+  await openBook(page);
+  for (let i = 0; i < 3; i++) await nextPage(page);
+  const at = await shift(page);
+  await showControls(page);
+  await page.getByRole("button", { name: "Speed read" }).click({ force: true });
+  await page.waitForTimeout(800);
+  await expect(page.getByText(/Paragraph 1\d\d\b/).first()).toBeVisible(); // not the opening paragraph
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(800);
+  expect(await shift(page)).toBe(at);
+});
+
+test("a book reopens on the same page", async ({ page }) => {
+  await openBook(page);
+  for (let i = 0; i < 5; i++) await nextPage(page);
+  const at = await shift(page);
+  await page.waitForTimeout(1500); // the place is saved after a pause
+  await openBook(page);
+  expect(await shift(page)).toBe(at);
+});
+
+test("an article reopens where you left it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText(ARTICLE.title).click();
+  await expect(page.getByText("Paragraph 0.")).toBeVisible();
+  await page.mouse.wheel(0, 4000);
+  await page.waitForTimeout(1500);
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(2000);
+  await page.reload();
+  await expect(page.getByText("Paragraph 0.")).toBeAttached();
+  await page.waitForTimeout(1500);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(300);
+});

@@ -12,7 +12,7 @@ const running = new Set<string>();
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** For each old paragraph, the new paragraph its text now starts in. */
-function mapBlocks(before: Block[], after: Block[]): number[] {
+export function mapBlocks(before: Block[], after: Block[]): number[] {
   const text = after.map((b) => norm(b.text));
   const map: number[] = [];
   let from = 0;
@@ -30,13 +30,14 @@ function mapBlocks(before: Block[], after: Block[]): number[] {
   return map;
 }
 
-function moveHighlight(h: Highlight, map: number[], after: Block[]): Highlight {
+/** The highlight on the same words in the new text, or null where they can't be found. */
+export function moveHighlight(h: Highlight, map: number[], after: Block[]): Highlight | null {
   const near = map[h.block] ?? 0;
   for (const i of [near, near + 1, near - 1, near + 2, near + 3]) {
     const at = after[i]?.text.indexOf(h.text) ?? -1;
     if (at >= 0) return { ...h, block: i, start: at, end: at + h.text.length };
   }
-  return { ...h, block: near };
+  return null;
 }
 
 /** Parses an old book again and saves it, with your place and highlights moved across. */
@@ -56,7 +57,7 @@ export async function refreshBook(id: string) {
       await writeArticle(id, {
         ...state,
         pos: state.pos !== undefined ? (map[state.pos] ?? state.pos) : undefined,
-        highlights: state.highlights?.map((h) => moveHighlight(h, map, fresh.blocks)),
+        highlights: state.highlights?.map((h) => moveHighlight(h, map, fresh.blocks)).filter((h): h is Highlight => h !== null),
       });
     }
   } catch {

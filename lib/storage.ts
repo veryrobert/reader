@@ -8,7 +8,7 @@ import { bucket, gcsExists, gcsRead, gcsRemovePrefix, gcsSave } from "./gcs";
 // Vercel Blob in production. A local ./.data folder when no Blob token is set.
 
 const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
-const LOCAL_ROOT = path.join(process.cwd(), ".data");
+const LOCAL_ROOT = path.resolve(process.env.READER_DATA_DIR || path.join(process.cwd(), ".data")); // the tests use their own
 
 export type Stored = { pathname: string; url: string };
 

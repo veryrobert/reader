@@ -99,7 +99,7 @@ export default function VoiceCarousel({
       <div
         ref={scroller}
         onScroll={onScroll}
-        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto py-3"
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain py-3"
         style={{ gap: GAP, paddingInline: `calc(50% - ${CARD / 2}px)`, scrollPaddingInline: `calc(50% - ${CARD / 2}px)` }}
       >
         {VOICES.map((v, i) => {
