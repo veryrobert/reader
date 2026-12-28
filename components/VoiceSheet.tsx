@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { lockScroll } from "./Sheet";
 import { INTRO_SKIPS, introSkip } from "@/lib/episode";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
@@ -39,6 +40,11 @@ const THEMES: { id: Theme; label: string; bg: string; ink: string }[] = [
 ];
 
 export default function VoiceSheet({ open, settings, onChange, onClose, onPreview, display, onDisplay, demo = false, archived = 0, onArchive }: Props) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, panel);
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => panel.current?.focus({ preventScroll: true }));
+  }, [open]);
   const drag = useDragControls();
   const keyboard = useKeyboardInset(open);
   const [style, setStyle] = useState(settings.style);
@@ -141,6 +147,9 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
             key="sheet"
             role="dialog"
             aria-label="Settings"
+            aria-modal="true"
+            tabIndex={-1}
+            ref={panel}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}

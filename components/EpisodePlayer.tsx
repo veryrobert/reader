@@ -93,7 +93,7 @@ export default function EpisodePlayer({
           <Img layout src={image} alt="" loading="eager" className="size-full object-cover" />
         </motion.div>
       ) : null}
-      <p className={`truncate text-center text-[13px] text-ink-3 ${art || (image && art !== null) ? "mt-4" : ""}`}>{label ?? show}</p>
+      <p className={`truncate text-center text-[13px] text-ink-3 ${art || (image && art !== null) ? "mt-4" : ""}`}>{mine && ep.failed ? "Couldn’t load the audio" : (label ?? show)}</p>
 
       <div
         ref={bar}

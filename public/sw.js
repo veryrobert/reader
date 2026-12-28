@@ -1,6 +1,8 @@
 // Reader's service worker: keeps the app, saved articles and their audio available offline.
 const SHELL = "reader-shell-v1"; // bump the names to clear old copies
-const DATA = "reader-data-v1";
+const DATA = "reader-data-v2"; // articles and books: refreshed in the background, the newest kept
+const SAVED = "reader-saved-v1"; // what you chose to save for offline: kept until you remove it
+const SPEECH = "reader-speech-v1"; // the voice's audio and timings, which never change
 const AUDIO = "reader-audio-v1";
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -9,7 +11,7 @@ self.addEventListener("activate", (event) =>
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => ![SHELL, DATA, AUDIO].includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![SHELL, DATA, SAVED, SPEECH, AUDIO].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   ),
 );
@@ -29,21 +31,54 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icon" || url.pathname === "/silence.mp3") {
     return event.respondWith(cacheFirst(req, SHELL));
   }
-  // An article's text and a paragraph's audio address never change once made, so keep them.
-  if (url.pathname.startsWith("/api/tts") || url.pathname.startsWith("/api/timings") || (url.pathname.startsWith("/api/articles/") && !url.pathname.startsWith("/api/articles/preview") && !url.pathname.endsWith("/links"))) {
-    return event.respondWith(cacheFirst(req, DATA));
+  // A paragraph's audio address never changes once made, so keep it (the newest few hundred).
+  if (url.pathname.startsWith("/api/tts") || url.pathname.startsWith("/api/timings")) {
+    return event.respondWith(cacheFirst(req, SPEECH, 600));
+  }
+  // An article or book opens from the saved copy at once, and is fetched again behind it, so a better
+  // copy (a fixed parse, a new chapter list) shows next time. Only the most recent are kept.
+  if (url.pathname.startsWith("/api/articles/") && !url.pathname.startsWith("/api/articles/preview") && !url.pathname.endsWith("/links")) {
+    return event.respondWith(savedThenFresh(event, req, DATA, 60));
   }
   if (req.mode === "navigate" && !url.pathname.startsWith("/login")) {
     return event.respondWith(page(req));
   }
 });
 
-async function cacheFirst(req, name) {
+/** Keeps a cache to its newest `max` entries (a cache lists them oldest first). */
+async function trim(cache, max) {
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => cache.delete(k)));
+}
+
+async function cacheFirst(req, name, max) {
   const hit = await caches.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) (await caches.open(name)).put(req, res.clone());
+  if (res.ok) {
+    const cache = await caches.open(name);
+    await cache.put(req, res.clone());
+    if (max) trim(cache, max);
+  }
   return res;
+}
+
+async function savedThenFresh(event, req, name, max) {
+  const cache = await caches.open(name);
+  const saved = await caches.open(SAVED);
+  const hit = (await saved.match(req)) || (await cache.match(req));
+  const fresh = fetch(req).then(async (res) => {
+    if (res.ok) {
+      if (await saved.match(req)) await saved.put(req, res.clone());
+      await cache.delete(req); // put it back at the newest end
+      await cache.put(req, res.clone());
+      await trim(cache, max);
+    }
+    return res;
+  });
+  if (!hit) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return hit;
 }
 
 async function networkFirst(req, name, store) {

@@ -12,7 +12,11 @@ const LIBRARY = "state/library.json";
 
 export async function saveArticle(article: Article) {
   const { blocks: _blocks, ...meta } = article;
-  await save(`articles/${article.id}.json`, JSON.stringify(article), "application/json");
+  const raw = JSON.stringify(article);
+  await save(`articles/${article.id}.json`, raw, "application/json");
+  // A re-save (a recording added to a book) replaces what a warm server remembers.
+  recent.delete(article.id);
+  remember(article.id, raw);
   await updateDoc<ArticleMeta[]>(LIBRARY, oldList, (list) => {
     const i = list.findIndex((m) => m.id === meta.id);
     if (i >= 0) list[i] = meta;
@@ -20,8 +24,24 @@ export async function saveArticle(article: Article) {
   });
 }
 
-// Articles never change once saved, so a warm server keeps the last few in memory.
+// A warm server keeps the last few articles in memory, as parsed objects and as the text it sends.
 const recent = new Map<string, Article>();
+const recentRaw = new Map<string, string>();
+function remember(id: string, raw: string) {
+  recentRaw.delete(id);
+  recentRaw.set(id, raw);
+  if (recentRaw.size > 40) recentRaw.delete(recentRaw.keys().next().value!);
+}
+
+/** An article as stored, without parsing it and writing it out again. */
+export async function getArticleJson(id: string): Promise<string | null> {
+  if (!validId(id)) return null;
+  const hit = recentRaw.get(id);
+  if (hit) return hit;
+  const raw = await readText(`articles/${id}.json`);
+  if (raw) remember(id, raw);
+  return raw;
+}
 
 export async function getArticle(id: string): Promise<Article | null> {
   if (!validId(id)) return null;
@@ -81,6 +101,7 @@ export async function findSaved(url: string): Promise<ArticleMeta | null> {
 
 export async function deleteArticle(id: string) {
   recent.delete(id);
+  recentRaw.delete(id);
   if (!validId(id)) return;
   await updateDoc<ArticleMeta[]>(LIBRARY, oldList, (list) => {
     const i = list.findIndex((m) => m.id === id);

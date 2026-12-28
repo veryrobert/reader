@@ -56,13 +56,14 @@ export type EpisodeState = {
   time: number;
   duration: number;
   rate: number;
+  failed: boolean; // the audio couldn't be loaded
 };
 
 const SPEEDS = [1, 1.2, 1.5, 1.75, 2];
 const key = (src: string) => `reader:episode:${src}`; // the place in each episode, kept on this device
 
 let audio: HTMLAudioElement | null = null;
-let state: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1 };
+let state: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false };
 const listeners = new Set<() => void>();
 let lastSaved = -1;
 
@@ -97,8 +98,8 @@ function element(): HTMLAudioElement {
     remember(a.currentTime);
   });
   a.addEventListener("waiting", () => set({ waiting: true }));
-  a.addEventListener("error", () => a.getAttribute("src") && set({ playing: false, waiting: false }));
-  a.addEventListener("playing", () => set({ waiting: false }));
+  a.addEventListener("error", () => a.getAttribute("src") && set({ playing: false, waiting: false, failed: true }));
+  a.addEventListener("playing", () => set({ waiting: false, failed: false }));
   a.addEventListener("loadedmetadata", () => Number.isFinite(a.duration) && set({ duration: a.duration }));
   a.addEventListener("timeupdate", () => {
     const t = Math.floor(a.currentTime);
@@ -161,7 +162,7 @@ export const episode = {
     if (state.info?.src !== info.src) {
       if (state.info) remember(a.currentTime);
       const from = savedPlace(info.src) || info.start || (info.chapters ? introSkip() : 0);
-      set({ info, time: from, duration: info.duration ?? 0, waiting: true });
+      set({ info, time: from, duration: info.duration ?? 0, waiting: true, failed: false });
       a.src = info.src;
       if (from) a.addEventListener("loadedmetadata", () => (a.currentTime = from), { once: true });
     } else if (!state.info?.articleId && info.articleId) set({ info });
@@ -225,7 +226,7 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1 };
+const server: EpisodeState = { info: null, playing: false, waiting: false, time: 0, duration: 0, rate: 1, failed: false };
 
 /** The episode's state without re-rendering, for code that only needs to react to changes. */
 export function watchEpisode(l: (s: EpisodeState) => void): () => void {

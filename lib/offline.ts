@@ -8,7 +8,7 @@ const BOOK_BLOCKS = 300; // about two hours of listening
 // Offline listening. A service worker (public/sw.js) answers from these caches when there's no
 // connection. "Save offline" fills them: the article, each paragraph's audio address, and the audio.
 
-const DATA = "reader-data-v1";
+const DATA = "reader-saved-v1"; // kept: the service worker trims its own caches, never this one
 const AUDIO = "reader-audio-v1";
 const flag = (id: string) => `reader:offline:${id}`;
 

@@ -162,6 +162,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   // Which side this article came in from, when reached by swiping.
   const [enterFrom] = useState(() => takeSwipeDirection());
   const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
   const menuOpen = useRef(false);
   menuOpen.current = menu;
   const [shared, setShared] = useState(false);

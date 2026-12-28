@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 /** How much of the screen the on-screen keyboard covers, so a sheet can sit above it. */
 export function useKeyboardInset(active: boolean) {
@@ -62,6 +63,7 @@ export default function Sheet({
   useEffect(() => (open ? lockScroll() : undefined), [open]);
   // Focus moves into the sheet once, when it opens.
   const panel = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(open, panel);
   useEffect(() => {
     if (open) requestAnimationFrame(() => panel.current?.focus({ preventScroll: true }));
   }, [open]);
