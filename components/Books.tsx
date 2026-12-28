@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { MagnifyingGlass, X, CircleNotch } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import BookCover from "./BookCover";
 import BookSheet from "./BookSheet";
@@ -19,10 +20,46 @@ export default function Books({
   onSave: (url: string, opts?: { openAfter?: boolean; extra?: Record<string, string> }) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState<ShelfBook | null>(null);
+  const [query, setQuery] = useState("");
+  const found = useSearch(query);
+  const pick = (b: ShelfBook) => (b.article ? onOpen(b.article) : setOpen(b));
   const shelves = SHELVES.map((s) => ({ ...s, books: s.yours ? (yours[s.id] ?? []) : (s.books ?? []) })).filter((s) => s.books.length);
+  const q = query.trim().toLowerCase();
+  const mine = q ? (yours.mine ?? []).filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q)) : [];
   return (
     <div className="mt-2">
-      {shelves.map((s, si) => (
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-1 bg-bg/90 px-1 pb-3 pt-2 backdrop-blur">
+        <label className="flex h-11 items-center gap-2.5 rounded-full bg-sunk px-4 ring-1 ring-line focus-within:ring-ink-3">
+          <MagnifyingGlass size={17} className="shrink-0 text-ink-3" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Title or author"
+            aria-label="Search books"
+            enterKeyHint="search"
+            autoCorrect="off"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {found.busy ? <CircleNotch size={16} className="shrink-0 animate-spin text-ink-3" /> : null}
+          {query ? (
+            <button onClick={() => setQuery("")} aria-label="Clear" className="-mr-1.5 grid size-8 shrink-0 place-items-center text-ink-3">
+              <X size={15} />
+            </button>
+          ) : null}
+        </label>
+      </div>
+      {q ? (
+        <>
+          {mine.length ? <Grid name="My books" books={mine} onPick={pick} /> : null}
+          {found.books.length ? (
+            <Grid name={mine.length ? "Free books" : undefined} books={found.books} onPick={pick} />
+          ) : !found.busy && found.done ? (
+            mine.length ? null : <p className="mt-10 text-center text-[14px] text-ink-3">No books found</p>
+          ) : null}
+        </>
+      ) : null}
+      {!q && shelves.map((s, si) => (
         <section key={s.id} className="mt-8 first:mt-2">
           <h2 className="title-serif text-[22px] leading-tight">{s.name}</h2>
           <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -45,4 +82,60 @@ export default function Books({
       <BookSheet book={open} onClose={() => setOpen(null)} onSave={onSave} />
     </div>
   );
+}
+
+function Grid({ name, books, onPick }: { name?: string; books: ShelfBook[]; onPick: (b: ShelfBook) => void }) {
+  return (
+    <section className="mt-6 first:mt-2">
+      {name ? <h2 className="title-serif text-[22px] leading-tight">{name}</h2> : null}
+      <ul className={`${name ? "mt-4" : "mt-2"} grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6`}>
+        {books.map((b) => (
+          <li key={bookKey(b)}>
+            <button onClick={() => onPick(b)} className="block w-full text-left transition-transform duration-200 active:scale-[0.98]">
+              <BookCover title={b.title} author={b.author} image={b.cover} />
+              <p className="mt-2.5 line-clamp-2 text-[13px] leading-snug text-ink">{b.title}</p>
+              <p className="mt-0.5 truncate text-[12px] text-ink-3">{b.author}</p>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const searches = new Map<string, Promise<ShelfBook[]>>();
+
+/** The free catalogues' books for a query, a moment after typing stops. */
+function useSearch(query: string) {
+  const [state, setState] = useState<{ q: string; books: ShelfBook[]; busy: boolean; done: boolean }>({ q: "", books: [], busy: false, done: false });
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setState({ q, books: [], busy: false, done: false });
+      return;
+    }
+    let live = true;
+    setState((s) => ({ ...s, busy: true, done: false }));
+    const t = setTimeout(() => {
+      const key = q.toLowerCase();
+      if (!searches.has(key))
+        searches.set(
+          key,
+          fetch(`/api/library/search?q=${encodeURIComponent(q)}`)
+            .then((r) => (r.ok ? r.json() : { books: [] }))
+            .then((d: { books?: ShelfBook[] }) => d.books ?? [])
+            .catch(() => [])
+            .then((books) => {
+              if (!books.length) searches.delete(key);
+              return books;
+            }),
+        );
+      searches.get(key)!.then((books) => live && setState({ q, books, busy: false, done: true }));
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+  return state;
 }

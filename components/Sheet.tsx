@@ -22,6 +22,26 @@ export function useKeyboardInset(active: boolean) {
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 
 /** A bottom sheet with a scrim. Drag down or tap outside to close. */
+// While a sheet is open the page behind it stays put. iPhone ignores overflow: hidden on the body, so the
+// body is pinned where it was and put back after; several sheets open at once share one lock.
+let locks = 0;
+let restore = () => {};
+function lockScroll() {
+  if (locks++ === 0) {
+    const y = window.scrollY;
+    const body = document.body.style;
+    const before = { position: body.position, top: body.top, width: body.width, overflow: body.overflow };
+    Object.assign(body, { position: "fixed", top: `-${y}px`, width: "100%", overflow: "hidden" });
+    restore = () => {
+      Object.assign(body, before);
+      window.scrollTo(0, y);
+    };
+  }
+  return () => {
+    if (--locks === 0) restore();
+  };
+}
+
 export default function Sheet({
   open,
   onClose,
@@ -39,6 +59,7 @@ export default function Sheet({
 }) {
   const drag = useDragControls();
   const keyboard = useKeyboardInset(open);
+  useEffect(() => (open ? lockScroll() : undefined), [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
