@@ -75,7 +75,7 @@ export default function Books({
           {others.length ? (
             <Grid name={mine.length ? "Free books" : undefined} books={others} onPick={pick} />
           ) : !found.busy && found.done ? (
-            mine.length ? null : <p className="mt-10 text-center text-[14px] text-ink-3">{filtered ? "No books match those filters" : "No books found"}</p>
+            mine.length ? null : <p className="mt-4 text-[15px] leading-relaxed text-ink-3">{filtered ? "No books match those filters." : "No books found."}</p>
           ) : null}
         </>
       ) : null}

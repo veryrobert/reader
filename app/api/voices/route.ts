@@ -13,6 +13,6 @@ export async function GET(req: Request) {
     const [voices, credits] = await Promise.all([elevenVoices(), elevenCredits().catch(() => null)]);
     return Response.json({ voices: voices.map(({ preview: _p, ...v }) => v), ...(credits ?? {}) }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : "Couldn't reach ElevenLabs" }, { status: 502 });
+    return Response.json({ error: err instanceof Error ? err.message : "Couldn’t reach ElevenLabs" }, { status: 502 });
   }
 }

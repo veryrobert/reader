@@ -35,7 +35,7 @@ async function viaReader(url: string): Promise<string> {
     headers: { "x-return-format": "html", accept: "text/html" },
     signal: AbortSignal.timeout(25_000),
   });
-  if (!res.ok) throw new Error(`The page couldn't be loaded (${res.status})`);
+  if (!res.ok) throw new Error(`The page couldn’t be loaded (${res.status})`);
   return res.text();
 }
 
@@ -244,7 +244,7 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
 
   // A bot check rather than the article: say so, instead of saving "Please enable JS".
   if (isBotCheck(result.title ?? "", blocks)) {
-    throw new Error("This site blocks apps like this one. Save it from Safari's share sheet instead, which sends the page as you see it.");
+    throw new Error("This site blocks apps like this one. Save it from Safari’s share sheet instead, which sends the page as you see it.");
   }
 
   // Drop a leading heading that repeats the title.

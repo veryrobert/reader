@@ -69,7 +69,7 @@ export async function POST(req: Request) {
   } catch {
     // Say what arrived, so a Shortcut that's set up wrong shows why.
     const got = text ? `${text.length} characters of ${type || "unknown type"}` : `nothing (${type || "no type"})`;
-    return Response.json({ error: `That isn't a link. Reader got ${got}.` }, { status: 400 });
+    return Response.json({ error: `That isn’t a link. Reader got ${got}.` }, { status: 400 });
   }
 
   try {
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
     }
     const article = fromLibrary ?? (await youTubeArticle(url)) ?? (await hackerNewsArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
-      return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
+      return Response.json({ error: "Couldn’t find an article on that page." }, { status: 422 });
     }
     // The page may name itself differently from the link that led to it.
     const after = article.url && article.url !== url ? findSaved(article.url) : null;
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
     const { blocks: _b, ...meta } = article;
     return Response.json(meta, { status: 201 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Couldn't save that page.";
+    const message = err instanceof Error ? err.message : "Couldn’t save that page.";
     return Response.json({ error: message }, { status: 422 });
   }
 }
@@ -135,7 +135,7 @@ async function saveDocument(doc: UploadedDocument) {
     else for (const part of splitLong(text)) blocks.push({ type: "p", text: part });
   }
   if (!blocks.some((b) => b.type === "p")) {
-    return Response.json({ error: "There's no text to read in that PDF. It may be a scan." }, { status: 422 });
+    return Response.json({ error: "There’s no text to read in that PDF. It may be a scan." }, { status: 422 });
   }
 
   const id = newId();

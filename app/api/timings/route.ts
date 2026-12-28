@@ -42,14 +42,14 @@ export async function GET(req: Request) {
 
   try {
     const bytes = await readAudio(audio);
-    if (!bytes) return Response.json({ error: "Couldn't read the audio" }, { status: 500 });
+    if (!bytes) return Response.json({ error: "Couldn’t read the audio" }, { status: 500 });
     const starts = await wordTimings(bytes, block.text);
     if (!starts) return Response.json({ error: "Nothing heard" }, { status: 422 });
     const body = { starts: starts.map((t) => Math.round(t * 1000) / 1000) };
     await save(timingsPath, JSON.stringify(body), "application/json");
     return json(body);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Couldn't time the words";
+    const message = err instanceof Error ? err.message : "Couldn’t time the words";
     return Response.json({ error: message }, { status: 502 });
   }
 }

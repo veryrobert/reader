@@ -22,19 +22,19 @@ export async function GET(req: Request) {
   try {
     url = new URL(q.get("url") ?? "").toString();
   } catch {
-    return Response.json({ error: "That isn't a link." }, { status: 400 });
+    return Response.json({ error: "That isn’t a link." }, { status: 400 });
   }
   const hit = recent.get(url);
   if (hit && Date.now() - hit.at < 3_600_000) return Response.json(hit.article);
   try {
     const feed = q.get("feed");
     const made = (feed ? await podcastArticle(url, feed).catch(() => null) : null) ?? (await youTubeArticle(url)) ?? (await hackerNewsArticle(url)) ?? (await extract(url));
-    if (!made.blocks.length) return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
+    if (!made.blocks.length) return Response.json({ error: "Couldn’t find an article on that page." }, { status: 422 });
     const article = { ...made, id: `preview-${createHash("sha256").update(url).digest("hex").slice(0, 12)}` };
     recent.set(url, { at: Date.now(), article });
     if (recent.size > 50) recent.delete(recent.keys().next().value!);
     return Response.json(article);
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : "Couldn't open that page." }, { status: 422 });
+    return Response.json({ error: err instanceof Error ? err.message : "Couldn’t open that page." }, { status: 422 });
   }
 }

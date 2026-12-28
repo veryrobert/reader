@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   try {
     target = new URL((url ?? "").trim()).toString();
   } catch {
-    return Response.json({ error: "That isn't a link." }, { status: 400 });
+    return Response.json({ error: "That isn’t a link." }, { status: 400 });
   }
   try {
     const feed = await loadFeed(target);

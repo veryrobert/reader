@@ -40,7 +40,7 @@ async function readAll<T>(prefix: string, { strict = false } = {}): Promise<{ ke
         : null;
       if (raw === null) raw = await readStored(f).catch(() => null);
       // A feed that can't be read is an error, not a feed that's gone: the app keeps what it has.
-      if (raw === null && strict) throw new Error(`Couldn't read ${f.pathname}`);
+      if (raw === null && strict) throw new Error(`Couldn’t read ${f.pathname}`);
       try {
         return raw ? { key: f.pathname.slice(prefix.length).replace(/\.json$/, ""), value: JSON.parse(raw) as T } : null;
       } catch {

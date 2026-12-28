@@ -380,7 +380,7 @@ const Library = memo(
             />
             <motion.button
               type="submit"
-              aria-label="Save"
+              aria-label="Add"
               disabled={!pasteable || Boolean(saving)}
               animate={{ scale: pasteable ? 1 : 0.85, opacity: pasteable ? 1 : 0.25 }}
               className="grid size-10 shrink-0 place-items-center rounded-full bg-pill text-pill-ink disabled:cursor-default"
@@ -901,7 +901,7 @@ function Feeds({
       body: JSON.stringify({ url }),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || "Couldn't add that feed.");
+    if (!res.ok) throw new Error(json.error || "Couldn’t add that feed.");
     onFeeds(json.feeds);
     feedsRef.current = json.feeds;
     const items = latest([...(json.items ?? []), ...(feedCache.items ?? [])]);
@@ -919,7 +919,7 @@ function Feeds({
       setValue("");
       setAdding(false);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Couldn't add that feed.");
+      setMessage(err instanceof Error ? err.message : "Couldn’t add that feed.");
     } finally {
       setBusy(false);
     }
@@ -1054,7 +1054,7 @@ function Feeds({
               })}
         </ul>
         {items && !posts.length ? (
-          <p className="mt-4 text-[15px] text-ink-3">
+          <p className="mt-4 text-[15px] leading-relaxed text-ink-3">
             {errors.includes(feed.title) ? "This feed couldn’t be loaded just now." : "No posts in this feed."}
           </p>
         ) : null}
@@ -1114,7 +1114,7 @@ function Feeds({
       </Reorder.Group>
 
       {!feeds.length ? (
-        <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-ink-3">
+        <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-ink-3">
           No feeds yet. Tap + to follow a blog or news site.
         </p>
       ) : null}

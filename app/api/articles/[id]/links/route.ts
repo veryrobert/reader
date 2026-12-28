@@ -27,6 +27,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     await save(path, JSON.stringify(body), "application/json");
     return Response.json(body);
   } catch {
-    return Response.json({ error: "Couldn't read the original again" }, { status: 502 });
+    return Response.json({ error: "Couldn’t read the original again" }, { status: 502 });
   }
 }

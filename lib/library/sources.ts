@@ -217,7 +217,7 @@ export function parseGutenberg(html: string, id: number, entry: Awaited<ReturnTy
   for (let i = blocks.length - 1; i >= Math.max(0, blocks.length - 12); i--)
     if (PRINTER.test(blocks[i].text) || /\bGrosset\b|Transcriber/i.test(blocks[i].text)) blocks.splice(i, 1);
   while (blocks.at(-1)?.type === "h") blocks.pop(); // a heading with nothing after it
-  if (blocks.filter((b) => b.type === "p" || b.verse).length < 5) throw new Error("Couldn't find the text of that book.");
+  if (blocks.filter((b) => b.type === "p" || b.verse).length < 5) throw new Error("Couldn’t find the text of that book.");
 
   const wordCount = blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
   const title = entry?.title || clean(document.querySelector("title")?.textContent ?? "").replace(/ \| Project Gutenberg$/, "");
@@ -296,7 +296,7 @@ export async function librivoxArticle(url: string, cover?: string): Promise<Arti
   const id = Number(url.match(/^https?:\/\/(?:www\.)?librivox\.org\/api\/feed\/audiobooks\?id=(\d+)/)?.[1]);
   if (!id) return null;
   const book = await librivoxBook(id);
-  if (!book) throw new Error("LibriVox doesn't have that recording any more.");
+  if (!book) throw new Error("LibriVox doesn’t have that recording any more.");
   if (!book.chapters.length) throw new Error("That recording has no chapters to play yet.");
   const blocks: Block[] = (book.description ? splitLong(book.description) : [`Read for LibriVox.`]).map((text) => ({ type: "p", text }));
   return {

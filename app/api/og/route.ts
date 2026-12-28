@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     url = new URL(raw);
     if (!/^https?:$/.test(url.protocol)) throw new Error();
   } catch {
-    return Response.json({ error: "That isn't a link." }, { status: 400 });
+    return Response.json({ error: "That isn’t a link." }, { status: 400 });
   }
 
   const key = url.toString();

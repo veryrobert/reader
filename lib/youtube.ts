@@ -20,7 +20,7 @@ export async function youTubeArticle(url: string): Promise<Article | null> {
   const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(watch)}&format=json`, {
     headers: { "user-agent": UA },
   });
-  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "That video can't be embedded." : "Couldn't find that video.");
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "That video can’t be embedded." : "Couldn’t find that video.");
   const info = (await res.json()) as { title?: string; author_name?: string; author_url?: string; thumbnail_url?: string };
 
   let description = "";

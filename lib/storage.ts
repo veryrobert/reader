@@ -155,7 +155,7 @@ async function updateOnce<T>(pathname: string, start: () => Promise<T>, change: 
       await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
     }
   }
-  throw new Error("Couldn't save: too many changes at once");
+  throw new Error("Couldn’t save: too many changes at once");
 }
 
 /** Read an item already returned by listPaths without another lookup. */

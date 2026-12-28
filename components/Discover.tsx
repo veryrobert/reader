@@ -226,7 +226,7 @@ export default memo(function Discover({
       />
 
       {data && !picks.length ? (
-        <p className="mt-6 text-[15px] leading-relaxed text-ink-3">Nothing new to suggest. Pull down to look again.</p>
+        <p className="mt-4 text-[15px] leading-relaxed text-ink-3">Nothing new to suggest. Pull down to look again.</p>
       ) : null}
       {data ? (
         <p className="mt-8 text-[12.5px] leading-snug text-ink-3">

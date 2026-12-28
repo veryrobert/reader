@@ -12,7 +12,7 @@ export const elevenConfigured = () => Boolean(key());
 
 async function call(path: string, init: RequestInit = {}) {
   const k = key();
-  if (!k) throw new Error("ElevenLabs isn't set up. Add ELEVENLABS_API_KEY in Vercel's environment variables.");
+  if (!k) throw new Error("ElevenLabs isn’t set up. Add ELEVENLABS_API_KEY in Vercel’s environment variables.");
   const res = await fetch(`${API}${path}`, { ...init, headers: { "xi-api-key": k, "content-type": "application/json", ...init.headers } });
   if (!res.ok) {
     const text = await res.text();

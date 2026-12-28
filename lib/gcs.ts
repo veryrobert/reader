@@ -31,7 +31,7 @@ export async function gcsSave(pathname: string, body: Buffer, contentType: strin
     headers: { ...(await auth()), "content-type": contentType, "cache-control": "private, max-age=31536000, immutable" },
     body: new Uint8Array(body),
   });
-  if (!res.ok) throw new Error(`Couldn't save to Cloud Storage (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw new Error(`Couldn’t save to Cloud Storage (${res.status}): ${(await res.text()).slice(0, 200)}`);
 }
 
 /** A file's bytes, or the part asked for with a Range header. */

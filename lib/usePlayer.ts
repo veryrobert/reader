@@ -1,5 +1,6 @@
 "use client";
 
+import { plainError } from "./plain";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Article, VoiceSettings } from "./types";
 import { demoAudioUrl, demoSampleUrl } from "./demo";
@@ -167,7 +168,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (!p) {
       p = fetch(ttsPath(a.id, i, s)).then(async (r) => {
         const json = await r.json().catch(() => ({}));
-        if (!r.ok || !json.url) throw new Error(json.error || "Couldn't load audio");
+        if (!r.ok || !json.url) throw new Error(json.error || "Couldn’t load the audio.");
         return json.url as string;
       });
       p.catch(() => urls.current.delete(key));
@@ -261,7 +262,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
             },
             (w) => token === run.current && setWord(w),
           );
-          if (!ok) throw new Error("This browser can't read aloud");
+          if (!ok) throw new Error("This browser can’t read aloud");
           setStatus("playing");
           keep();
           return;
@@ -307,7 +308,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       } catch (err) {
         if (token !== run.current) return;
         setStatus("error");
-        setError(err instanceof Error ? err.message : "Playback failed");
+        setError(plainError(err instanceof Error ? err.message : undefined));
       }
     },
     [urlFor],
@@ -667,7 +668,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       if (token !== run.current) return;
       if (!url) {
         audio.pause();
-        if (!speak(SAMPLE_TEXT, s.speed, () => {})) throw new Error("This browser can't read aloud");
+        if (!speak(SAMPLE_TEXT, s.speed, () => {})) throw new Error("This browser can’t read aloud");
         return;
       }
       audio.src = url;
@@ -679,7 +680,7 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
     if (s.provider === "gemini") q.set("style", s.style);
     const res = await fetch(`/api/tts?${q}`);
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || !json.url) throw new Error(json.error || "Couldn't load the sample");
+    if (!res.ok || !json.url) throw new Error(json.error || "Couldn’t load the sample");
     // A later tap on another voice wins.
     if (token !== run.current) return;
     audio.src = json.url;

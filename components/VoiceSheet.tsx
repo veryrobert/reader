@@ -75,7 +75,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
         // A voice from the list, if the one remembered isn't on it.
         if (j.voices?.length && !j.voices.some((v: CarouselVoice) => v.id === settings.voice)) onChange({ voice: j.voices[0].id });
       })
-      .catch(() => !gone && setEleven({ error: "Couldn't reach ElevenLabs." }));
+      .catch(() => !gone && setEleven({ error: "Couldn’t reach ElevenLabs." }));
     return () => {
       gone = true;
     };
@@ -105,7 +105,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
     try {
       await onPreview({ ...settings, voice, style });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't play the sample");
+      setError(err instanceof Error ? err.message : "Couldn’t play the sample");
       // Keep the card's wave moving for about the length of the sample.
       await new Promise((r) => setTimeout(r, 4500));
     } finally {
@@ -406,7 +406,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     <span className="mt-1 block text-ink-2">
                       {isRecorded({ ...settings, style })
                         ? `${settings.voice} is recorded for the demo.`
-                        : `${settings.voice} isn't recorded for the demo, so your browser's voice reads instead. Charon and Kore on Chirp, and Kore on Gemini, are recorded.`}
+                        : `${settings.voice} isn’t recorded for the demo, so your browser’s voice reads instead. Charon and Kore on Chirp, and Kore on Gemini, are recorded.`}
                     </span>
                   ) : null}
                 </motion.p>

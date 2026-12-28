@@ -32,7 +32,7 @@ export async function GET(req: Request) {
         const v = (await elevenVoices()).find((x) => x.id === voice);
         return v?.preview ? Response.json({ url: v.preview }) : Response.json({ error: "No sample for that voice" }, { status: 404 });
       } catch (err) {
-        return Response.json({ error: err instanceof Error ? err.message : "Couldn't reach ElevenLabs" }, { status: 502 });
+        return Response.json({ error: err instanceof Error ? err.message : "Couldn’t reach ElevenLabs" }, { status: 502 });
       }
     }
   } else if (!VOICES.some((v) => v.name === voice)) {
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     const stored = await saveAudio(pathname, audio);
     return Response.json({ url: stored.url, cached: false });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Couldn't generate audio";
+    const message = err instanceof Error ? err.message : "Couldn’t generate audio";
     return Response.json({ error: message }, { status: 500 });
   }
 }

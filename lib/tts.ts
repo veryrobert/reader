@@ -60,7 +60,7 @@ async function bearer(): Promise<string | null> {
       return tokenOf(await federated.getAccessToken());
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      throw new Error(`Couldn't sign in to Google: ${text.split(/ Enable it by visiting| If you enabled/)[0]}`);
+      throw new Error(`Couldn’t sign in to Google: ${text.split(/ Enable it by visiting| If you enabled/)[0]}`);
     }
   }
   if (adcUnavailable) return null;

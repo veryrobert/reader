@@ -215,7 +215,7 @@ async function findFeed(url: string): Promise<Parsed & { url: string }> {
   const feedUrl = new URL(href, first.url).toString();
   const second = await get(feedUrl);
   const parsed = parse(second.body, second.url);
-  if (!parsed) throw new Error("That feed couldn't be read.");
+  if (!parsed) throw new Error("That feed couldn’t be read.");
   return { ...parsed, url: feedUrl };
 }
 

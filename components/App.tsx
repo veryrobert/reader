@@ -219,7 +219,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         return a;
       }
       const res = await fetch(`/api/articles/${id}`);
-      if (!res.ok) throw new Error("Couldn't open that article");
+      if (!res.ok) throw new Error("Couldn’t open that article.");
       const a = (await res.json()) as Article;
       cache.current.set(id, a);
       return a;
@@ -361,7 +361,7 @@ export default function App({ initialArticles, initialState = emptyState, render
           // Ready the voice for articles; a book is mostly read, so its voice waits for Listen.
           if (player.article?.id !== a.id && a.domain !== "gutenberg.org") player.prefetch(a, startFor(a));
         })
-        .catch(() => setNotice("Couldn't open that article."));
+        .catch(() => setNotice("Couldn’t open that article."));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [loadArticle, base, player.prefetch, startFor],
@@ -377,7 +377,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   const saveFile = useCallback(
     async (file: File) => {
       if (demo) {
-        setNotice("The demo can't save files. Everything here is sample text.");
+        setNotice("The demo can’t save files. Everything here is sample text.");
         return false;
       }
       setSaving(file.name);
@@ -386,18 +386,18 @@ export default function App({ initialArticles, initialState = emptyState, render
       try {
         const { readPdf } = await import("@/lib/pdf");
         const doc = await readPdf(file);
-        if (!doc.blocks.length) throw new Error("There's no text to read in that PDF. It may be a scan.");
+        if (!doc.blocks.length) throw new Error("There’s no text to read in that PDF. It may be a scan.");
         const res = await fetch("/api/articles", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ document: { ...doc, name: file.name } }),
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.error || `Couldn't save that PDF (error ${res.status}).`);
+        if (!res.ok) throw new Error(json.error || `Couldn’t save that PDF (error ${res.status}).`);
         setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
         return true;
       } catch (err) {
-        setNotice(err instanceof Error ? err.message : "Couldn't read that PDF.");
+        setNotice(err instanceof Error ? err.message : "Couldn’t read that PDF.");
         return false;
       } finally {
         setSaving(null);
@@ -437,14 +437,14 @@ export default function App({ initialArticles, initialState = emptyState, render
       fetch(`/api/articles/preview?${q}`)
         .then(async (r) => {
           const json = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(json.error || "Couldn't open that page.");
+          if (!r.ok) throw new Error(json.error || "Couldn’t open that page.");
           const a = { ...(json as Article), id };
           setPreview((cur) => (cur?.meta.id === id ? { ...cur, meta: { ...meta, ...withoutBlocks(a), id }, article: a } : cur));
         })
         .catch((err) => {
           setPreview((cur) => (cur?.meta.id === id ? null : cur));
           setOpenId((cur) => (cur === id ? null : cur));
-          setNotice(err instanceof Error ? err.message : "Couldn't open that page.");
+          setNotice(err instanceof Error ? err.message : "Couldn’t open that page.");
         });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -478,7 +478,7 @@ export default function App({ initialArticles, initialState = emptyState, render
     async (url: string, { openAfter = false, feed, extra, speak = false }: { openAfter?: boolean; feed?: string; extra?: Record<string, string>; speak?: boolean } = {}) => {
       if (speak) player.unlock(); // still inside the tap: lets the voice start once the book has loaded
       if (demo) {
-        setNotice("The demo can't save links. Everything here is sample text.");
+        setNotice("The demo can’t save links. Everything here is sample text.");
         return false;
       }
       setSaving(url);
@@ -490,7 +490,7 @@ export default function App({ initialArticles, initialState = emptyState, render
           body: JSON.stringify({ ...extra, url, feed }),
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);
+        if (!res.ok) throw new Error(json.error || `Couldn’t save that page (error ${res.status}).`);
         setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
         lastSaved.current = json.id;
         if (openAfter) {
@@ -504,7 +504,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         }
         return true;
       } catch (err) {
-        setNotice(err instanceof Error ? err.message : "Couldn't save that page.");
+        setNotice(err instanceof Error ? err.message : "Couldn’t save that page.");
         return false;
       } finally {
         setSaving(null);
@@ -605,7 +605,7 @@ export default function App({ initialArticles, initialState = emptyState, render
       await downloadArticle(a, settingsRef.current, (done, total) => setDownload({ id: a.id, done, total }));
       setDownloaded((d) => ({ ...d, [a.id]: true }));
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn't save that article for offline.");
+      setNotice(err instanceof Error ? err.message : "Couldn’t save that article for offline.");
     } finally {
       setDownload(null);
     }
