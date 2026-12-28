@@ -45,6 +45,15 @@ export async function fetchPage(url: string, preferReader = false): Promise<stri
 
 // The text of the pages sites show a script instead of the article.
 const BOT_CHECK = /enable (JS|JavaScript)|disable any ad ?blocker|security verification|verify (that )?you are (a )?human|captcha|access denied|just a moment\.\.\./i;
+// Phrases only a bot check uses (Cloudflare and similar), however long the page around them.
+const BOT_PAGE = /performing security verification|verifies you are not a bot|incompatible browser extension or network configuration|checking (if the site connection is secure|your browser before accessing)|attention required!? \| cloudflare|enable javascript and cookies to continue|press (&|and) hold|are you a robot/i;
+
+/** The page is a bot check rather than the article. */
+function isBotCheck(title: string, blocks: Block[]) {
+  const text = blocks.filter((b) => b.type !== "img").map((b) => b.text).join(" ");
+  const opening = `${title} ${text.split(/\s+/).slice(0, 120).join(" ")}`;
+  return BOT_PAGE.test(opening) || (text.split(/\s+/).length < 80 && BOT_CHECK.test(`${title} ${text}`));
+}
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
@@ -182,12 +191,12 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
   let blocks = toBlocks(result.content ?? "", url);
 
   // A page that loaded but had nothing readable (a bot check, a script-only page): try the reader.
-  if (!providedHtml && blocks.filter((b) => b.type !== "img").length < 2) {
+  if (!providedHtml && (blocks.filter((b) => b.type !== "img").length < 2 || isBotCheck(result.title ?? "", blocks))) {
     try {
       html = await fetchPage(url, true);
       const retry = await Defuddle(html, url);
       const retryBlocks = toBlocks(retry.content ?? "", url);
-      if (retryBlocks.length > blocks.length) {
+      if (isBotCheck(result.title ?? "", blocks) ? !isBotCheck(retry.title ?? "", retryBlocks) : retryBlocks.length > blocks.length) {
         result = retry;
         blocks = retryBlocks;
       }
@@ -195,8 +204,7 @@ export async function extract(url: string, providedHtml?: string): Promise<Artic
   }
 
   // A bot check rather than the article: say so, instead of saving "Please enable JS".
-  const words = blocks.filter((b) => b.type !== "img").map((b) => b.text).join(" ");
-  if (words.split(/\s+/).length < 80 && BOT_CHECK.test(`${result.title} ${words}`)) {
+  if (isBotCheck(result.title ?? "", blocks)) {
     throw new Error("This site blocks apps like this one. Save it from Safari's share sheet instead, which sends the page as you see it.");
   }
 
