@@ -274,3 +274,14 @@ html {
 .verse:has(+ .verse[data-cont]) {
   margin-bottom: 0;
 }
+
+/* A verse line too long for the screen carries on indented under itself, as printed plays do. Where a
+   browser can't indent each line (Chrome), lines simply wrap to the left edge. */
+.verse {
+  text-indent: 0;
+}
+@supports (text-indent: 1em hanging each-line) {
+  .verse {
+    text-indent: 1.4em hanging each-line;
+  }
+}

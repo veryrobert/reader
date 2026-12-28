@@ -1874,7 +1874,7 @@ const BlockView = memo(function BlockView({
             ref={ref}
             onClick={onTap}
             data-cont={block.cont ? "" : undefined}
-            className={`${common} verse my-6 whitespace-pre-line pl-[1.4em] [text-indent:0]`}
+            className={`${common} verse my-6 whitespace-pre-line pl-[1.4em]`}
           >
             {content}
           </p>
