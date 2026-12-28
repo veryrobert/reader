@@ -146,3 +146,23 @@ test("library filters open from the search box and show when they're on", async 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
 });
+
+test("the same link saved twice at once is saved once", async ({ request }) => {
+  const paras = Array.from({ length: 12 }, (_, i) => `<p>Paragraph ${i + 1} of a page saved twice at the same moment, long enough to count as reading.</p>`).join("");
+  const html = `<html><head><title>Saved twice</title></head><body><article><h1>Saved twice</h1>${paras}</article></body></html>`;
+  const send = () => request.post("/api/articles", { data: { url: `https://example.com/saved-twice-${Date.now() >> 12}`, html } });
+  const [a, b] = await Promise.all([send(), send()]);
+  const [ja, jb] = [await a.json(), await b.json()];
+  expect(ja.id).toBeTruthy();
+  expect(jb.id).toBe(ja.id);
+});
+
+test("archiving from an article closes it and offers undo", async ({ page }) => {
+  await page.goto("/?a=testarticle01");
+  await page.getByRole("button", { name: "More" }).first().click();
+  await page.getByText("Archive", { exact: true }).click();
+  await expect(page.getByText("Archived")).toBeVisible();
+  await expect(page).not.toHaveURL(/a=testarticle01/);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("A long test article").first()).toBeVisible();
+});

@@ -72,6 +72,14 @@ export async function POST(req: Request) {
     return Response.json({ error: `That isn’t a link. Reader got ${got}.` }, { status: 400 });
   }
 
+  // The same link sent twice at once (a double tap, the share sheet and a paste): the second waits for
+  // the first and then finds it saved, rather than both saving a copy.
+  const key = sameUrl(url);
+  const earlier = saving.get(key);
+  let done = () => {};
+  if (earlier) await earlier;
+  else saving.set(key, new Promise<void>((r) => (done = r)));
+
   try {
     // Already saved: hand back the copy you have rather than adding it again.
     const library = await listArticles(); // read once for both checks
@@ -114,8 +122,15 @@ export async function POST(req: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn’t save that page.";
     return Response.json({ error: message }, { status: 422 });
+  } finally {
+    if (!earlier) {
+      saving.delete(key);
+      done();
+    }
   }
 }
+
+const saving = new Map<string, Promise<void>>();
 
 type UploadedDocument = {
   title?: string;

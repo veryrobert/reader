@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "@/lib/toast";
 import Img from "./Img";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowClockwise, Check, CircleNotch, EyeSlash, Play, Plus, Shuffle } from "@phosphor-icons/react";
@@ -94,10 +95,23 @@ export default memo(function Discover({
     await onSave(p.url, { openAfter, feed: p.audio ? p.source : undefined });
     setSavingUrl(null);
   };
+  // Hidden at once; told to the server once Undo has had its five seconds.
   const hide = (p: DiscoverPick) => {
     setHidden((h) => new Set(h).add(p.url));
+    let undone = false;
+    showToast("Hidden from Discover", () => {
+      undone = true;
+      setHidden((h) => {
+        const n = new Set(h);
+        n.delete(p.url);
+        return n;
+      });
+    });
     if (!demo)
-      fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: p.url }) }).catch(() => {});
+      setTimeout(() => {
+        if (!undone)
+          fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hide: p.url }) }).catch(() => {});
+      }, 5200);
   };
 
   const picks = (data?.picks ?? []).filter((p) => !hidden.has(p.url));
@@ -231,7 +245,7 @@ export default memo(function Discover({
       {data ? (
         <p className="mt-8 text-[12px] leading-snug text-ink-3">
           Based on the {data.basedOn} {data.basedOn === 1 ? "article" : "articles"} you’ve saved, counting most what you finished and
-          highlighted. The news is the latest from each paper. Picked again every morning. The eye hides one that isn’t for you.
+          highlighted. The news is the latest from each paper. Picked again every morning.
         </p>
       ) : null}
     </div>
@@ -306,11 +320,9 @@ function Meta({ p, className = "" }: { p: DiscoverPick; className?: string }) {
         <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-ink-2">
           <Shuffle size={12} weight="bold" /> Different
         </span>
-      ) : (
-        <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-ink-2">{p.match}%</span>
-      )}
+      ) : null}
       <span className="min-w-0 truncate">
-        {p.fixed ? "" : "· "}
+        {p.wildcard && !p.fixed ? "· " : ""}
         {parts.join(" · ")}
       </span>
     </p>

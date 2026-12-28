@@ -17,6 +17,8 @@ import EpisodeBar from "./EpisodeBar";
 import { watchEpisode } from "@/lib/episode";
 import VoiceSheet from "./VoiceSheet";
 import Loader from "./Loader";
+import Toast from "./Toast";
+import { showToast } from "@/lib/toast";
 import { DEFAULT_DISPLAY, loadDisplay, saveDisplay, type Display } from "@/lib/display";
 
 type Props = {
@@ -475,6 +477,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   const previewRef = useRef(preview);
   previewRef.current = preview;
 
+  const inFlight = useRef(new Set<string>());
   const saveLink = useCallback(
     async (url: string, { openAfter = false, feed, extra, speak = false }: { openAfter?: boolean; feed?: string; extra?: Record<string, string>; speak?: boolean } = {}) => {
       if (speak) player.unlock(); // still inside the tap: lets the voice start once the book has loaded
@@ -482,6 +485,9 @@ export default function App({ initialArticles, initialState = emptyState, render
         setNotice("The demo can’t save links. Everything here is sample text.");
         return false;
       }
+      // Already on its way: a second tap doesn't send it again.
+      if (inFlight.current.has(url)) return false;
+      inFlight.current.add(url);
       setSaving(url);
       setNotice("");
       try {
@@ -508,6 +514,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t save that page."));
         return false;
       } finally {
+        inFlight.current.delete(url);
         setSaving(null);
       }
     },
@@ -585,6 +592,17 @@ export default function App({ initialArticles, initialState = emptyState, render
     [updateArticle],
   );
 
+  /** Archive or move back, with Undo. From an open article, archiving also closes it. */
+  const archiveWithUndo = useCallback(
+    (id: string, fromReader = false) => {
+      const was = Boolean(stateRef.current.articles[id]?.archived);
+      toggleArchive(id);
+      if (fromReader && !was) openArticle(null);
+      showToast(was ? "Moved back to the queue" : "Archived", () => toggleArchive(id));
+    },
+    [toggleArchive, openArticle],
+  );
+
   // ---- Highlights ----------------------------------------------------------------
 
   const setHighlights = useCallback(
@@ -660,6 +678,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
       <TopProgress player={player} hidden={lastPlayed !== "voice"} />
+      <Toast />
       {/* First in the page, so it covers everything from the very first paint. */}
       <AnimatePresence>{booting ? <Loader /> : null}</AnimatePresence>
         <AnimatePresence mode="popLayout" initial={false}>
@@ -673,7 +692,7 @@ export default function App({ initialArticles, initialState = emptyState, render
               onBack={() => openArticle(null)}
               backTo={({ queue: "Queue", library: "Library", archive: "Archive", discover: "Discover", feeds: "Feeds" } as const)[tab]}
               onDelete={removeArticle}
-              onArchive={toggleArchive}
+              onArchive={(id) => archiveWithUndo(id, true)}
               onHighlights={setHighlights}
               download={download?.id === openId ? download : null}
               downloaded={Boolean(downloaded[openId])}
@@ -704,7 +723,7 @@ export default function App({ initialArticles, initialState = emptyState, render
               onPreview={openPreview}
               onSaveFile={saveFile}
               onOpen={openArticle}
-              onArchive={toggleArchive}
+              onArchive={archiveWithUndo}
               onDelete={removeArticle}
               onSettings={openSheet}
               demo={demo}
