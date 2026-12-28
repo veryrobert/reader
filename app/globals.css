@@ -213,24 +213,21 @@ html {
 }
 
 
-/* Books read like books: paragraphs run on with an indent instead of a gap (the first after a heading,
-   quote or break starts flush), quotation marks hang in the margin, and lines break evenly. Ragged right,
-   no hyphens. */
+/* Books: a clear gap between paragraphs (long ones on a phone need it more than an indent), quotation
+   marks hanging in the margin, lines breaking evenly. Ragged right, no hyphens. The rest of a paragraph
+   split for the voice carries straight on. */
 .book-text p:not(:where(.verse)) {
   margin-bottom: 0;
-  text-indent: 1.4em;
+  margin-top: 0.9em;
   hanging-punctuation: first;
   text-wrap: pretty;
 }
+.book-text p[data-cont] {
+  margin-top: 0;
+}
 .book-text header + p,
-.book-text h2 + p,
-.book-text blockquote + p,
-.book-text .verse + p,
-.book-text .scene-break,
-.book-text .scene-break + p,
-.book-text figure + p,
 .book-text > p:first-child {
-  text-indent: 0;
+  margin-top: 0;
 }
 .book-text blockquote {
   margin-block: 1.4em;

@@ -137,7 +137,7 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     if (tag.startsWith("h")) blocks.push({ type: "h", text: text.slice(0, 300), level: tag === "h1" ? 1 : 2 });
     else if (el.closest("div.poem, div.stanza") || (tag === "p" && el.querySelector("br") && el.closest("blockquote, .poetry, .verse")))
       blocks.push({ type: "quote", text: verseText(el), verse: true });
-    else for (const part of splitLong(text)) blocks.push({ type: quoted ? "quote" : "p", text: part });
+    else splitLong(text).forEach((part, k) => blocks.push({ type: quoted ? "quote" : "p", text: part, ...(k ? { cont: true } : {}) }));
   }
   // A contents list set as plain paragraphs ("CHAPTER I. Civilizing Huck…"), before the first chapter.
   const firstChapter = blocks.findIndex((b) => b.type === "h" && CHAPTERISH.test(b.text));

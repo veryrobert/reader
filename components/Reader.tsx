@@ -1552,7 +1552,7 @@ const BlockView = memo(function BlockView({
           </p>
         );
       return (
-        <p ref={ref} onClick={onTap} className={`${common} ${markClass} mb-6`}>
+        <p ref={ref} onClick={onTap} data-cont={block.cont ? "" : undefined} className={`${common} ${markClass} mb-6`}>
           {content}
         </p>
       );

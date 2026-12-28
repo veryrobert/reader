@@ -10,6 +10,7 @@ export type Block = {
   alt?: string;
   links?: Link[]; // character ranges of `text` that were links in the original
   verse?: boolean; // lines of a poem, kept as lines
+  cont?: boolean; // the rest of a long paragraph split for the voice: no break shown before it
   comment?: { depth: number; by?: string; at?: string }; // part of a discussion thread; `by` on a comment's first paragraph
 };
 
