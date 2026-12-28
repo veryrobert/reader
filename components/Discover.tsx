@@ -31,7 +31,7 @@ export default memo(function Discover({
   demo = false,
 }: {
   articles: ArticleMeta[];
-  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string> }) => Promise<boolean>;
   onOpen: (id: string) => void;
   onPreview: (item: { url: string; title: string; site?: string; image?: string }) => void;
   demo?: boolean;

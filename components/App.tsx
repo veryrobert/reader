@@ -296,17 +296,30 @@ export default function App({ initialArticles, initialState = emptyState, render
       const paused = last.playing && !ep.playing;
       last = { id, t, playing: ep.playing };
       if (t <= 0) return;
-      updateArticle(id, { at: t, progress: Math.min(0.99, t / ep.duration) }, { held: true, soon: true });
+      // A chapter of a book: the place is the chapter and the seconds into it; progress is through the whole book.
+      const chapters = ep.info?.chapters;
+      const n = ep.info?.chapter;
+      if (chapters && n !== undefined) {
+        const before = chapters.slice(0, n).reduce((s, c) => s + (c.duration ?? 0), 0);
+        const total = chapters.reduce((s, c) => s + (c.duration ?? 0), 0) || 1;
+        updateArticle(id, { chapter: n, at: t, progress: Math.min(0.99, (before + t) / total) }, { held: true, soon: true });
+      } else updateArticle(id, { at: t, progress: Math.min(0.99, t / ep.duration) }, { held: true, soon: true });
       if (paused) settle();
     });
     const ended = (e: Event) => {
       const id = (e as CustomEvent<string | undefined>).detail;
-      if (id) updateArticle(id, { at: 0, progress: 1, finishedAt: new Date().toISOString(), archived: true });
+      if (id) updateArticle(id, { at: 0, chapter: 0, progress: 1, finishedAt: new Date().toISOString(), archived: true });
+    };
+    const chapter = (e: Event) => {
+      const { articleId, chapter: n } = (e as CustomEvent<{ articleId?: string; chapter?: number }>).detail ?? {};
+      if (articleId && n !== undefined) updateArticle(articleId, { chapter: n, at: 0 }, { held: true, soon: true });
     };
     window.addEventListener("reader:episode-ended", ended);
+    window.addEventListener("reader:episode-chapter", chapter);
     return () => {
       stopWatching();
       window.removeEventListener("reader:episode-ended", ended);
+      window.removeEventListener("reader:episode-chapter", chapter);
     };
   }, [updateArticle, settle]);
 
@@ -449,7 +462,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   previewRef.current = preview;
 
   const saveLink = useCallback(
-    async (url: string, { openAfter = false, feed }: { openAfter?: boolean; feed?: string } = {}) => {
+    async (url: string, { openAfter = false, feed, extra }: { openAfter?: boolean; feed?: string; extra?: Record<string, string> } = {}) => {
       if (demo) {
         setNotice("The demo can't save links. Everything here is sample text.");
         return false;
@@ -460,7 +473,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         const res = await fetch("/api/articles", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url, feed }),
+          body: JSON.stringify({ ...extra, url, feed }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || `Couldn't save that page (error ${res.status}).`);

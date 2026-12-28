@@ -32,7 +32,7 @@ type Props = {
   saving: string | null;
   notice: string;
   onDismissNotice: () => void;
-  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string> }) => Promise<boolean>;
   onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   onSaveFile: (file: File) => Promise<boolean>;
   onOpen: (id: string) => void;
@@ -209,7 +209,7 @@ const Library = memo(
           exit="leave"
         >
         {tab === "library" ? (
-          <Books />
+          <Books onSave={onSave} />
         ) : tab === "discover" ? (
           <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
@@ -757,7 +757,7 @@ function Feeds({
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
   articles: ArticleMeta[];
-  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string> }) => Promise<boolean>;
   onOpen: (id: string) => void;
   onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   adding: boolean;

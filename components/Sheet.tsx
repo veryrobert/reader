@@ -28,8 +28,10 @@ export default function Sheet({
   title,
   children,
   label,
+  hideTitle = false,
 }: {
   open: boolean;
+  hideTitle?: boolean; // the content shows its own title (a book's page, under its cover)
   onClose: () => void;
   title: string;
   label?: string;
@@ -81,7 +83,7 @@ export default function Sheet({
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
               {/* No Done button: swipe the sheet down, or tap outside it, to close. */}
-              <h2 className="title-serif mt-4 text-[26px] leading-[1.1]">{title}</h2>
+              <h2 className={hideTitle ? "sr-only" : "title-serif mt-4 text-[26px] leading-[1.1]"}>{title}</h2>
             </div>
             <div className="px-6">{children}</div>
           </motion.div>

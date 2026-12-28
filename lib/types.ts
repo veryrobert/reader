@@ -11,6 +11,9 @@ export type Block = {
   links?: Link[]; // character ranges of `text` that were links in the original
 };
 
+/** One chapter of a recorded book: played from its own address, one after another. */
+export type Chapter = { title: string; src: string; duration: number; reader?: string };
+
 export type ArticleMeta = {
   id: string;
   url: string;
@@ -25,6 +28,7 @@ export type ArticleMeta = {
   video?: string; // a YouTube video id: the article plays it, with its description as the text
   audio?: string; // a podcast episode: the article plays it, with its show notes as the text
   duration?: number; // the episode's length in seconds
+  chapters?: Chapter[]; // a recorded book (LibriVox): `audio` is its first chapter
   wordCount: number;
   minutes: number;
   savedAt: string;
@@ -58,6 +62,7 @@ export type ArticleState = {
   pos?: number; // block index to resume from
   progress?: number; // 0–1, share of spoken blocks reached (or of the episode heard)
   at?: number; // seconds into a podcast episode, so another device carries on from there
+  chapter?: number; // the chapter of a recorded book that `at` is in
   archived?: boolean;
   finishedAt?: string;
   highlights?: Highlight[];

@@ -10,6 +10,7 @@ import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
+import Audiobook from "./Audiobook";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -405,7 +406,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.p>
         </header>
 
-        {info.audio ? (
+        {info.chapters?.length ? (
+          <Audiobook info={info} state={articleState} />
+        ) : info.audio ? (
           <EpisodePlayer
             id={info.id}
             src={info.audio}

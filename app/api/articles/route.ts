@@ -6,6 +6,7 @@ import { listArticles, saveArticle } from "@/lib/articles";
 import { sameUrl } from "@/lib/urls";
 import { youTubeArticle } from "@/lib/youtube";
 import { podcastArticle } from "@/lib/podcast";
+import { gutenbergArticle, librivoxArticle } from "@/lib/library/sources";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
 
   let url = "";
   let html: string | undefined;
-  let body: { url?: string; html?: string; feed?: string; document?: UploadedDocument } | null = null;
+  let body: { url?: string; html?: string; feed?: string; cover?: string; title?: string; author?: string; document?: UploadedDocument } | null = null;
   let text = "";
   // The Shortcut may send the page as JSON under any content type, as a form, or as a file in a form.
   const type = req.headers.get("content-type") ?? "";
@@ -78,7 +79,15 @@ export async function POST(req: Request) {
     if (before) return Response.json({ ...before, existing: true });
     // From a feed: a podcast episode comes with its audio. Otherwise a video, or a page to read.
     const fromFeed = typeof body?.feed === "string" ? await podcastArticle(url, body.feed).catch(() => null) : null;
-    const article = fromFeed ?? (await youTubeArticle(url)) ?? (await extract(url, html));
+    // From the Library: a book's text from Project Gutenberg, or its LibriVox recording.
+    const cover = typeof body?.cover === "string" && /^https:\/\//.test(body.cover) ? body.cover : undefined;
+    const fromLibrary = fromFeed ?? (await gutenbergArticle(url)) ?? (await librivoxArticle(url, cover));
+    // The Library's own title and author read better than the catalogue's ("Frankenstein; or, The modern Prometheus").
+    if (fromLibrary && !fromFeed) {
+      if (typeof body?.title === "string" && body.title.trim()) fromLibrary.title = body.title.trim().slice(0, 300);
+      if (typeof body?.author === "string" && body.author.trim()) fromLibrary.author = body.author.trim().slice(0, 200);
+    }
+    const article = fromLibrary ?? (await youTubeArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }

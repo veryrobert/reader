@@ -14,7 +14,27 @@ export type EpisodeInfo = {
   articleId?: string; // the article it's in, if it was saved; tapping the bar opens it
   duration?: number;
   start?: number; // where another device left it, used when this one has no place of its own
+  chapters?: { src: string; title: string; duration?: number }[]; // a recorded book: plays on to the next
+  chapter?: number; // which of `chapters` this is
+  book?: string; // the book's title, for a chapter
 };
+
+/** The chapter of a recorded book to carry on from, kept on this device. */
+const bookKey = (articleId: string) => `reader:book:${articleId}`;
+export function savedChapter(articleId: string): number | null {
+  try {
+    const v = localStorage.getItem(bookKey(articleId));
+    return v === null ? null : Number(v) || 0;
+  } catch {
+    return null;
+  }
+}
+
+/** The info for one chapter of a recorded book. */
+export function chapterInfo(info: EpisodeInfo, n: number): EpisodeInfo | null {
+  const c = info.chapters?.[n];
+  return c ? { ...info, src: c.src, title: c.title, duration: c.duration, chapter: n, start: 0 } : null;
+}
 
 export type EpisodeState = {
   info: EpisodeInfo | null;
@@ -77,6 +97,14 @@ function element(): HTMLAudioElement {
       try {
         localStorage.removeItem(key(info.src));
       } catch {}
+    // A chapter of a book: go straight on to the next one.
+    const next = info && info.chapter !== undefined ? chapterInfo(info, info.chapter + 1) : null;
+    if (next) {
+      set({ info: null }); // so the finished chapter's place isn't saved again as it changes
+      window.dispatchEvent(new CustomEvent("reader:episode-chapter", { detail: { articleId: info?.articleId, chapter: next.chapter } }));
+      episode.play(next);
+      return;
+    }
     set({ playing: false, time: 0 });
     // Finished: the app marks its article done, and the bar goes away.
     window.dispatchEvent(new CustomEvent("reader:episode-ended", { detail: info?.articleId }));
@@ -96,7 +124,7 @@ function element(): HTMLAudioElement {
 function session(info: EpisodeInfo) {
   if (!("mediaSession" in navigator)) return;
   const ms = navigator.mediaSession;
-  ms.metadata = new MediaMetadata({ title: info.title, artist: info.show, artwork: info.image ? [{ src: info.image, sizes: "512x512" }] : [] });
+  ms.metadata = new MediaMetadata({ title: info.title, artist: info.show, album: info.book, artwork: info.image ? [{ src: info.image, sizes: "512x512" }] : [] });
   ms.setActionHandler("play", () => episode.play(info));
   ms.setActionHandler("pause", () => episode.pause());
   try {
@@ -120,6 +148,10 @@ export const episode = {
     a.playbackRate = state.rate;
     a.play().catch(() => set({ waiting: false }));
     session(info);
+    if (info.articleId && info.chapter !== undefined)
+      try {
+        localStorage.setItem(bookKey(info.articleId), String(info.chapter));
+      } catch {}
   },
   pause() {
     audio?.pause();

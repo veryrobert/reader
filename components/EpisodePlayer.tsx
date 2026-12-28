@@ -30,6 +30,9 @@ export default function EpisodePlayer({
   articleId,
   start,
   inArticle = true,
+  chapters,
+  chapter,
+  label,
 }: {
   id: string;
   src: string;
@@ -42,10 +45,13 @@ export default function EpisodePlayer({
   voicePlaying?: boolean;
   onPlay?: () => void;
   inArticle?: boolean;
+  chapters?: { src: string; title: string; duration?: number }[]; // a recorded book: plays on to the next chapter
+  chapter?: number;
+  label?: string; // shown under the artwork in place of the show's name
 }) {
   const ep = useEpisode();
   const mine = ep.info?.src === src;
-  const info = { src, title, show, image, duration, articleId, start };
+  const info = { src, title, show, image, duration, articleId, start, chapters, chapter, book: chapters ? show : undefined };
   const [placeHere, setPlaceHere] = useState(0);
   useEffect(() => setPlaceHere(savedPlace(src) || start || 0), [src, start]);
   const time = mine ? ep.time : placeHere;
@@ -74,11 +80,14 @@ export default function EpisodePlayer({
       {/* The show's artwork, whole and square, with the same margin on every side. Only the artwork grows
           from the queue's thumbnail; the controls round it just appear. */}
       {image ? (
-        <motion.div layoutId={inArticle ? `image-${id}` : undefined} className="aspect-square w-full overflow-hidden rounded-xl bg-sunk">
+        <motion.div
+          layoutId={inArticle ? `image-${id}` : undefined}
+          className={chapters ? "mx-auto mt-3 aspect-[2/3] w-[52%] overflow-hidden rounded-[3px] bg-sunk" : "aspect-square w-full overflow-hidden rounded-xl bg-sunk"}
+        >
           <Img layout src={image} alt="" loading="eager" className="size-full object-cover" />
         </motion.div>
       ) : null}
-      <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{show}</p>
+      <p className={`truncate text-center text-[13px] text-ink-3 ${image ? "mt-4" : ""}`}>{label ?? show}</p>
 
       <div
         ref={bar}
