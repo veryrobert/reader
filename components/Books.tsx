@@ -88,7 +88,7 @@ export default function Books({
           >
             {s.books.map((b, i) => (
               <motion.li
-                className="w-[132px] shrink-0 snap-start sm:w-[150px]"
+                className="w-[calc((100vw-52px)/2.5)] shrink-0 snap-start min-[375px]:w-[calc((100vw-92px)/3)] sm:w-[150px]" /* phones: three books and the edge of a fourth, two and a half on small ones, so the row reads as one to scroll */
                 key={bookKey(b)}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0, transition: { delay: si < 2 ? Math.min(i, 8) * 0.025 : 0 } }}
