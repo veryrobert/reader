@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel>
+<title>A hand-made site</title>
+<link>https://notes.example.net/</link>
+<item><title>First note</title><link>https://notes.example.net/first</link></item>
+</channel></rss>

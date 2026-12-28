@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:media="http://search.yahoo.com/mrss/"
+  xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:atom="http://www.w3.org/2005/Atom"
+  xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+  xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Quanta Magazine</title>
+	<atom:link href="https://www.quantamagazine.org/feed/" rel="self" type="application/rss+xml"></atom:link>
+	<link>https://www.quantamagazine.org</link>
+	<description>Illuminating science</description>
+	<lastBuildDate>Mon, 28 Dec 2026 14:00:45 -0500</lastBuildDate>
+	<language>en-US</language>
+	<sy:updatePeriod>hourly</sy:updatePeriod>
+	<sy:updateFrequency>1</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+	<item>
+		<title>The Year Mathematics Changed Forever</title>
+		<link>https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/</link>
+		<comments>https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/#respond</comments>
+		<pubDate>Wed, 23 Dec 2026 15:18:59 +0000</pubDate>
+    <dc:creator><![CDATA[Emily Buder]]></dc:creator>
+				<category><![CDATA[Mathematics]]></category>
+
+		<guid isPermaLink="false">https://www.quantamagazine.org/?p=170255</guid>
+		<description><![CDATA[This year’s video recapping the biggest breakthroughs in mathematics had to race to keep up with a torrent of groundbreaking AI-powered proofs.             <p>The post <a href="https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/" target="_blank">The Year Mathematics Changed Forever</a> first appeared on <a href="https://www.quantamagazine.org" target="_blank">Quanta Magazine</a></p>]]></description>
+				<content:encoded><![CDATA[<p>On October 6, 2025, we published a video on Quanta&rsquo;s YouTube channel titled &ldquo;A Once&#x2d;in&#x2d;a&#x2d;Century Proof: The Kakeya Conjecture.&rdquo; Two mathematicians, Hong Wang and Joshua Zahl, had proven the Kakeya conjecture in three dimensions &mdash; a problem that had stumped generations of mathematicians. In December that year, we featured the achievement again in our annual &ldquo;Biggest Breakthroughs in Mathematics&rdquo;&#8230;</p>
+<p><a href="https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/" rel="nofollow">Source</a></p>]]></content:encoded>
+			<wfw:commentRss>https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/feed/</wfw:commentRss>
+		<slash:comments>0</slash:comments>
+<media:content url="https://www.quantamagazine.org/wp-content/uploads/2026/12/Math-video-cr.Ibrahim-Rayinkatath-Default.webp" type="image/jpg"></media:content>
+	</item>
+</channel>
+</rss>
