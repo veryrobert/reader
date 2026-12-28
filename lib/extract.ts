@@ -141,7 +141,7 @@ function toBlocks(html: string, baseUrl: string): Block[] {
 }
 
 /** Where each link sits in the element's cleaned text. */
-function linksIn(el: Element, text: string, base: string): Link[] {
+export function linksIn(el: Element, text: string, base: string): Link[] {
   const out: Link[] = [];
   let from = 0;
   el.querySelectorAll("a[href]").forEach((a) => {

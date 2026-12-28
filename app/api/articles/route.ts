@@ -5,6 +5,7 @@ import type { Article, Block } from "@/lib/types";
 import { getArticle, listArticles, saveArticle } from "@/lib/articles";
 import { sameUrl } from "@/lib/urls";
 import { youTubeArticle } from "@/lib/youtube";
+import { hackerNewsArticle } from "@/lib/hn";
 import { podcastArticle } from "@/lib/podcast";
 import { gutenbergArticle, librivoxArticle, withRecording } from "@/lib/library/sources";
 
@@ -100,7 +101,7 @@ export async function POST(req: Request) {
       if (typeof body?.author === "string" && body.author.trim()) fromLibrary.author = body.author.trim().slice(0, 200);
       if (cover) fromLibrary.image = cover;
     }
-    const article = fromLibrary ?? (await youTubeArticle(url)) ?? (await extract(url, html));
+    const article = fromLibrary ?? (await youTubeArticle(url)) ?? (await hackerNewsArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {
       return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     }

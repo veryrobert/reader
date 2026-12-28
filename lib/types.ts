@@ -10,6 +10,7 @@ export type Block = {
   alt?: string;
   links?: Link[]; // character ranges of `text` that were links in the original
   verse?: boolean; // lines of a poem, kept as lines
+  comment?: { depth: number; by?: string; at?: string }; // part of a discussion thread; `by` on a comment's first paragraph
 };
 
 /** One chapter of a recorded book: played from its own address, one after another. */

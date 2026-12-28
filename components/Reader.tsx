@@ -1507,7 +1507,8 @@ const BlockView = memo(function BlockView({
         <pre
           ref={ref}
           onClick={onTap}
-          className={`${common} my-6 overflow-x-auto rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}
+          style={block.comment ? { marginLeft: block.comment.depth * 12 + (block.comment.depth ? 12 : 0) } : undefined}
+          className={`${common} ${block.comment ? "my-3" : "my-6"} overflow-x-auto rounded-xl bg-sunk p-4 font-mono text-[14px] leading-relaxed`}
         >
           {block.text}
         </pre>
@@ -1524,6 +1525,26 @@ const BlockView = memo(function BlockView({
         </figure>
       );
     default:
+      if (block.comment) {
+        const { depth, by, at } = block.comment;
+        // A thread: each reply steps in under a hairline, its author and age above its first paragraph.
+        return (
+          <div
+            ref={ref}
+            onClick={onTap}
+            style={{ marginLeft: depth ? (depth - 1) * 12 : 0 }}
+            className={`${common} text-[0.9em] leading-[1.6] ${depth ? "border-l border-line pl-3" : ""} ${by ? "pt-5" : "pt-2"}`}
+          >
+            {by ? (
+              <p className="mb-1 font-sans text-[12px] text-ink-3">
+                <span className="text-ink-2">{by}</span>
+                {at ? ` · ${ago(at)}` : ""}
+              </p>
+            ) : null}
+            <p>{content}</p>
+          </div>
+        );
+      }
       if (isSceneBreak(block.text))
         return (
           <p ref={ref} className="scene-break my-8 text-center text-ink-3" aria-label="Section break">
@@ -1734,4 +1755,14 @@ function useSwipe(
       setTimeout(() => (swiping.current = false), 80);
     },
   };
+}
+
+/** "3h", "2d": how long ago, for comment threads. */
+function ago(iso: string) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!Number.isFinite(s) || s < 0) return "";
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  if (s < 86400 * 30) return `${Math.round(s / 86400)}d`;
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }

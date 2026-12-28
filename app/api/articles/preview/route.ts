@@ -3,6 +3,7 @@ import { isAuthed, unauthorized } from "@/lib/auth";
 import { extract } from "@/lib/extract";
 import { podcastArticle } from "@/lib/podcast";
 import { youTubeArticle } from "@/lib/youtube";
+import { hackerNewsArticle } from "@/lib/hn";
 import type { Article } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
   if (hit && Date.now() - hit.at < 3_600_000) return Response.json(hit.article);
   try {
     const feed = q.get("feed");
-    const made = (feed ? await podcastArticle(url, feed).catch(() => null) : null) ?? (await youTubeArticle(url)) ?? (await extract(url));
+    const made = (feed ? await podcastArticle(url, feed).catch(() => null) : null) ?? (await youTubeArticle(url)) ?? (await hackerNewsArticle(url)) ?? (await extract(url));
     if (!made.blocks.length) return Response.json({ error: "Couldn't find an article on that page." }, { status: 422 });
     const article = { ...made, id: `preview-${createHash("sha256").update(url).digest("hex").slice(0, 12)}` };
     recent.set(url, { at: Date.now(), article });
