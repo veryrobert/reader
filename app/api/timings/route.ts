@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { findAudio, readAudio, readText, save } from "@/lib/storage";
+import { findAudio, readAudio, readData, saveData } from "@/lib/storage";
 import { audioKey } from "@/lib/tts";
 import { wordTimings } from "@/lib/timings";
 import type { Provider } from "@/lib/types";
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
 
   const key = audioKey(provider, voice, style, block.text);
   const timingsPath = `timings/${id}/${key}.json`;
-  const saved = await readText(timingsPath);
+  const saved = await readData(timingsPath);
   if (saved) return json(JSON.parse(saved));
 
   // ElevenLabs' timings are saved with its audio; there's nothing to work out.
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     const starts = await wordTimings(bytes, block.text);
     if (!starts) return Response.json({ error: "Nothing heard" }, { status: 422 });
     const body = { starts: starts.map((t) => Math.round(t * 1000) / 1000) };
-    await save(timingsPath, JSON.stringify(body), "application/json");
+    await saveData(timingsPath, JSON.stringify(body));
     return json(body);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn’t time the words";

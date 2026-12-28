@@ -1,6 +1,6 @@
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { getArticle } from "@/lib/articles";
-import { findAudio, save, saveAudio } from "@/lib/storage";
+import { findAudio, saveAudio, saveData } from "@/lib/storage";
 import { audioKey, synthesize } from "@/lib/tts";
 import { SAMPLE_TEXT as SAMPLE, VOICES, providerOf } from "@/lib/voices";
 import { elevenSynthesize, elevenVoices } from "@/lib/eleven";
@@ -66,7 +66,7 @@ export async function GET(req: Request) {
       const stored = await saveAudio(pathname, audio);
       // Its word times come with it; kept where the timings route looks.
       if (starts && folder.startsWith("audio/")) {
-        await save(`timings/${id}/${audioKey(provider, voice, style, text)}.json`, JSON.stringify({ starts }), "application/json");
+        await saveData(`timings/${id}/${audioKey(provider, voice, style, text)}.json`, JSON.stringify({ starts }));
       }
       return Response.json({ url: stored.url, cached: false });
     }

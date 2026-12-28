@@ -230,6 +230,24 @@ export async function findAudio(pathname: string): Promise<Stored | null> {
   return exists(pathname);
 }
 
+/**
+ * Small files written often (word timings, Discover's picks): kept in Cloud Storage beside the audio when
+ * there's a bucket, because Vercel Blob's free plan allows only 2,000 writes a month and then shuts the
+ * store, library and all. Files written before this are still read from Blob.
+ */
+export async function saveData(pathname: string, text: string) {
+  if (bucket()) return gcsSave(pathname, Buffer.from(text), "application/json", "no-store");
+  await save(pathname, text, "application/json", 60);
+}
+
+export async function readData(pathname: string): Promise<string | null> {
+  if (bucket()) {
+    const res = await gcsRead(pathname).catch(() => null);
+    if (res?.ok) return res.text();
+  }
+  return readFresh(pathname);
+}
+
 export async function saveAudio(pathname: string, body: Buffer): Promise<Stored> {
   if (bucket()) {
     await gcsSave(pathname, body, "audio/mpeg");
@@ -248,6 +266,9 @@ export async function readAudio(found: Stored): Promise<Buffer | null> {
   return readLocal(found.pathname);
 }
 
+/** Audio and timings for an article. With a bucket they live there; listing Blob for old copies too would
+ * count two of its 2,000 monthly writes against every deletion, so old ones there are left. */
 export async function removeAudio(prefix: string) {
-  await Promise.all([removePrefix(prefix), bucket() ? gcsRemovePrefix(prefix).catch(() => {}) : null]);
+  if (bucket()) await gcsRemovePrefix(prefix).catch(() => {});
+  else await removePrefix(prefix);
 }

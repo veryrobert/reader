@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { listArticles } from "./articles";
 import { loadFeed } from "./feeds";
-import { readFresh, save } from "./storage";
+import { readData, saveData } from "./storage";
 import { readState } from "./state";
 import { sameUrl } from "./urls";
 import type { ArticleMeta, DiscoverPick } from "./types";
@@ -172,7 +172,7 @@ export type Discover = {
 };
 
 export async function readDiscover(): Promise<Discover | null> {
-  const raw = await readFresh(FILE).catch(() => null);
+  const raw = await readData(FILE).catch(() => null);
   try {
     return raw ? (JSON.parse(raw) as Discover) : null;
   } catch {
@@ -183,16 +183,16 @@ export async function readDiscover(): Promise<Discover | null> {
 export async function hideFromDiscover(url: string) {
   const hidden = await readHidden();
   hidden.add(sameUrl(url));
-  await save(HIDDEN, JSON.stringify({ urls: [...hidden].slice(-2000) }), "application/json", 60);
+  await saveData(HIDDEN, JSON.stringify({ urls: [...hidden].slice(-2000) }));
   const current = await readDiscover();
   if (current) {
     const picks = current.picks.filter((p) => sameUrl(p.url) !== sameUrl(url));
-    await save(FILE, JSON.stringify({ ...current, picks }), "application/json", 60);
+    await saveData(FILE, JSON.stringify({ ...current, picks }));
   }
 }
 
 async function readHidden(): Promise<Set<string>> {
-  const raw = await readFresh(HIDDEN).catch(() => null);
+  const raw = await readData(HIDDEN).catch(() => null);
   try {
     return new Set(raw ? ((JSON.parse(raw) as { urls?: string[] }).urls ?? []) : []);
   } catch {
@@ -295,7 +295,7 @@ export async function buildDiscover({ fresh = false, again = false } = {}): Prom
   for (const [k, at] of Object.entries(shown)) if (pool.has(k) || now - Date.parse(at) < SHOWN_KEEP_DAYS * 86_400_000) keep[k] = at;
   for (const p of picks) keep[sameUrl(p.url)] ??= builtAt;
   const result: Discover = { builtAt, picks, basedOn: taste.length, shown: keep };
-  await save(FILE, JSON.stringify(result), "application/json", 60);
+  await saveData(FILE, JSON.stringify(result));
   return result;
 }
 

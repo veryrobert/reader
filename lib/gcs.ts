@@ -25,10 +25,10 @@ export async function gcsExists(pathname: string): Promise<boolean> {
   return true;
 }
 
-export async function gcsSave(pathname: string, body: Buffer, contentType: string) {
+export async function gcsSave(pathname: string, body: Buffer, contentType: string, cache = "private, max-age=31536000, immutable") {
   const res = await fetch(`${API}/upload/storage/v1/b/${bucket()}/o?uploadType=media&name=${name(pathname)}`, {
     method: "POST",
-    headers: { ...(await auth()), "content-type": contentType, "cache-control": "private, max-age=31536000, immutable" },
+    headers: { ...(await auth()), "content-type": contentType, "cache-control": cache },
     body: new Uint8Array(body),
   });
   if (!res.ok) throw new Error(`Couldn’t save to Cloud Storage (${res.status}): ${(await res.text()).slice(0, 200)}`);
