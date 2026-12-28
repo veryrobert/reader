@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MagnifyingGlass, X, CircleNotch } from "@phosphor-icons/react";
+import { MagnifyingGlass, X, CircleNotch, FunnelSimple } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import BookCover from "./BookCover";
 import BookSheet from "./BookSheet";
+import Sheet from "./Sheet";
 import { SHELVES, bookKey, type ShelfBook } from "@/lib/library";
 
 // The Library: a wall of free classics, shelf by shelf. Covers do the work; the title and author sit
@@ -21,13 +22,16 @@ export default function Books({
 }) {
   const [open, setOpen] = useState<ShelfBook | null>(null);
   const [query, setQuery] = useState("");
-  const found = useSearch(query);
+  const [filters, setFilters] = useState<BookFilters>({});
+  const [filtering, setFiltering] = useState(false);
+  const filtered = Object.values(filters).some(Boolean);
+  const found = useSearch(query, filters);
   const pick = (b: ShelfBook) => (b.article ? onOpen(b.article) : setOpen(b));
   const shelves = SHELVES.map((s) => ({ ...s, books: s.yours ? (yours[s.id] ?? []) : (s.books ?? []) })).filter((s) => s.books.length);
   const q = query.trim().toLowerCase();
   // Your own books for the same words a search needs: three letters, not just "the" or "of".
   const meaningful = q.length >= 3 && q.split(/\s+/).some((w) => w.length > 2 && !["the", "and", "for"].includes(w));
-  const mine = meaningful ? (yours.mine ?? []).filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q)) : [];
+  const mine = meaningful && !filtered ? (yours.mine ?? []).filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q)) : [];
   // Search results leave out what's already in My books.
   const sameBook = (a: ShelfBook, b: ShelfBook) =>
     (a.gutenberg && a.gutenberg === b.gutenberg) ||
@@ -50,23 +54,32 @@ export default function Books({
           />
           {found.busy ? <CircleNotch size={16} className="shrink-0 animate-spin text-ink-3" /> : null}
           {query ? (
-            <button onClick={() => setQuery("")} aria-label="Clear" className="-mr-1.5 grid size-8 shrink-0 place-items-center text-ink-3">
+            <button onClick={() => setQuery("")} aria-label="Clear" className="-mr-1 grid size-8 shrink-0 place-items-center text-ink-3">
               <X size={15} />
             </button>
           ) : null}
+          <button
+            onClick={() => setFiltering(true)}
+            aria-label={filtered ? "Filters (on)" : "Filters"}
+            title="Filters"
+            className="relative -mr-1.5 grid size-8 shrink-0 place-items-center text-ink-2"
+          >
+            <FunnelSimple size={18} weight={filtered ? "fill" : "regular"} />
+            {filtered ? <span className="absolute right-0.5 top-1 size-[7px] rounded-full bg-ink ring-2 ring-sunk" /> : null}
+          </button>
         </label>
       </div>
-      {q ? (
+      {q || filtered ? (
         <>
           {mine.length ? <Grid name="My books" books={mine} onPick={pick} /> : null}
           {others.length ? (
             <Grid name={mine.length ? "Free books" : undefined} books={others} onPick={pick} />
           ) : !found.busy && found.done ? (
-            mine.length ? null : <p className="mt-10 text-center text-[14px] text-ink-3">No books found</p>
+            mine.length ? null : <p className="mt-10 text-center text-[14px] text-ink-3">{filtered ? "No books match those filters" : "No books found"}</p>
           ) : null}
         </>
       ) : null}
-      {!q && shelves.map((s, si) => (
+      {!q && !filtered && shelves.map((s, si) => (
         <section key={s.id} className="mt-8 first:mt-2">
           <h2 className="title-serif text-[22px] leading-tight">{s.name}</h2>
           <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -87,6 +100,9 @@ export default function Books({
         </section>
       ))}
       <BookSheet book={open} onClose={() => setOpen(null)} onSave={onSave} />
+      <Sheet open={filtering} onClose={() => setFiltering(false)} title="Filters">
+        <FilterPicker value={filters} onChange={setFilters} />
+      </Sheet>
     </div>
   );
 }
@@ -110,25 +126,74 @@ function Grid({ name, books, onPick }: { name?: string; books: ShelfBook[]; onPi
   );
 }
 
+export type BookFilters = { kind?: string; era?: string; length?: string; audio?: boolean };
+
+const GROUPS: { key: keyof BookFilters; name: string; options: [string, string][] }[] = [
+  { key: "audio", name: "Audio", options: [["1", "Has a recording"]] },
+  { key: "length", name: "Length", options: [["short", "Under 4 h"], ["medium", "4–12 h"], ["long", "Longer"]] },
+  { key: "kind", name: "Kind", options: [["novels", "Novels"], ["plays", "Plays"], ["poetry", "Poetry"], ["stories", "Short stories"], ["nonfiction", "Non-fiction"]] },
+  { key: "era", name: "Era", options: [["before1800", "Before 1800"], ["1800s", "1800s"], ["1900s", "1900s"]] },
+];
+
+/** One choice in each group: tap to choose, tap again to clear. */
+function FilterPicker({ value, onChange }: { value: BookFilters; onChange: (f: BookFilters) => void }) {
+  const any = Object.values(value).some(Boolean);
+  return (
+    <div className="pb-4">
+      {GROUPS.map((g) => (
+        <div key={g.key} className="mt-5 first:mt-1">
+          <p className="text-[13px] text-ink-3">{g.name}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {g.options.map(([v, label]) => {
+              const on = g.key === "audio" ? Boolean(value.audio) : value[g.key] === v;
+              return (
+                <button
+                  key={v}
+                  aria-pressed={on}
+                  onClick={() => onChange({ ...value, [g.key]: on ? undefined : g.key === "audio" ? true : v })}
+                  className={`h-9 rounded-full px-3.5 text-[14px] transition-colors duration-150 ${on ? "bg-ink text-bg" : "text-ink ring-1 ring-line"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <button
+        onClick={() => onChange({})}
+        disabled={!any}
+        className="mt-7 h-10 w-full rounded-full text-[14px] text-ink-2 ring-1 ring-line disabled:opacity-40"
+      >
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
 const searches = new Map<string, Promise<ShelfBook[]>>();
 
-/** The free catalogues' books for a query, a moment after typing stops. */
-function useSearch(query: string) {
+/** The free catalogues' books for a query and filters, a moment after typing stops. */
+function useSearch(query: string, filters: BookFilters = {}) {
   const [state, setState] = useState<{ q: string; books: ShelfBook[]; busy: boolean; done: boolean }>({ q: "", books: [], busy: false, done: false });
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v === true ? "1" : String(v));
+  const fp = params.toString();
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 3) {
+    if (q.length < 3 && !fp) {
       setState({ q, books: [], busy: false, done: false });
       return;
     }
     let live = true;
     setState({ q, books: [], busy: true, done: false }); // not the last search's books under this one
     const t = setTimeout(() => {
-      const key = q.toLowerCase();
+      const key = `${q.length >= 3 ? q.toLowerCase() : ""}|${fp}`;
+      const url = `/api/library/search?q=${encodeURIComponent(q.length >= 3 ? q : "")}${fp ? `&${fp}` : ""}`;
       if (!searches.has(key))
         searches.set(
           key,
-          fetch(`/api/library/search?q=${encodeURIComponent(q)}`)
+          fetch(url)
             .then((r) => (r.ok ? r.json() : { books: [] }))
             .then((d: { books?: ShelfBook[] }) => d.books ?? [])
             .catch(() => [])
@@ -138,11 +203,11 @@ function useSearch(query: string) {
             }),
         );
       searches.get(key)!.then((books) => live && setState({ q, books, busy: false, done: true }));
-    }, 550);
+    }, q.length >= 3 ? 550 : 150);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [query]);
+  }, [query, fp]);
   return state;
 }

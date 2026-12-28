@@ -229,3 +229,27 @@ async function searchOnce(query: string): Promise<ShelfBook[]> {
     .map(({ b: { k: _k, ...b } }) => b)
     .slice(0, 80);
 }
+
+/** The most read books on a subject ("drama", "poetry"), each with its recording where LibriVox has one. */
+export async function browseBooks(subject: string): Promise<ShelfBook[]> {
+  const found = await gutenberg(`s.${subject}`).catch(() => []);
+  const texts: Text[] = [];
+  const seen = new Set<string>();
+  for (const t of found) {
+    const k = workKey(t.title, t.author);
+    if (!seen.has(k) && seen.add(k)) texts.push(t);
+  }
+  const recs = await Promise.all(texts.map((t) => librivox("title", titleKey(t.title)).catch(() => [])));
+  return texts.map((t, i) => {
+    const r =
+      recs[i].find((r) => r.source === t.gutenberg && !versioned(r.title)) ??
+      recs[i].find((r) => surname(r.author) === surname(t.author) && titleKey(r.title) === titleKey(t.title) && !versioned(r.title));
+    return {
+      title: shortTitle(t.title),
+      author: t.author || r?.author || "",
+      gutenberg: t.gutenberg,
+      librivox: r?.librivox,
+      cover: shelfCovers.get(`g${t.gutenberg}`) ?? (r ? shelfCovers.get(`l${r.librivox}`) : undefined),
+    };
+  });
+}
