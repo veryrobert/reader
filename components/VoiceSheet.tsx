@@ -168,7 +168,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
               className="sticky top-0 z-10 touch-none bg-surface px-6 pb-3 pt-3"
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />
-              <h2 className="title-serif mt-4 text-[26px] leading-none">Settings</h2>
+              <h2 className="title-serif mt-4 text-[26px] leading-[1.1]">Settings</h2>
 
             </div>
 

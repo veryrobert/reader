@@ -21,3 +21,12 @@ describe("sameImage", () => {
     expect(sameImage(undefined, "https://a.com/x.jpg")).toBe(false);
   });
 });
+
+import { summaryOf } from "@/lib/feeds";
+describe("feed summaries", () => {
+  it("drop a headline repeated at the start", () => {
+    expect(summaryOf("Search open data portals", "Search open data portals Two new plugins")).toBe("Two new plugins");
+    expect(summaryOf("A title", "Something else")).toBe("Something else");
+    expect(summaryOf("Same", "Same")).toBeUndefined();
+  });
+});

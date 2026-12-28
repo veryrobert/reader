@@ -55,6 +55,14 @@ function notes(html: string): string {
 }
 
 /** The video id in a YouTube watch, short or youtu.be address. */
+/** A post's summary, without the headline many feeds repeat at its start. */
+export function summaryOf(title: string, summary: string): string | undefined {
+  let s = summary.trim();
+  const t = title.trim();
+  if (t && s.toLowerCase().startsWith(t.toLowerCase())) s = s.slice(t.length).replace(/^[\s:.\-–—|]+/, "");
+  return s.slice(0, 220) || undefined;
+}
+
 export function youTubeId(url: string): string | undefined {
   try {
     const u = new URL(url);
@@ -116,7 +124,7 @@ function parse(xml: string, base: string): Parsed | null {
         title: strip(text(it.querySelector("title"))) || "Untitled",
         url: link || audio,
         published: text(it.querySelector("pubDate")) || text(it.getElementsByTagName("dc:date")[0]) || undefined,
-        summary: strip(text(it.querySelector("description")) || html).slice(0, 220) || undefined,
+        summary: summaryOf(strip(text(it.querySelector("title"))), strip(text(it.querySelector("description")) || html)),
         image: imageOf(it, html, abs) || (audio && showArt ? abs(showArt) : undefined),
         ...(audio
           ? {
@@ -149,7 +157,7 @@ function parse(xml: string, base: string): Parsed | null {
         title: strip(text(e.querySelector("title"))) || "Untitled",
         url,
         published: text(e.querySelector("published")) || text(e.querySelector("updated")) || undefined,
-        summary: (strip(text(e.querySelector("summary")) || text(e.querySelector("content"))) || about.replace(/\s+/g, " ").trim()).slice(0, 220) || undefined,
+        summary: summaryOf(strip(text(e.querySelector("title"))), strip(text(e.querySelector("summary")) || text(e.querySelector("content"))) || about.replace(/\s+/g, " ").trim()),
         image: video ? `https://i.ytimg.com/vi/${video}/hqdefault.jpg` : imageOf(e, text(e.querySelector("content")) || text(e.querySelector("summary")), abs),
         ...(video ? { video, description: about.slice(0, 2000) || undefined } : {}),
       };

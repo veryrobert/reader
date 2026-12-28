@@ -670,6 +670,7 @@ export default function App({ initialArticles, initialState = emptyState, render
               articleState={state.articles[openId]}
               player={player}
               onBack={() => openArticle(null)}
+              backTo={({ queue: "Queue", library: "Library", archive: "Archive", discover: "Discover", feeds: "Feeds" } as const)[tab]}
               onDelete={removeArticle}
               onArchive={toggleArchive}
               onHighlights={setHighlights}

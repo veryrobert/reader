@@ -68,6 +68,7 @@ type Props = {
   articleState?: ArticleState;
   player: Player;
   onBack: () => void;
+  backTo?: string; // the place back returns to, named on the button
   onDelete: (id: string) => void;
   onArchive: (id: string) => void;
   onHighlights: (id: string, list: Highlight[]) => void;
@@ -128,6 +129,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     articleState,
     player,
     onBack,
+    backTo,
     onDelete,
     onArchive,
     onHighlights,
@@ -867,7 +869,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             className="flex items-center gap-0.5 rounded-full py-2 pl-1.5 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
           >
             <CaretLeft size={20} />
-            {onKeep ? "Back" : "Library"}
+            {onKeep ? "Back" : (backTo ?? "Back")}
           </button>
           <div className={`flex items-center ${onKeep ? "invisible" : ""}`}>
             <button
