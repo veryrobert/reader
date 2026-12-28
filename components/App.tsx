@@ -623,8 +623,9 @@ export default function App({ initialArticles, initialState = emptyState, render
     try {
       await downloadArticle(a, settingsRef.current, (done, total) => setDownload({ id: a.id, done, total }));
       setDownloaded((d) => ({ ...d, [a.id]: true }));
+      showToast("Saved for offline");
     } catch (err) {
-      setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t save that article for offline."));
+      showToast(plainError(err instanceof Error ? err.message : undefined, "Couldn’t save that article for offline."));
     } finally {
       setDownload(null);
     }
@@ -676,7 +677,7 @@ export default function App({ initialArticles, initialState = emptyState, render
   );
 
   return (
-    <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
+    <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.35 }}>
       <TopProgress player={player} hidden={lastPlayed !== "voice"} />
       <Toast />
       {/* First in the page, so it covers everything from the very first paint. */}

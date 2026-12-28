@@ -24,3 +24,8 @@ describe("plain errors", () => {
     expect(plainError(undefined)).toMatch(/^Couldn’t/);
   });
 });
+
+describe("motion", () => {
+  it("one-off transitions are 0.4 s or shorter", () =>
+    expect(hits(/duration: (0\.[5-9]\d*|[1-9](\.\d+)?)\b(?![^}]*repeat)/g).filter((h) => !h.startsWith("Loader") && !h.startsWith("VoiceCarousel"))).toEqual([]));
+});

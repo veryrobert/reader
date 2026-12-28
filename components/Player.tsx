@@ -56,7 +56,7 @@ export default function Player({
             initial={{ y: 24, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
-            transition={{ type: "spring", bounce: 0.18, duration: 0.55 }}
+            transition={{ type: "spring", bounce: 0.18, duration: 0.35 }}
             className="pointer-events-auto relative overflow-hidden rounded-full bg-pill text-pill-ink shadow-float"
           >
             {active ? (

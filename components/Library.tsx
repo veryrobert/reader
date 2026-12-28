@@ -180,7 +180,7 @@ const Library = memo(
     <motion.div
       ref={ref}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: 0.5, ease: EASE_OUT } }}
+      animate={{ opacity: 1, transition: { duration: 0.25, ease: EASE_OUT } }}
       exit={{ opacity: 0, transition: { duration: 0.32, ease: EASE_OUT } }}
       className={`mx-auto w-full ${tab === "library" ? "max-w-[1240px]" : "max-w-[680px]"} px-5 pb-40 pt-[max(env(safe-area-inset-top),20px)] sm:px-8`}
     >
@@ -198,7 +198,7 @@ const Library = memo(
           <motion.h1
             key={tab}
             initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE } }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: EASE } }}
             exit={{ opacity: 0, y: -3, transition: { duration: 0.2, ease: EASE_OUT } }}
             className="title-serif mr-auto text-[34px] leading-none"
           >
@@ -605,7 +605,7 @@ const EASE_OUT: [number, number, number, number] = [0.4, 0, 0.2, 1];
 /** Moving between tabs, or into and out of a feed: a short slide toward the side you're going. */
 const TAB_MOTION: Variants = {
   enter: (d: number) => ({ opacity: 0, x: d * 18 }),
-  center: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } },
+  center: { opacity: 1, x: 0, transition: { duration: 0.3, ease: EASE } },
   leave: (d: number) => ({ opacity: 0, x: d * -12, transition: { duration: 0.3, ease: EASE_OUT } }),
 };
 
@@ -963,7 +963,7 @@ function Feeds({
   });
   const slideIn = {
     initial: from ? { opacity: 0, x: from * 18 } : false,
-    animate: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } },
+    animate: { opacity: 1, x: 0, transition: { duration: 0.3, ease: EASE } },
   } as const;
   const colours = coverPairs(feeds.map((f) => f.url));
 

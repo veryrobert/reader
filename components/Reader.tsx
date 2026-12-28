@@ -998,7 +998,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         animate={{
           x: 0,
           opacity: 1,
-          transition: { type: "spring", bounce: 0, duration: 0.7 },
+          transition: { type: "spring", bounce: 0, duration: 0.35 },
         }}
       >
         {bookHeader ? (
@@ -1057,8 +1057,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 opacity: 1,
                 y: 0,
                 transition: {
-                  delay: 0.15,
-                  duration: 0.6,
+                  delay: 0.08,
+                  duration: 0.3,
                   ease: [0.22, 1, 0.36, 1],
                 },
               }}
@@ -1206,8 +1206,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             opacity: 1,
             y: 0,
             transition: {
-              delay: 0.22,
-              duration: 0.8,
+              delay: 0.1,
+              duration: 0.3,
               ease: [0.22, 1, 0.36, 1],
             },
           }}

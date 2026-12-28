@@ -148,7 +148,7 @@ export default function Sheet({
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
-            transition={{ type: "spring", bounce: 0.08, duration: 0.55 }}
+            transition={{ type: "spring", bounce: 0.08, duration: 0.4 }}
             drag="y"
             dragListener={false}
             dragControls={drag}
