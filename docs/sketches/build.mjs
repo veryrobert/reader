@@ -1,6 +1,6 @@
 // Draws the native app's sketches as phone-sized PNGs (iPhone 17 Pro, 402 × 874 points, at 2×).
 // Glass is imitated with backdrop blur, so these show layout and hierarchy, not Apple's exact material.
-// Run from the repository root: node apple/Sketches/build.mjs
+// Run from the repository root: node docs/sketches/build.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

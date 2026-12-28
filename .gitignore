@@ -10,4 +10,4 @@ next-env.d.ts
 .test-data
 test-results
 playwright-report
-apple/Sketches/*.html
+docs/sketches/*.html
