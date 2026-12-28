@@ -1,4 +1,6 @@
+// server-only: imported by API routes and scripts
 import "server-only";
+import STORED from "./details.json";
 
 // What the filters need to know about a Gutenberg book, from its catalogue entry: what kind of book it
 // is (from its subjects), when it was written (from its author's dates) and how long it is (from the size
@@ -22,8 +24,10 @@ export function kindOf(subjects: string[]): Kind | undefined {
   const s = own.join(" | ").toLowerCase();
   if (/\bdrama\b|tragedies|comedies|\bplays\b/.test(s)) return "plays";
   if (/poetry|\bpoems\b|sonnets|\bverse\b|epic poetry|ballads/.test(s)) return "poetry";
-  if (/short stories|\btales\b|fairy tales|fables/.test(s)) return "stories";
-  if (/fiction|novels?\b|love stories|romances|adventure stories|detective and mystery stories|science fiction/.test(s)) return "novels";
+  if (/short stories/.test(s)) return "stories";
+  // "Horror tales" with "Psychological fiction" is a novel (Jekyll and Hyde); tales alone are stories.
+  if (/fiction|novels?\b|love stories|romances|adventure stories|detective and mystery stories/.test(s)) return "novels";
+  if (/\btales\b|fables/.test(s)) return "stories";
   return "nonfiction";
 }
 
@@ -44,20 +48,23 @@ export const lengthOf = (words: number): Length => (words < 55_000 ? "short" : w
 
 const cache = new Map<number, Promise<Details>>();
 
+/** A book's details: from the shelves' stored list, else the catalogue (remembered for this server's life). */
 export function bookDetails(id: number): Promise<Details> {
-  if (!cache.has(id)) {
-    cache.set(
-      id,
+  const known = (STORED as Record<string, Details>)[id];
+  if (known) return Promise.resolve(known);
+  if (!cache.has(id)) cache.set(id, fetchDetails(id).then((d) => (Object.keys(d).length ? d : (cache.delete(id), d))));
+  return cache.get(id)!;
+}
+
+export function fetchDetails(id: number): Promise<Details> {
+  {
+    return (
       fetch(`https://www.gutenberg.org/ebooks/${id}.opds`, { headers: UA, next: { revalidate: WEEK }, signal: AbortSignal.timeout(8000) })
         .then((r) => (r.ok ? r.text() : ""))
         .then(parseDetails)
-        .catch(() => {
-          cache.delete(id); // try again next time
-          return {};
-        }),
+        .catch((): Details => ({}))
     );
   }
-  return cache.get(id)!;
 }
 
 export function parseDetails(xml: string): Details {
