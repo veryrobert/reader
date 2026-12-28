@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { lockScroll } from "./Sheet";
+import { INTRO_SKIPS, introSkip } from "@/lib/episode";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { CaretRight, CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
@@ -45,6 +46,8 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
   const [error, setError] = useState("");
 
   useEffect(() => setStyle(settings.style), [settings.style]);
+  const [skip, setSkip] = useState(0);
+  useEffect(() => setSkip(introSkip()), [open]);
   useEffect(() => (open ? lockScroll() : undefined), [open]);
   useEffect(() => {
     if (!open) return;
@@ -312,6 +315,33 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     </p>
                   </div>
                   <Toggle on={settings.alternate !== false} label="Change voice each article" onClick={() => onChange({ alternate: settings.alternate === false })} />
+                </div>
+                <p className="mt-5 px-1 text-[15px]">Skip LibriVox intro</p>
+                <div className="mt-2 grid grid-cols-4 rounded-full bg-sunk p-1">
+                  {INTRO_SKIPS.map((n) => {
+                    const on = skip === n;
+                    return (
+                      <button
+                        key={n}
+                        onClick={() => {
+                          setSkip(n);
+                          try {
+                            localStorage.setItem("reader:intro-skip", String(n));
+                          } catch {}
+                        }}
+                        className={`relative z-10 h-9 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                      >
+                        {on ? (
+                          <motion.span
+                            layoutId="intro-skip-pill"
+                            className="absolute inset-0 -z-10 rounded-full bg-[var(--seg)] shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
+                            transition={{ type: "spring", bounce: 0.15, duration: 0.45 }}
+                          />
+                        ) : null}
+                        {n ? `${n} s` : "Off"}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 

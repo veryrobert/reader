@@ -19,6 +19,16 @@ export type EpisodeInfo = {
   book?: string; // the book's title, for a chapter
 };
 
+/** Seconds to skip at the start of each LibriVox chapter ("This is a LibriVox recording…"), 0 for none. */
+export const INTRO_SKIPS = [0, 10, 15, 20];
+export function introSkip(): number {
+  try {
+    return Number(localStorage.getItem("reader:intro-skip")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** The chapter of a recorded book to carry on from, kept on this device. */
 const bookKey = (articleId: string) => `reader:book:${articleId}`;
 export function savedChapter(articleId: string, synced?: { chapter?: number; updatedAt?: string }): number | null {
@@ -150,7 +160,7 @@ export const episode = {
     window.dispatchEvent(new CustomEvent("reader:media-play", { detail: "episode" })); // stops the voice
     if (state.info?.src !== info.src) {
       if (state.info) remember(a.currentTime);
-      const from = savedPlace(info.src) || info.start || 0;
+      const from = savedPlace(info.src) || info.start || (info.chapters ? introSkip() : 0);
       set({ info, time: from, duration: info.duration ?? 0, waiting: true });
       a.src = info.src;
       if (from) a.addEventListener("loadedmetadata", () => (a.currentTime = from), { once: true });

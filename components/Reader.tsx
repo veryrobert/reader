@@ -17,6 +17,8 @@ import {
   CaretLeft,
   CaretRight,
   ListBullets,
+  Scroll,
+  BookOpenText,
   CheckCircle,
   DotsThree,
   DownloadSimple,
@@ -352,6 +354,63 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     [article],
   );
   const [chapter, setChapter] = useState(0);
+  // Books turn page by page, like a Kindle, unless you've chosen to scroll.
+  const [pagesPref, setPagesPref] = useState(() => {
+    try {
+      return localStorage.getItem("reader:pages") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const pagedOn = Boolean(sections) && pagesPref;
+  const pagedRef = useRef(pagedOn);
+  pagedRef.current = pagedOn;
+  const [page, setPage] = useState(0);
+  const pageRef = useRef(0);
+  pageRef.current = page;
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const topNavRef = useRef<HTMLElement | null>(null);
+  const placeRef = useRef<HTMLDivElement | null>(null);
+  const [boxH, setBoxH] = useState(0);
+  // Where to land once a chapter has been laid out in pages: a paragraph, its last page, or its start.
+  const want = useRef<{ block?: number; last?: boolean } | null>(null);
+  const firstShown = useRef(-1);
+  const turned = useRef(false);
+  const [layoutTick, setLayoutTick] = useState(0);
+  const GAP = 48;
+  const stride = () => (boxRef.current?.clientWidth ?? 0) + GAP;
+  /** The page a paragraph starts on, from where its first line sits in the columns. */
+  const pageOf = (i: number) => {
+    const inner = bodyRef.current;
+    const r = blockRefs.current[i]?.getClientRects()[0];
+    if (!inner || !r || !stride()) return 0;
+    return Math.max(0, Math.floor((r.left - inner.getBoundingClientRect().left + 1) / stride()));
+  };
+  const pageCount = () => {
+    const inner = bodyRef.current;
+    return inner && stride() ? Math.max(1, Math.ceil((inner.scrollWidth + GAP - 2) / stride())) : 1;
+  };
+  /** The page fills the screen under the top bar. */
+  const topOffset = () => (topNavRef.current?.offsetHeight ?? 56) + 4;
+  const alignPages = () => {
+    const box = boxRef.current;
+    if (box) window.scrollTo({ top: window.scrollY + box.getBoundingClientRect().top - topOffset() });
+  };
+  const pagesAligned = () => {
+    const box = boxRef.current;
+    return !box || Math.abs(box.getBoundingClientRect().top - topOffset()) < 8;
+  };
+  const showBlockScroll = (i: number) => {
+    const el = blockRefs.current[i];
+    if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 90 });
+  };
+  /** Shows a paragraph: its page, or scrolled to the middle of the screen. */
+  const showBlock = (i: number, smooth = false) => {
+    if (pagedRef.current) {
+      setPage(pageOf(i));
+      alignPages();
+    } else blockRefs.current[i]?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+  };
   const [contents, setContents] = useState(false);
   const [left, setLeft] = useState<{ min: number; pct: number } | null>(null);
   const sectionOf = useCallback(
@@ -386,6 +445,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     setChapter(n);
     // Only a place you've actually reached, not the first paragraph the voice would start from.
     const reached = savedPosition(article.id) >= 0 || articleState?.pos !== undefined;
+    if (pagedRef.current) {
+      want.current = reached && at > sections[n].start + 1 ? { block: at } : {};
+      return;
+    }
     if (reached && at > sections[n].start + 1)
       requestAnimationFrame(() =>
         requestAnimationFrame(() =>
@@ -405,6 +468,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     lastActive.current = active;
     if (!sections || active < 0 || prev < 0 || sectionOf(prev) === sectionOf(active)) return;
     setChapter((c) => (c === sectionOf(prev) ? sectionOf(active) : c));
+    if (pagedRef.current) {
+      want.current = { block: active };
+      return;
+    }
     requestAnimationFrame(() =>
       requestAnimationFrame(() => blockRefs.current[active]?.scrollIntoView({ block: "center" })),
     );
@@ -422,12 +489,17 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     (n: number, block?: number) => {
       if (!sections || !article) return;
       jumped.current = n !== chapter;
+      if (pagedRef.current) {
+        want.current ??= { block };
+        setLayoutTick((t) => t + 1);
+      }
       setChapter(n);
       setContents(false);
       const at = block ?? sections[n].start;
       onPosition?.(article.id, at);
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          if (pagedRef.current) return alignPages();
           const el =
             block !== undefined ? blockRefs.current[block] : bodyRef.current;
           if (el)
@@ -441,7 +513,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   );
   // While reading: keep the place, and work out the time left in the chapter.
   useEffect(() => {
-    if (!sections || !article || !before) return;
+    if (!sections || !article || !before || pagedOn) return;
     const s = sections[chapter];
     let raf = 0;
     let saved = -1;
@@ -508,7 +580,97 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       if (jumped.current) jumped.current = false;
       else flush(true);
     };
-  }, [sections, chapter, article, before, onPosition]);
+  }, [sections, chapter, article, before, onPosition, pagedOn]);
+
+  // ---- Pages ----
+  // The page's height: the screen under the top bar and above the place line.
+  useEffect(() => {
+    if (!pagedOn) return;
+    const size = () => {
+      const top = topNavRef.current?.offsetHeight ?? 56;
+      const bottom = placeRef.current?.offsetHeight ?? 44;
+      setBoxH(Math.max(240, Math.floor(window.innerHeight - top - bottom - 16)));
+    };
+    size();
+    window.addEventListener("resize", size);
+    return () => window.removeEventListener("resize", size);
+  }, [pagedOn]);
+  // Once a chapter is laid out: land where wanted; after a resize or a new text size, stay on the same paragraph.
+  const laidChapter = useRef(-1);
+  useEffect(() => {
+    if (!pagedOn || !boxH) return;
+    const raf = requestAnimationFrame(() => {
+      const w = want.current;
+      want.current = null;
+      const newChapter = laidChapter.current !== chapter;
+      laidChapter.current = chapter;
+      if (w?.last) setPage(pageCount() - 1);
+      else if (w?.block !== undefined) setPage(pageOf(w.block));
+      else if (w || newChapter) setPage(0);
+      else if (firstShown.current >= 0) setPage(pageOf(firstShown.current));
+      if (w) alignPages();
+    });
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter, pagedOn, boxH, layoutTick]);
+  // A new text size or font (set on the page's root) lays the pages out again.
+  useEffect(() => {
+    if (!pagedOn) return;
+    const mo = new MutationObserver(() => setLayoutTick((t) => t + 1));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => mo.disconnect();
+  }, [pagedOn]);
+  // The place: the first paragraph on the page, kept once you've turned a page.
+  useEffect(() => {
+    if (!pagedOn || !sections || !article || !before) return;
+    const s = sections[chapter];
+    const inner = bodyRef.current;
+    if (!inner) return;
+    const x0 = page * stride();
+    const x1 = x0 + (boxRef.current?.clientWidth ?? 0);
+    const left0 = inner.getBoundingClientRect().left;
+    let first = s.start;
+    for (let i = s.start; i < s.end; i++) {
+      const rs = blockRefs.current[i]?.getClientRects();
+      if (rs && [...rs].some((r) => r.right - left0 > x0 + 1 && r.left - left0 < x1 - 1)) {
+        first = i;
+        break;
+      }
+    }
+    firstShown.current = first;
+    const total = before[before.length - 1] || 1;
+    const min = Math.max(0, Math.ceil((before[s.end] - before[first]) / 230));
+    const pct = Math.round((before[first] / total) * 100);
+    setLeft((l) => (l && l.min === min && l.pct === pct ? l : { min, pct }));
+    if (!turned.current) return;
+    const t = setTimeout(() => onPosition?.(article.id, first), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, chapter, pagedOn, boxH, sections, article, before, onPosition]);
+  const turn = (dir: 1 | -1) => {
+    if (!sections) return;
+    turned.current = true;
+    // The first tap below the book's opening brings the page up to fill the screen.
+    if (dir === 1 && !pagesAligned()) return alignPages();
+    // Reading by pages: the bars step aside (a tap in the middle brings them back).
+    setTimeout(() => (document.documentElement.dataset.chrome = "hidden"), 60);
+    const n = pageCount();
+    if (dir === 1) {
+      if (page < n - 1) setPage(page + 1);
+      else if (chapter < sections.length - 1) {
+        want.current = {};
+        goTo(chapter + 1);
+      }
+    } else if (page > 0) setPage(page - 1);
+    else if (chapter > 0) {
+      want.current = { last: true };
+      goTo(chapter - 1);
+    } else window.scrollTo({ top: 0, behavior: "smooth" }); // back up to the cover and player
+  };
+  const toggleChrome = () => {
+    const root = document.documentElement;
+    root.dataset.chrome = root.dataset.chrome === "hidden" ? "shown" : "hidden";
+  };
 
   // Follow along unless you've scrolled in the last few seconds.
   useEffect(() => {
@@ -528,7 +690,16 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, []);
 
   useEffect(() => {
-    if (active < 0 || Date.now() - lastScroll.current < 4000) return;
+    if (active < 0) return;
+    // In pages, the page turns to the paragraph being read.
+    if (pagedRef.current) {
+      if (blockRefs.current[active]) {
+        const p = pageOf(active);
+        if (p !== pageRef.current) setPage(p);
+      }
+      return;
+    }
+    if (Date.now() - lastScroll.current < 4000) return;
     const el = blockRefs.current[active];
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -565,8 +736,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
   const swipe = useSwipe(
     !selection && speed === null && !onKeep,
-    onSwipe,
+    pagedOn ? turn : onSwipe, // in pages, a swipe turns the page
     swiping,
+    pagedOn,
   );
 
   if (!info) return <div ref={ref} />;
@@ -592,7 +764,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       }}
       className="pb-48"
     >
-      <nav className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
+      <nav ref={topNavRef} className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
           <button
             onClick={onBack}
@@ -651,6 +823,25 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   }}
                 >
                   Contents
+                </MenuItem>
+              ) : null}
+              {sections ? (
+                <MenuItem
+                  icon={pagesPref ? <Scroll size={17} /> : <BookOpenText size={17} />}
+                  onClick={() => {
+                    setMenu(false);
+                    const next = !pagesPref;
+                    try {
+                      localStorage.setItem("reader:pages", next ? "1" : "0");
+                    } catch {}
+                    // Keep the same paragraph in view in the other layout.
+                    const at = firstShown.current;
+                    if (next) want.current = at >= 0 ? { block: at } : {};
+                    setPagesPref(next);
+                    if (!next && at >= 0) requestAnimationFrame(() => requestAnimationFrame(() => showBlockScroll(at)));
+                  }}
+                >
+                  {pagesPref ? "Scroll" : "Pages"}
                 </MenuItem>
               ) : null}
               {/* Saving for offline makes the voice's audio; a podcast or video has none to save. */}
@@ -832,8 +1023,27 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.div>
         ) : null}
 
+        <div
+          ref={boxRef}
+          className={pagedOn ? "relative mt-10 overflow-clip" : ""}
+          style={pagedOn && boxH ? { height: boxH } : undefined}
+          onClick={(e) => {
+            if (!pagedOn || swiping.current || !window.getSelection()?.isCollapsed) return;
+            if ((e.target as HTMLElement).closest("a, button, [role=link]")) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const x = (e.clientX - r.left) / r.width;
+            if (x < 0.3) turn(-1);
+            else if (x > 0.7) turn(1);
+            else toggleChrome();
+          }}
+        >
         <motion.div
           ref={bodyRef}
+          style={
+            pagedOn && boxH
+              ? { height: boxH, columnWidth: boxRef.current?.clientWidth || 320, columnGap: GAP, columnFill: "auto", translate: `${-page * stride()}px 0` }
+              : undefined
+          }
           initial={{ opacity: 0, y: 12 }}
           animate={{
             opacity: 1,
@@ -844,7 +1054,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               ease: [0.22, 1, 0.36, 1],
             },
           }}
-          className={`prose-read mt-10 touch-manipulation leading-[1.68] ${sections ? "book-text" : ""}`}
+          className={`prose-read touch-manipulation leading-[1.68] ${pagedOn ? "paged" : "mt-10"} ${sections ? "book-text" : ""}`}
         >
           {article ? (
             article.blocks.map((b, i) =>
@@ -877,7 +1087,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   ranges={rangesByBlock.get(i) ?? NO_RANGES}
                   links={linksByBlock[i]}
                   onHighlightTap={setEditing}
-                  onTap={b.type === "img" ? undefined : tapBlock}
+                  onTap={b.type === "img" || pagedOn ? undefined : tapBlock}
                 />
               ),
             )
@@ -885,7 +1095,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             <Skeleton />
           )}
         </motion.div>
-        {sections && sections.length > 1 ? (
+        </div>
+        {sections && sections.length > 1 && !pagedOn ? (
           <nav className="mt-14 border-t border-line pt-6 pb-10">
             {chapter < sections.length - 1 ? (
               <button
@@ -930,9 +1141,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : null}
       </motion.article>
 
+      {/* In pages, the strip above the page stays clear when the top bar steps aside. */}
+      {pagedOn ? <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[calc(env(safe-area-inset-top)+60px)] bg-bg" /> : null}
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
       {sections && left ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
+        <div ref={placeRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
           <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
           </span>
@@ -1072,9 +1285,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               if (!liveThis && article) onPosition(article.id, block);
               lastScroll.current = 0;
               if (sections && sectionOf(block) !== chapter) return goTo(sectionOf(block), block);
-              requestAnimationFrame(() =>
-                blockRefs.current[block]?.scrollIntoView({ block: "center" }),
-              );
+              requestAnimationFrame(() => showBlock(block));
             }}
           />
         ) : null}
@@ -1117,14 +1328,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                       onClick={() => {
                         setListOpen(false);
                         if (sections && sectionOf(h.block) !== chapter) return goTo(sectionOf(h.block), h.block);
-                        setTimeout(
-                          () =>
-                            blockRefs.current[h.block]?.scrollIntoView({
-                              block: "center",
-                              behavior: "smooth",
-                            }),
-                          250,
-                        );
+                        setTimeout(() => showBlock(h.block, true), 250);
                       }}
                       className="w-full text-left"
                     >
@@ -1705,6 +1909,7 @@ function useSwipe(
   enabled: boolean,
   onSwipe: (dir: 1 | -1) => void,
   swiping: React.MutableRefObject<boolean>,
+  still = false, // pages turn without the article following the finger
 ) {
   const start = useRef<{
     x: number;
@@ -1736,7 +1941,7 @@ function useSwipe(
         s.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
       if (s.axis !== "x") return;
       swiping.current = true;
-      move(e.currentTarget, dx * 0.32);
+      if (!still) move(e.currentTarget, dx * 0.32);
     },
     onTouchEnd: (e: React.TouchEvent<HTMLElement>) => {
       const s = start.current;
