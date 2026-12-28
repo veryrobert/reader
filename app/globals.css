@@ -258,6 +258,11 @@ html {
 }
 
 /* A small control with a finger-sized tap area around it, without changing how it looks. */
+/* A frame whose picture failed to load is hidden, not left as an empty box. */
+.img-frame:has(img[data-failed]) {
+  display: none;
+}
+
 .hit {
   position: relative;
 }

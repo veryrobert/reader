@@ -34,6 +34,12 @@ export default function Player({
   useEffect(() => {
     if (!showBar) setSleepMenu(false);
   }, [showBar]);
+  useEffect(() => {
+    if (!sleepMenu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSleepMenu(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sleepMenu]);
   const sleepOn = player.sleep.kind !== "off";
 
   const cycleSpeed = () => {

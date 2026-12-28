@@ -1,5 +1,6 @@
 "use client";
 
+import { plainError } from "@/lib/plain";
 import Img from "./Img";
 import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
@@ -579,7 +580,7 @@ const Row = memo(function Row({
             <motion.div
               layoutId={`image-${a.id}`}
               // A book's cover stands upright; everything else is a square.
-              className={`relative mt-1 shrink-0 overflow-hidden bg-sunk ${a.domain === "gutenberg.org" || a.chapters ? "h-[76px] w-[51px] rounded-[3px]" : "size-[76px] rounded-xl"}`}
+              className={`img-frame relative mt-1 shrink-0 overflow-hidden bg-sunk ${a.domain === "gutenberg.org" || a.chapters ? "h-[76px] w-[51px] rounded-[3px]" : "size-[76px] rounded-xl"}`}
             >
               <Img layout src={a.image} alt="" draggable={false} width={76} height={76} className="size-full object-cover" />
               {a.video || a.audio ? (
@@ -687,7 +688,7 @@ function FeedSearch({
                     await onFollow(r.url);
                     setDone((d) => new Set(d).add(r.url));
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : "Couldn’t add that feed.");
+                    setError(plainError(err instanceof Error ? err.message : undefined, "Couldn’t add that feed."));
                   } finally {
                     setBusy(null);
                   }
@@ -919,7 +920,7 @@ function Feeds({
       setValue("");
       setAdding(false);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Couldn’t add that feed.");
+      setMessage(plainError(err instanceof Error ? err.message : undefined, "Couldn’t add that feed."));
     } finally {
       setBusy(false);
     }

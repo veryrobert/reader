@@ -1,6 +1,7 @@
 "use client";
 
 import Img from "./Img";
+import { mergeHighlights } from "@/lib/highlights";
 import {
   forwardRef,
   memo,
@@ -11,33 +12,7 @@ import {
   useState,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Archive,
-  ArrowUpRight,
-  CaretLeft,
-  CaretRight,
-  ListBullets,
-  NotePencil,
-  Headphones,
-  Scroll,
-  BookOpenText,
-  CheckCircle,
-  DotsThree,
-  DownloadSimple,
-  Export,
-  FilePdf,
-  Gauge,
-  Highlighter,
-  Pause,
-  Play,
-  Plus,
-  TextAa,
-  Clock,
-  Trash,
-  TrayArrowUp,
-  SkipBack,
-  SkipForward,
-} from "@phosphor-icons/react";
+import { Archive, ArrowUpRight, CaretLeft, CaretRight, ListBullets, NotePencil, Headphones, Scroll, BookOpenText, CheckCircle, DotsThree, DownloadSimple, Export, FilePdf, Gauge, Highlighter, Pause, Play, Plus, TextAa, Clock, Trash, TrayArrowUp, SkipBack, SkipForward, Copy } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
 import { useScrollChrome } from "@/lib/useScrollChrome";
@@ -262,8 +237,11 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       try {
         localStorage.setItem(COLOR_KEY, color);
       } catch {}
-      if (added.length) onHighlights(article.id, [...highlights, ...added]);
-      return added[0]?.id;
+      if (!added.length) return undefined;
+      const merged = mergeHighlights(highlights, added, (i) => article.blocks[i].text);
+      onHighlights(article.id, merged);
+      // The highlight that now covers the first new one: a fresh one, or the one it joined.
+      return merged.find((h) => h.block === added[0].block && h.start <= added[0].start && h.end >= added[0].end)?.id;
     },
     [article, highlights, onHighlights],
   );
@@ -1173,7 +1151,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : book ? null : info.image ? (
           <motion.div
             layoutId={`image-${info.id}`}
-            className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
+            className="img-frame mt-8 aspect-[16/10] overflow-hidden rounded-2xl bg-sunk"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <Img
@@ -1396,6 +1374,19 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               className="hit ml-0.5 grid size-8 place-items-center rounded-full text-pill-ink"
             >
               <NotePencil size={17} />
+            </button>
+            <button
+              onClick={() => {
+                const text = window.getSelection()?.toString().trim();
+                if (text) navigator.clipboard?.writeText(text).catch(() => {});
+                window.getSelection()?.removeAllRanges();
+                setSelection(null);
+              }}
+              aria-label="Copy"
+              title="Copy"
+              className="hit grid size-8 place-items-center rounded-full text-pill-ink"
+            >
+              <Copy size={17} />
             </button>
             {/* Read aloud from the paragraph the selection is in. */}
             <button
@@ -1700,9 +1691,9 @@ function NoteEditor({
       />
       <button
         onClick={onRemove}
-        className="mt-3 text-[14px] text-ink-2 underline decoration-ink/20 underline-offset-4"
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] text-ink-2 ring-1 ring-line"
       >
-        Remove highlight
+        <Trash size={16} /> Remove highlight
       </button>
     </div>
   );
@@ -2018,7 +2009,7 @@ const BlockView = memo(function BlockView({
       );
     case "img":
       return (
-        <figure ref={ref} className={`${common} my-8`}>
+        <figure ref={ref} className={`img-frame ${common} my-8`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <Img
             src={block.src}

@@ -1,5 +1,6 @@
 "use client";
 
+import { plainError } from "@/lib/plain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSettings } from "@/lib/types";
@@ -397,7 +398,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
         return true;
       } catch (err) {
-        setNotice(err instanceof Error ? err.message : "Couldn’t read that PDF.");
+        setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t read that PDF."));
         return false;
       } finally {
         setSaving(null);
@@ -444,7 +445,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         .catch((err) => {
           setPreview((cur) => (cur?.meta.id === id ? null : cur));
           setOpenId((cur) => (cur === id ? null : cur));
-          setNotice(err instanceof Error ? err.message : "Couldn’t open that page.");
+          setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t open that page."));
         });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -504,7 +505,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         }
         return true;
       } catch (err) {
-        setNotice(err instanceof Error ? err.message : "Couldn’t save that page.");
+        setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t save that page."));
         return false;
       } finally {
         setSaving(null);
@@ -605,7 +606,7 @@ export default function App({ initialArticles, initialState = emptyState, render
       await downloadArticle(a, settingsRef.current, (done, total) => setDownload({ id: a.id, done, total }));
       setDownloaded((d) => ({ ...d, [a.id]: true }));
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Couldn’t save that article for offline.");
+      setNotice(plainError(err instanceof Error ? err.message : undefined, "Couldn’t save that article for offline."));
     } finally {
       setDownload(null);
     }

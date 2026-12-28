@@ -1,5 +1,6 @@
 "use client";
 
+import { plainError } from "@/lib/plain";
 import { useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { lockScroll } from "./Sheet";
@@ -105,7 +106,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
     try {
       await onPreview({ ...settings, voice, style });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t play the sample");
+      setError(plainError(err instanceof Error ? err.message : undefined, "Couldn’t play the sample."));
       // Keep the card's wave moving for about the length of the sample.
       await new Promise((r) => setTimeout(r, 4500));
     } finally {
