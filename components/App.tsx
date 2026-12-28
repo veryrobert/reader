@@ -312,7 +312,10 @@ export default function App({ initialArticles, initialState = emptyState, render
     };
     const chapter = (e: Event) => {
       const { articleId, chapter: n } = (e as CustomEvent<{ articleId?: string; chapter?: number }>).detail ?? {};
-      if (articleId && n !== undefined) updateArticle(articleId, { chapter: n, at: 0 }, { held: true, soon: true });
+      if (articleId && n !== undefined) {
+        updateArticle(articleId, { chapter: n, at: 0 }, { held: true, soon: true });
+        settle();
+      }
     };
     window.addEventListener("reader:episode-ended", ended);
     window.addEventListener("reader:episode-chapter", chapter);

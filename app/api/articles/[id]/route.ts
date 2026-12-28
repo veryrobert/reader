@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { isAuthed, unauthorized } from "@/lib/auth";
 import { deleteArticle, getArticle } from "@/lib/articles";
 import { writeArticle } from "@/lib/state";
@@ -11,7 +12,13 @@ export async function GET(req: Request, { params }: Ctx) {
   const { id } = await params;
   const article = await getArticle(id);
   if (!article) return Response.json({ error: "Not found" }, { status: 404 });
-  return Response.json(article, { headers: { "cache-control": "private, max-age=31536000, immutable" } });
+  const json = JSON.stringify(article);
+  const headers: Record<string, string> = { "content-type": "application/json", "cache-control": "private, max-age=31536000, immutable" };
+  // A whole book can run to several megabytes, over what a function may send; text squeezes small.
+  if (json.length > 1_000_000 && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "")) {
+    return new Response(gzipSync(json), { headers: { ...headers, "content-encoding": "gzip", vary: "accept-encoding" } });
+  }
+  return new Response(json, { headers });
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {

@@ -27,7 +27,7 @@ export async function GET(req: Request) {
         ? { seconds: book.seconds, chapters: book.chapters.length, readers: readers.size, reader: readers.size === 1 ? [...readers][0] : undefined, cover: book.cover }
         : null,
     },
-    { headers: { "cache-control": "private, max-age=86400" } },
+    { headers: { "cache-control": (g && !entry) || (l && !book) ? "no-store" : "private, max-age=86400" } },
   );
 }
 

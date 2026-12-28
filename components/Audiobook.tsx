@@ -36,8 +36,8 @@ export default function Audiobook({
       : null;
   const [resume, setResume] = useState(state?.chapter ?? 0);
   useEffect(
-    () => setResume(savedChapter(info.id) ?? state?.chapter ?? 0),
-    [info.id, state?.chapter],
+    () => setResume(savedChapter(info.id, state) ?? 0),
+    [info.id, state],
   );
   const n = Math.min(live ?? resume, chapters.length - 1);
   const c = chapters[n];
@@ -64,10 +64,10 @@ export default function Audiobook({
     let wanted = false;
     try {
       wanted = sessionStorage.getItem("reader:listen") === info.title;
-      if (wanted) sessionStorage.removeItem("reader:listen");
+      sessionStorage.removeItem("reader:listen"); // used once, whichever book opened
     } catch {}
     if (!wanted) return;
-    const at = savedChapter(info.id) ?? state?.chapter ?? 0;
+    const at = savedChapter(info.id, state) ?? 0;
     const first = chapterInfo(
       { ...base, chapter: at },
       Math.min(at, chapters.length - 1),

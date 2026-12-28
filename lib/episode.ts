@@ -21,12 +21,15 @@ export type EpisodeInfo = {
 
 /** The chapter of a recorded book to carry on from, kept on this device. */
 const bookKey = (articleId: string) => `reader:book:${articleId}`;
-export function savedChapter(articleId: string): number | null {
+export function savedChapter(articleId: string, synced?: { chapter?: number; updatedAt?: string }): number | null {
   try {
     const v = localStorage.getItem(bookKey(articleId));
-    return v === null ? null : Number(v) || 0;
+    const at = Number(localStorage.getItem(`${bookKey(articleId)}:at`)) || 0;
+    // Another device got further more recently: its chapter wins.
+    if (synced?.chapter !== undefined && (v === null || Date.parse(synced.updatedAt ?? "") > at)) return synced.chapter;
+    return v === null ? (synced?.chapter ?? null) : Number(v) || 0;
   } catch {
-    return null;
+    return synced?.chapter ?? null;
   }
 }
 
@@ -110,6 +113,7 @@ function element(): HTMLAudioElement {
     if (info?.articleId && info.chapter !== undefined)
       try {
         localStorage.removeItem(bookKey(info.articleId));
+        localStorage.removeItem(`${bookKey(info.articleId)}:at`);
       } catch {}
     set({ info: null, playing: false, time: 0 });
     window.dispatchEvent(new CustomEvent("reader:episode-ended", { detail: info?.articleId }));
@@ -156,7 +160,17 @@ export const episode = {
     if (info.articleId && info.chapter !== undefined)
       try {
         localStorage.setItem(bookKey(info.articleId), String(info.chapter));
+        localStorage.setItem(`${bookKey(info.articleId)}:at`, String(Date.now()));
       } catch {}
+  },
+  /** Call during a tap: lets a later play() start on phones that need a gesture (iPhone). */
+  unlock() {
+    const a = element();
+    if (state.info) return;
+    a.src = "/silence.mp3";
+    a.play()
+      .then(() => a.pause())
+      .catch(() => {});
   },
   pause() {
     audio?.pause();

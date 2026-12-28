@@ -5,6 +5,7 @@ import { BookOpen, CircleNotch, Headphones } from "@phosphor-icons/react";
 import Sheet from "./Sheet";
 import BookCover from "./BookCover";
 import type { ShelfBook } from "@/lib/library";
+import { episode } from "@/lib/episode";
 
 type Details = {
   description: string;
@@ -22,7 +23,11 @@ function load(b: ShelfBook) {
       key,
       fetch(`/api/library/book?${q}`)
         .then((r) => (r.ok ? (r.json() as Promise<Details>) : null))
-        .catch(() => null),
+        .catch(() => null)
+        .then((d) => {
+          if (!d || (!d.description && !d.words && !d.recording)) details.delete(key); // try again next time
+          return d;
+        }),
     );
   }
   return details.get(key)!;
@@ -77,6 +82,7 @@ export default function BookSheet({
     const cover = b.cover ?? (!b.gutenberg ? info?.recording?.cover : undefined) ?? "";
     setBusy(kind);
     if (kind === "listen" && b.librivox) {
+      episode.unlock();
       try {
         sessionStorage.setItem("reader:listen", b.title); // the book's player starts once it opens
       } catch {}
@@ -87,6 +93,10 @@ export default function BookSheet({
     });
     setBusy(null);
     if (ok) onClose();
+    else
+      try {
+        sessionStorage.removeItem("reader:listen");
+      } catch {}
   };
 
   const rec = info?.recording;

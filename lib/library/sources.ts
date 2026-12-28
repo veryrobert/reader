@@ -10,6 +10,8 @@ const UA = "Mozilla/5.0 (compatible; reader-library)";
 const DAY = 86_400;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+/** Text with its HTML entities turned back into characters (&amp; → &, &#8217; → ’). */
+const decode = (s: string) => (s.includes("&") ? (parseHTML(`<p>${s.replace(/</g, "&lt;")}</p>`).document.querySelector("p")?.textContent ?? s) : s);
 const https = (u: string) => u.replace(/^http:\/\//, "https://");
 
 async function get(url: string, init: RequestInit & { next?: { revalidate: number } } = {}) {
@@ -29,11 +31,11 @@ export async function gutenbergEntry(id: number): Promise<{ title: string; autho
   const entry = xml.slice(xml.indexOf("<entry>"));
   const text = entry.replace(/<[^>]+>/g, "\n");
   const field = (name: string) => text.match(new RegExp(`${name}:[ \\t]*\\n*\\s*([^\\n]+)`))?.[1]?.trim() ?? "";
-  const summary = clean(field("Summary").replace(/\(This is an automatically generated summary\.\)/i, ""));
-  const author = field("Author").replace(/,\s*\d{3,4}\??-\d{0,4}\??$/, "");
+  const summary = decode(clean(field("Summary").replace(/\(This is an automatically generated summary\.\)/i, "")));
+  const author = decode(field("Author")).replace(/,\s*\d{3,4}\??-\d{0,4}\??$/, "");
   const [last, first] = author.split(/,\s*/);
   return {
-    title: clean(entry.match(/<title>([^<]*)<\/title>/)?.[1] ?? ""),
+    title: decode(clean(entry.match(/<title>([^<]*)<\/title>/)?.[1] ?? "")),
     author: first ? `${first} ${last}` : author,
     summary,
   };
@@ -56,13 +58,18 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
   for (const el of document.querySelectorAll("#pg-header, #pg-footer, .pagenum, .toc, table, script, style")) el.remove();
 
   const blocks: Block[] = [];
-  for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote")) {
-    if (el.closest("blockquote") && el.tagName !== "BLOCKQUOTE") continue;
+  for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote, div.poem, div.stanza")) {
+    const tag = el.tagName.toLowerCase();
+    // A quote made of paragraphs is read paragraph by paragraph; one inside another only once.
+    if (tag === "blockquote" && (el.querySelector("p, div.poem, div.stanza") || el.parentElement?.closest("blockquote"))) continue;
+    // A poem: each stanza once, whether it's one div or stanzas inside it, unless it's set in paragraphs.
+    if (el.matches("div.poem") && el.querySelector("p, div.stanza")) continue;
+    if (el.matches("div.stanza") && (el.querySelector("p") || el.parentElement?.closest("div.stanza"))) continue;
     const text = clean(el.textContent ?? "");
     if (!text) continue;
-    const tag = el.tagName.toLowerCase();
+    const quoted = tag === "blockquote" || tag === "div" || Boolean(el.closest("blockquote"));
     if (tag.startsWith("h")) blocks.push({ type: "h", text: text.slice(0, 300), level: tag === "h1" ? 1 : 2 });
-    else for (const part of splitLong(text)) blocks.push({ type: tag === "blockquote" ? "quote" : "p", text: part });
+    else for (const part of splitLong(text)) blocks.push({ type: quoted ? "quote" : "p", text: part });
   }
   if (blocks.filter((b) => b.type === "p").length < 5) throw new Error("Couldn't find the text of that book.");
 
@@ -130,7 +137,7 @@ export async function librivoxBook(id: number): Promise<{
     title: clean(b.title),
     author: clean(`${a?.first_name ?? ""} ${a?.last_name ?? ""}`),
     url: https(b.url_librivox || librivoxRef(id)),
-    description: clean((b.description ?? "").replace(/<[^>]+>/g, " ")),
+    description: decode(clean((b.description ?? "").replace(/<[^>]+>/g, " "))),
     seconds: b.totaltimesecs || chapters.reduce((n, c) => n + c.duration, 0),
     cover: b.coverart_jpg ? https(b.coverart_jpg) : undefined,
     chapters,

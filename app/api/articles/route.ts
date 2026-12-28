@@ -2,7 +2,7 @@ import { isAuthed, unauthorized } from "@/lib/auth";
 import { extract, newId, splitLong } from "@/lib/extract";
 import { save } from "@/lib/storage";
 import type { Article, Block } from "@/lib/types";
-import { listArticles, saveArticle } from "@/lib/articles";
+import { getArticle, listArticles, saveArticle } from "@/lib/articles";
 import { sameUrl } from "@/lib/urls";
 import { youTubeArticle } from "@/lib/youtube";
 import { podcastArticle } from "@/lib/podcast";
@@ -76,6 +76,16 @@ export async function POST(req: Request) {
     const library = await listArticles(); // read once for both checks
     const findSaved = (u: string) => library.find((m) => m.url && sameUrl(m.url) === sameUrl(u)) ?? null;
     const before = findSaved(url);
+    // A book saved earlier as text only, now asked for with its recording: add the recording to it.
+    if (before && !before.chapters && Number(body?.librivox) && before.domain === "gutenberg.org") {
+      const saved = await getArticle(before.id);
+      const upgraded = saved ? await withRecording(saved, Number(body?.librivox)) : null;
+      if (upgraded?.chapters) {
+        await saveArticle(upgraded);
+        const { blocks: _b, ...meta } = upgraded;
+        return Response.json({ ...meta, existing: true });
+      }
+    }
     if (before) return Response.json({ ...before, existing: true });
     // From a feed: a podcast episode comes with its audio. Otherwise a video, or a page to read.
     const fromFeed = typeof body?.feed === "string" ? await podcastArticle(url, body.feed).catch(() => null) : null;

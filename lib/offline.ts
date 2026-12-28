@@ -1,6 +1,9 @@
 "use client";
 
 import type { Article, VoiceSettings } from "./types";
+import { localPosition } from "./usePlayer";
+
+const BOOK_BLOCKS = 300; // about two hours of listening
 
 // Offline listening. A service worker (public/sw.js) answers from these caches when there's no
 // connection. "Save offline" fills them: the article, each paragraph's audio address, and the audio.
@@ -39,7 +42,10 @@ export async function downloadArticle(
   const audio = await caches.open(AUDIO);
   await data.add(`/api/articles/${a.id}`);
 
-  const blocks = a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i]));
+  // A book would mean thousands of paragraphs of voice: save the next stretch from where you are.
+  const spoken = a.blocks.flatMap((b, i) => (b.type === "img" || !b.text ? [] : [i]));
+  const from = Math.max(0, localPosition(a.id).index);
+  const blocks = spoken.length > BOOK_BLOCKS ? spoken.filter((i) => i >= from).slice(0, BOOK_BLOCKS) : spoken;
   let done = 0;
   onProgress(done, blocks.length);
 
