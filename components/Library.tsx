@@ -1,7 +1,7 @@
 "use client";
 
 import Img from "./Img";
-import { forwardRef, memo, useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, Reorder, animate, motion, useDragControls, useMotionValue, useTransform, type Variants } from "motion/react";
 import { Archive, ArrowUp, BookOpen, CaretLeft, CaretRight, Check, ClipboardText, Compass, FilePdf, MagnifyingGlass, Play, Plus, Queue, RssSimple, SlidersHorizontal, Trash, TrayArrowUp, X } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
@@ -32,7 +32,7 @@ type Props = {
   saving: string | null;
   notice: string;
   onDismissNotice: () => void;
-  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string> }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string>; speak?: boolean }) => Promise<boolean>;
   onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   onSaveFile: (file: File) => Promise<boolean>;
   onOpen: (id: string) => void;
@@ -137,6 +137,7 @@ const Library = memo(
 
   const pasteable = /^https?:\/\//.test(value.trim());
   const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
+  const yours = useMemo(() => yourBooks(articles, states), [articles, states]);
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
   // The archive opens from Settings, so it has no tab of its own.
@@ -225,7 +226,7 @@ const Library = memo(
           exit="leave"
         >
         {tab === "library" ? (
-          <Books onSave={onSave} onOpen={onOpen} yours={yourBooks(articles, states)} />
+          <Books onSave={onSave} onOpen={onOpen} yours={yours} />
         ) : tab === "discover" ? (
           <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
@@ -777,7 +778,7 @@ function Feeds({
   feeds: Feed[];
   onFeeds: (f: Feed[]) => void;
   articles: ArticleMeta[];
-  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string> }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; feed?: string; extra?: Record<string, string>; speak?: boolean }) => Promise<boolean>;
   onOpen: (id: string) => void;
   onPreview: (item: { url: string; title: string; site?: string; image?: string; feed?: string }) => void;
   adding: boolean;

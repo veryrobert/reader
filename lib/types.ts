@@ -9,6 +9,7 @@ export type Block = {
   src?: string;
   alt?: string;
   links?: Link[]; // character ranges of `text` that were links in the original
+  verse?: boolean; // lines of a poem, kept as lines
 };
 
 /** One chapter of a recorded book: played from its own address, one after another. */

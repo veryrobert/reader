@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { lockScroll } from "./Sheet";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { CaretRight, CircleNotch, Minus, Play, Plus } from "@phosphor-icons/react";
 import type { Provider, VoiceSettings } from "@/lib/types";
@@ -44,6 +45,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
   const [error, setError] = useState("");
 
   useEffect(() => setStyle(settings.style), [settings.style]);
+  useEffect(() => (open ? lockScroll() : undefined), [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();

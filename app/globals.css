@@ -156,7 +156,7 @@
     cursor: pointer;
   }
 
-  :focus-visible {
+  :focus-visible:not([tabindex="-1"]) {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
     border-radius: 999px;
@@ -216,7 +216,7 @@ html {
 /* Books read like books: paragraphs run on with an indent instead of a gap (the first after a heading,
    quote or break starts flush), quotation marks hang in the margin, and lines break evenly. Ragged right,
    no hyphens. */
-.book-text p {
+.book-text p:not(:where(.verse)) {
   margin-bottom: 0;
   text-indent: 1.4em;
   hanging-punctuation: first;
@@ -225,6 +225,7 @@ html {
 .book-text header + p,
 .book-text h2 + p,
 .book-text blockquote + p,
+.book-text .verse + p,
 .book-text .scene-break,
 .book-text .scene-break + p,
 .book-text figure + p,

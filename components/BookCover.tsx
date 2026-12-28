@@ -149,12 +149,14 @@ function sources(image: string) {
 /** A cover resized by Next's image service to the widths a screen needs. */
 export const sized = (src: string, w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
 
+const failed = new Set<string>();
+
 export default function BookCover({
   title,
   author,
   image,
   className = "",
-  sizes = "(min-width: 1280px) 190px, (min-width: 1024px) 18vw, (min-width: 768px) 23vw, (min-width: 640px) 30vw, 46vw",
+  sizes = "(min-width: 1280px) 190px, (min-width: 1024px) 18vw, (min-width: 768px) 23vw, (min-width: 640px) 30vw, 40vw",
   eager = false,
 }: {
   title: string;
@@ -164,7 +166,8 @@ export default function BookCover({
   sizes?: string;
   eager?: boolean;
 }) {
-  const list = image ? sources(image) : [];
+  // Sources that failed once (no full-size scan) aren't asked for again this visit.
+  const list = image ? sources(image).filter((s) => !failed.has(s)) : [];
   const [tried, setTried] = useState(0); // which source, falling back to the next if one fails
   const [square, setSquare] = useState(false);
   const [shown, setShown] = useState(false);
@@ -188,7 +191,10 @@ export default function BookCover({
             setSquare(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight > 0.8);
             setShown(true);
           }}
-          onError={() => setTried((t) => t + 1)}
+          onError={() => {
+            failed.add(src);
+            setTried((t) => t + 1);
+          }}
         />
       </div>
     );

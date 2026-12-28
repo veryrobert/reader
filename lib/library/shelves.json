@@ -87,9 +87,9 @@
         {
           "title": "The Iliad",
           "author": "Homer",
-          "gutenberg": 6130,
+          "gutenberg": 2199,
           "librivox": 690,
-          "cover": "https://www.gutenberg.org/cache/epub/6130/pg6130.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/2199/pg2199.cover.medium.jpg"
         },
         {
           "title": "Emma",
@@ -137,7 +137,8 @@
           "title": "Mrs Dalloway",
           "author": "Virginia Woolf",
           "gutenberg": 71865,
-          "cover": "https://www.gutenberg.org/cache/epub/71865/pg71865.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/71865/pg71865.cover.medium.jpg",
+          "librivox": 16099
         },
         {
           "title": "Metamorphosis",
@@ -162,14 +163,15 @@
         {
           "title": "Tess of the d'Urbervilles",
           "author": "Thomas Hardy",
-          "gutenberg": 110
+          "gutenberg": 110,
+          "librivox": 6560
         },
         {
           "title": "The Divine Comedy",
           "author": "Dante Alighieri",
-          "gutenberg": 8800,
+          "gutenberg": 1004,
           "librivox": 67,
-          "cover": "https://www.gutenberg.org/cache/epub/8800/pg8800.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/1004/pg1004.cover.medium.jpg"
         },
         {
           "title": "The Adventures of Sherlock Holmes",
@@ -222,9 +224,9 @@
         {
           "title": "A Christmas Carol",
           "author": "Charles Dickens",
-          "gutenberg": 46,
+          "gutenberg": 19337,
           "librivox": 140,
-          "cover": "https://www.gutenberg.org/cache/epub/46/pg46.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/19337/pg19337.cover.medium.jpg"
         },
         {
           "title": "Our Mutual Friend",
@@ -285,7 +287,7 @@
           "title": "The Picture of Dorian Gray",
           "author": "Oscar Wilde",
           "gutenberg": 174,
-          "librivox": 365,
+          "librivox": 6124,
           "cover": "https://www.gutenberg.org/cache/epub/174/pg174.cover.medium.jpg"
         },
         {
@@ -327,7 +329,7 @@
           "title": "Tristram Shandy",
           "author": "Laurence Sterne",
           "gutenberg": 1079,
-          "librivox": 2636,
+          "librivox": 22874,
           "cover": "https://www.archive.org/download/LibrivoxCdCoverArt7/tristram_shandy_vol_1_1101.jpg"
         },
         {
@@ -387,7 +389,7 @@
           "title": "The Idiot",
           "author": "Fyodor Dostoevsky",
           "gutenberg": 2638,
-          "librivox": 3142,
+          "librivox": 22122,
           "cover": "https://www.gutenberg.org/cache/epub/2638/pg2638.cover.medium.jpg"
         },
         {
@@ -527,7 +529,7 @@
       "name": "History",
       "books": [
         {
-          "title": "The Histories",
+          "title": "The Histories, Volume 1",
           "author": "Herodotus",
           "gutenberg": 2707
         },
@@ -576,7 +578,8 @@
           "title": "Narrative of the Life of Frederick Douglass",
           "author": "Frederick Douglass",
           "librivox": 1123,
-          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt4/Narrative_of_the_Life_of_Frederick_Douglass_1003.jpg"
+          "cover": "https://www.archive.org/download/LibrivoxCdCoverArt4/Narrative_of_the_Life_of_Frederick_Douglass_1003.jpg",
+          "gutenberg": 23
         },
         {
           "title": "The Autobiography of Benjamin Franklin",
@@ -615,8 +618,9 @@
         {
           "title": "The Republic",
           "author": "Plato",
-          "gutenberg": 1497,
-          "cover": "https://www.gutenberg.org/cache/epub/1497/pg1497.cover.medium.jpg"
+          "gutenberg": 150,
+          "cover": "https://www.gutenberg.org/cache/epub/150/pg150.cover.medium.jpg",
+          "librivox": 7166
         },
         {
           "title": "The Apology of Socrates",
@@ -628,9 +632,9 @@
         {
           "title": "The Art of War",
           "author": "Sun Tzu",
-          "gutenberg": 132,
+          "gutenberg": 17405,
           "librivox": 119,
-          "cover": "https://www.gutenberg.org/cache/epub/132/pg132.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/17405/pg17405.cover.medium.jpg"
         },
         {
           "title": "The Prince",
@@ -643,7 +647,7 @@
           "title": "Confessions",
           "author": "Saint Augustine",
           "gutenberg": 3296,
-          "librivox": 754,
+          "librivox": 2601,
           "cover": "https://www.gutenberg.org/cache/epub/3296/pg3296.cover.medium.jpg"
         },
         {
@@ -669,7 +673,6 @@
           "title": "The Wealth of Nations",
           "author": "Adam Smith",
           "gutenberg": 3300,
-          "librivox": 1756,
           "cover": "https://www.gutenberg.org/cache/epub/3300/pg3300.cover.medium.jpg"
         },
         {
@@ -723,7 +726,7 @@
           "title": "Macbeth",
           "author": "William Shakespeare",
           "gutenberg": 1533,
-          "librivox": 11131,
+          "librivox": 2333,
           "cover": "https://www.gutenberg.org/cache/epub/1533/pg1533.cover.medium.jpg"
         },
         {
@@ -744,7 +747,7 @@
           "title": "Paradise Lost",
           "author": "John Milton",
           "gutenberg": 26,
-          "librivox": 588,
+          "librivox": 8815,
           "cover": "https://www.gutenberg.org/cache/epub/26/pg26.cover.medium.jpg"
         },
         {
@@ -762,7 +765,7 @@
           "cover": "https://www.gutenberg.org/cache/epub/1322/pg1322.cover.medium.jpg"
         },
         {
-          "title": "Faust",
+          "title": "Faust, Part One",
           "author": "Johann Wolfgang von Goethe",
           "gutenberg": 14591,
           "librivox": 855,
@@ -772,19 +775,22 @@
           "title": "A Doll's House",
           "author": "Henrik Ibsen",
           "gutenberg": 2542,
-          "cover": "https://www.gutenberg.org/cache/epub/2542/pg2542.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/2542/pg2542.cover.medium.jpg",
+          "librivox": 1984
         },
         {
           "title": "Oedipus the King",
           "author": "Sophocles",
-          "gutenberg": 31,
-          "cover": "https://www.gutenberg.org/cache/epub/31/pg31.cover.medium.jpg"
+          "gutenberg": 27673,
+          "cover": "https://www.gutenberg.org/cache/epub/27673/pg27673.cover.medium.jpg",
+          "librivox": 10101
         },
         {
           "title": "Beowulf",
           "author": "Anonymous",
           "gutenberg": 16328,
-          "cover": "https://www.gutenberg.org/cache/epub/16328/pg16328.cover.medium.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/16328/pg16328.cover.medium.jpg",
+          "librivox": 11348
         },
         {
           "title": "The Waste Land",

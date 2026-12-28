@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
     return event.respondWith(cacheFirst(req, SHELL));
   }
   // An article's text and a paragraph's audio address never change once made, so keep them.
-  if (url.pathname.startsWith("/api/tts") || url.pathname.startsWith("/api/timings") || url.pathname.startsWith("/api/articles/")) {
+  if (url.pathname.startsWith("/api/tts") || url.pathname.startsWith("/api/timings") || (url.pathname.startsWith("/api/articles/") && !url.pathname.startsWith("/api/articles/preview") && !url.pathname.endsWith("/links"))) {
     return event.respondWith(cacheFirst(req, DATA));
   }
   if (req.mode === "navigate" && !url.pathname.startsWith("/login")) {

@@ -762,8 +762,9 @@ export function usePlayer(settings: VoiceSettings, { demo = false, onPosition, o
       setArticle,
       exact,
       setExact,
+      unlock,
     }),
-    [article, index, words, wordNow, progressNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview, exact, setExact],
+    [article, index, words, wordNow, progressNow, prefetch, sleep, setSleep, status, error, progress, position, listen, toggle, pause, next, prev, back, preview, exact, setExact, unlock],
   );
 }
 

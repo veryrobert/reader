@@ -85,11 +85,19 @@ async function gutenberg(q: string): Promise<Text[]> {
 
 type LvBook = { id: string; title: string; language?: string; url_text_source?: string; totaltimesecs?: number; authors?: { first_name?: string; last_name?: string }[]; coverart_jpg?: string };
 
+// LibriVox answers "nothing found" with a 404, which the fetch cache doesn't keep: remember those here.
+const misses = new Map<string, number>();
+
 async function librivox(field: "title" | "author", value: string): Promise<Recording[]> {
   if (!value) return [];
+  const missKey = `${field}:${value.toLowerCase()}`;
+  if ((misses.get(missKey) ?? 0) > Date.now()) return [];
   const url = `https://librivox.org/api/feed/audiobooks?format=json&coverart=1&limit=200&fields={id,title,authors,totaltimesecs,coverart_jpg,language,url_text_source}&${field}=${encodeURIComponent(`^${value}`)}`;
   const d = (await fetch(url, { headers: UA, next: { revalidate: DAY }, signal: AbortSignal.timeout(8000) })
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => {
+      if (r.status === 404) misses.set(missKey, Date.now() + DAY * 1000);
+      return r.ok ? r.json() : null;
+    })
     .catch(() => null)) as { books?: LvBook[] } | null;
   return (d?.books ?? [])
     .filter((b) => (b.totaltimesecs ?? 0) > 0 && (b.language ?? "English") === "English")
@@ -180,7 +188,14 @@ export async function searchBooks(query: string): Promise<ShelfBook[]> {
 
   // Ranking: whole query words in the title or author; the title itself, or one starting with it, first;
   // anthologies and unknown authors last. Otherwise the catalogues' own order (popularity).
+  // A query that names an author ("shakespeare", "tolstoy"): their own books first, not books about them.
+  const byThem = (b: ShelfBook) => {
+    const a = ` ${plain(b.author).replace(/[^a-z]+/g, " ")} `;
+    return words.every((w) => a.includes(` ${w} `));
+  };
+  const authorQuery = rows.filter(byThem).length >= 3;
   const score = (b: ShelfBook) => {
+    if (authorQuery) return (byThem(b) ? 10 : 0) + (b.gutenberg ? 2 : 0) + (b.gutenberg && b.librivox ? 1 : 0);
     const t = ` ${titleKey(b.title)} `;
     const hay = ` ${titleKey(b.title)} ${plain(b.author).replace(/[^a-z]+/g, " ")} `;
     let s = words.filter((w) => hay.includes(` ${w} `)).length * 2;

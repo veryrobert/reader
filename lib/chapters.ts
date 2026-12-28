@@ -5,29 +5,54 @@ export type Section = {
   end: number;
   title: string;
   words: number;
+  heads?: string[]; // the headings it opens with, tidied, title-page lines left out
 };
 
 const count = (s: string) => (s.match(/\S+/g) ?? []).length;
 
+const CHAPTERISH = /^(chapter|chap\.?|book|part|act|stave|canto|letter|federalist|scene)\b|^[IVXLC]+\.?$|^[IVXLC]+\.\s/i;
+const PARTISH = /^(part|book|volume|vol\.|act)\s+[\w]+/i;
+const plainKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Lines from a title page that aren't a chapter's name: the book's title or author, "by…", "Translated…". */
+function titlePageLine(h: string, meta?: { title?: string; author?: string }) {
+  const k = plainKey(h);
+  if (!k || /^\[[^\]]*\]$/.test(h.trim())) return true; // "[1867 Edition]"
+  if (/^(by|translated|illustrated|with notes|edited|revised|copyright|vol\b|volume \w+$|in \w+ volumes|(the )?translation)/i.test(h.trim())) return true;
+  if (/^(for|from) (the|mclean)/i.test(h.trim()) && /\b1[6-9]\d\d\b/.test(h)) return true; // "For the Independent Journal. Saturday, October 27, 1787"
+  if (meta?.title && (k === plainKey(meta.title) || plainKey(meta.title).startsWith(k + " ") || k.startsWith(plainKey(meta.title)) && !CHAPTERISH.test(h))) return true;
+  if (meta?.author && k === plainKey(meta.author)) return true;
+  return false;
+}
+
 /**
- * A book's text in chapters, for reading one at a time. A heading starts a new chapter once the one
- * before has some length, so a title page or a run of headings ("Book I", "Chapter I") stays together.
+ * A book's text in chapters, for reading one at a time. A chapter-like heading ("Chapter IV", "Act II",
+ * "Stave Three") always starts a new chapter once there's text before it; other headings (captions,
+ * headlines, essay titles) only once the stretch before has some length. Very long stretches with no
+ * headings are cut at paragraph boundaries. Chapter titles that repeat get their part in front.
  */
-export function bookSections(blocks: Block[]): Section[] {
-  const out: Section[] = [];
-  let cur: Section = { start: 0, end: 0, title: "", words: 0 };
-  let heads: string[] = [];
+export function bookSections(blocks: Block[], meta?: { title?: string; author?: string }): Section[] {
+  const out: (Section & { part?: string })[] = [];
+  let cur: Section & { part?: string } = { start: 0, end: 0, title: "", words: 0, heads: [] };
+  let part: string | undefined;
   blocks.forEach((b, i) => {
     if (b.type === "h") {
-      if (cur.words >= 300) {
+      const chapterish = CHAPTERISH.test(b.text);
+      if ((chapterish && cur.words >= 40) || cur.words >= 1000) {
         out.push({ ...cur, end: i });
-        cur = { start: i, end: 0, title: "", words: 0 };
-        heads = [];
+        cur = { start: i, end: 0, title: "", words: 0, heads: [], part };
       }
-      heads.push(b.text);
+      if (cur.words === 0 || (!cur.title && cur.words < 40)) {
+        const t = tidyHeading(b.text);
+        if (PARTISH.test(t)) part = cur.part = t.split(/[.:—–]\s/)[0];
+        // Headings it opens with are set as its opening; one after a few lines (an epigraph) only names it.
+        if (titlePageLine(t, meta)) return;
+        if (cur.words === 0) cur.heads!.push(t);
+        else cur.title = t;
+      }
       return;
     }
-    if (!cur.title && heads.length) cur.title = heads.slice(-2).map(tidyHeading).join(" · ");
+    if (!cur.title && cur.heads!.length) cur.title = cur.heads!.slice(-2).join(" · ");
     cur.words += count(b.text ?? "");
   });
   out.push({ ...cur, end: blocks.length });
@@ -37,7 +62,34 @@ export function bookSections(blocks: Block[]): Section[] {
     out[out.length - 1].end = last.end;
     out[out.length - 1].words += last.words;
   }
-  return out;
+  // Stretches over 15,000 words: cut about every 5,000, at a paragraph.
+  const cut: (Section & { part?: string })[] = [];
+  for (const s of out) {
+    if (s.words <= 15000) {
+      cut.push(s);
+      continue;
+    }
+    const n = Math.round(s.words / 5000);
+    const each = s.words / n;
+    let from = s.start;
+    let w = 0;
+    let k = 1;
+    for (let i = s.start; i < s.end; i++) {
+      w += blocks[i].type === "img" ? 0 : count(blocks[i].text ?? "");
+      if (w >= each * k && k < n && blocks[i + 1]?.type !== "h") {
+        cut.push({ ...s, start: from, end: i + 1, words: Math.round(each), title: k === 1 ? s.title : s.title ? `${s.title}, ${k}` : "", heads: k === 1 ? s.heads : [] });
+        from = i + 1;
+        k++;
+      }
+    }
+    cut.push({ ...s, start: from, end: s.end, words: Math.round(s.words - each * (k - 1)), title: k === 1 ? s.title : s.title ? `${s.title}, ${k}` : "", heads: k === 1 ? s.heads : [] });
+  }
+  // "Chapter Two" three times: say which part.
+  const seen = new Map<string, number>();
+  for (const s of cut) seen.set(s.title, (seen.get(s.title) ?? 0) + 1);
+  return cut.map(({ part: p, ...s }) =>
+    s.title && p && (seen.get(s.title) ?? 0) > 1 && !s.title.startsWith(p) ? { ...s, title: `${p} · ${s.title}` } : s,
+  );
 }
 
 export const blockWords = (b: Block) =>
@@ -45,8 +97,14 @@ export const blockWords = (b: Block) =>
 
 /** "CHAPTER II." → "Chapter II": capitals and a closing full stop tidied, Roman numerals kept. */
 export function tidyHeading(h: string) {
-  const t = h.replace(/\.\s*$/, "");
-  if (/[a-z]/.test(t)) return t;
+  const t = h
+    .replace(/\b((?:[A-Z] ){2,}[A-Z])\b/g, (m) => m.replace(/ /g, "")) // "C H A P" → "CHAP"
+    .replace(/\s*(\(\d+\)|<\d+>|\[\d+\]|=)+\s*$/, "") // page numbers and note marks
+    .replace(/\.\s*$/, "")
+    .trim();
+  // Mostly capitals ("CHAPTER II JONATHAN HARKER’S JOURNAL—continued") count as capitals.
+  const letters = t.replace(/[^A-Za-z]/g, "");
+  if (letters.replace(/[^a-z]/g, "").length > letters.length * 0.25) return t;
   return t.toLowerCase().replace(/\b([a-z])([a-z']*)/g, (w, a: string, rest: string) => (/^[ivxlc]+$/.test(w) ? w.toUpperCase() : a.toUpperCase() + rest));
 }
 

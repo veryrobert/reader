@@ -17,7 +17,7 @@ export default function Books({
 }: {
   yours?: Record<string, ShelfBook[]>;
   onOpen: (id: string) => void;
-  onSave: (url: string, opts?: { openAfter?: boolean; extra?: Record<string, string> }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; extra?: Record<string, string>; speak?: boolean }) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState<ShelfBook | null>(null);
   const [query, setQuery] = useState("");
@@ -110,12 +110,12 @@ function useSearch(query: string) {
   const [state, setState] = useState<{ q: string; books: ShelfBook[]; busy: boolean; done: boolean }>({ q: "", books: [], busy: false, done: false });
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) {
+    if (q.length < 3) {
       setState({ q, books: [], busy: false, done: false });
       return;
     }
     let live = true;
-    setState((s) => ({ ...s, busy: true, done: false }));
+    setState({ q, books: [], busy: true, done: false }); // not the last search's books under this one
     const t = setTimeout(() => {
       const key = q.toLowerCase();
       if (!searches.has(key))
@@ -131,7 +131,7 @@ function useSearch(query: string) {
             }),
         );
       searches.get(key)!.then((books) => live && setState({ q, books, busy: false, done: true }));
-    }, 350);
+    }, 550);
     return () => {
       live = false;
       clearTimeout(t);

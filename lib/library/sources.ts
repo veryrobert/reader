@@ -49,7 +49,7 @@ export async function gutenbergEntry(id: number): Promise<{ title: string; autho
 
 /** About how many words the book has, from the size of its plain-text file. */
 export async function gutenbergWords(id: number): Promise<number | null> {
-  const res = await get(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, { method: "HEAD" }).catch(() => null);
+  const res = await get(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, { method: "HEAD", headers: { "user-agent": UA, "accept-encoding": "identity" } }).catch(() => null);
   const bytes = Number(res?.headers.get("content-length"));
   return res?.ok && bytes ? Math.round((bytes - 20_000) / 5.8) : null; // less the licence, about 5.8 bytes a word
 }
@@ -62,8 +62,22 @@ const JUNK = [
   ".footnote, .footnotes, .foot, .fnanchor, .caption, [class*='caption'], [class^='fig'], [class*=' fig'], [class*='illow']",
   ".transnote, .tn, .tnbox, .trans-note, .tnote",
 ].join(", ");
+// Chapter-like headings: always the start of something, never front or back matter.
+const CHAPTERISH = /^(chapter|chap\.?|book|part|act|stave|canto|letter|federalist)\b|^[IVXLC]+\.?$|^[IVXLC]+\.\s/i;
+const PRINTER = /^(Printed by|Electrotyped|Chiswick Press|Grosset|Copyright|Entered according to|Published by|All rights reserved)|\bCHISWICK PRESS\b|\bGrosset & Dunlap\b/i;
 const CONTENTS = /^((table of )?contents( of vol(ume)?\.? [ivx\d]+)?|list of (illustrations|plates)|illustrations|detailed contents|complete contents)\.?$/i;
-const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook)/i;
+const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook|This text is a combination of etexts|Preface to the Project Gutenberg|THIS EBOOK WAS ONE OF PROJECT GUTENBERG|Credits:|Copyright|All rights reserved|Printed in|Published by|Entered according to)/i;
+
+/** A poem's lines, one to a line: <br>s and line divs become line breaks. */
+function verseText(el: Element) {
+  const html = el.innerHTML.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(div|p)>/gi, "\n");
+  const text = parseHTML(`<div>${html}</div>`).document.querySelector("div")?.textContent ?? "";
+  return text
+    .split("\n")
+    .map((l) => clean(l))
+    .filter(Boolean)
+    .join("\n");
+}
 
 export async function gutenbergArticle(url: string): Promise<Article | null> {
   const id = Number(url.match(/^https?:\/\/(?:www\.)?gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
@@ -79,29 +93,89 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
   }
 
   const blocks: Block[] = [];
-  for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote, div.poem, div.stanza")) {
+  for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote, div.poem, div.stanza, pre, div.l, div.line")) {
     const tag = el.tagName.toLowerCase();
+    // Verse set in <pre>: a block per stanza, lines kept.
+    if (tag === "pre") {
+      for (const stanza of (el.textContent ?? "").split(/\n\s*\n/)) {
+        const lines = stanza.split("\n").map((l) => clean(l)).filter(Boolean);
+        if (lines.length) blocks.push({ type: "quote", text: lines.join("\n"), verse: true });
+      }
+      continue;
+    }
+    // Verse set a line to a div: a run of them is one stanza (inside a stanza or poem div, that div is).
+    if (el.matches("div.l, div.line")) {
+      if (el.parentElement?.closest("div.stanza, div.poem, p, blockquote")) continue;
+      const prev = el.previousElementSibling;
+      if (prev?.matches("div.l, div.line")) continue;
+      const lines: string[] = [];
+      for (let n: Element | null = el; n?.matches("div.l, div.line"); n = n.nextElementSibling) lines.push(clean(n.textContent ?? ""));
+      const text = lines.filter(Boolean).join("\n");
+      if (text) blocks.push({ type: "quote", text, verse: true });
+      continue;
+    }
     // A quote made of paragraphs is read paragraph by paragraph; one inside another only once.
     if (tag === "blockquote" && (el.querySelector("p, div.poem, div.stanza") || el.parentElement?.closest("blockquote"))) continue;
     // A poem: each stanza once, whether it's one div or stanzas inside it, unless it's set in paragraphs.
     if (el.matches("div.poem") && el.querySelector("p, div.stanza")) continue;
     if (el.matches("div.stanza") && (el.querySelector("p") || el.parentElement?.closest("div.stanza"))) continue;
+    if (tag === "div") {
+      const text = verseText(el);
+      if (text) blocks.push({ type: "quote", text, verse: true });
+      continue;
+    }
     let text = clean(el.textContent ?? "");
     if (!text) continue;
     // A line of a contents list: almost all of it is links within the book.
     const linked = [...el.querySelectorAll('a[href^="#"]')].reduce((n, a) => n + clean(a.textContent ?? "").length, 0);
-    if (linked >= text.length * 0.9) continue;
+    if (!tag.startsWith("h") && linked >= text.length * 0.9) continue; // (headings often link back to the contents)
     if (/^\d+\s*\(return\)/.test(text) || (/^\[\d+\]/.test(text) && linked)) continue; // footnotes
-    if (CONTENTS.test(text)) continue;
-    if (blocks.length < 25 && (FRONT.test(text) || /<[^>\s]+@[^>\s]+>|Distributed Proofread/i.test(text))) continue;
+    if (CONTENTS.test(text) || (tag.startsWith("h") && text.length < 40 && /\bcontents\b/i.test(text))) continue;
+    if (blocks.length < 25 && (FRONT.test(text) || PRINTER.test(text) || /[^\s<>]+@[^\s<>]+\.\w|Distributed Proofread/i.test(text))) continue;
     if (/^(\S ){3,}\S$/.test(text)) text = text.replace(/ /g, ""); // "D R A C U L A"
     const quoted = tag === "blockquote" || tag === "div" || Boolean(el.closest("blockquote"));
     if (tag.startsWith("h")) blocks.push({ type: "h", text: text.slice(0, 300), level: tag === "h1" ? 1 : 2 });
+    else if (el.closest("div.poem, div.stanza") || (tag === "p" && el.querySelector("br") && el.closest("blockquote, .poetry, .verse")))
+      blocks.push({ type: "quote", text: verseText(el), verse: true });
     else for (const part of splitLong(text)) blocks.push({ type: quoted ? "quote" : "p", text: part });
   }
+  // A contents list set as plain paragraphs ("CHAPTER I. Civilizing Huck…"), before the first chapter.
+  const firstChapter = blocks.findIndex((b) => b.type === "h" && CHAPTERISH.test(b.text));
+  if (firstChapter > 0) {
+    const listy = (b: Block) => b.type === "p" && b.text.length < 160 && /^(chapter|chap\.|[IVXLC]+\.|\d+\.)\s/i.test(b.text);
+    for (let i = 0; i < firstChapter; ) {
+      let j = i;
+      while (j < firstChapter && listy(blocks[j])) j++;
+      if (j - i >= 3) {
+        blocks.splice(i, j - i);
+        break;
+      }
+      i = j + 1;
+    }
+  }
   // The index and endnotes at the back.
-  const back = blocks.findIndex((b, i) => i > blocks.length * 0.66 && b.type === "h" && /^(index|footnotes|notes)[.:]?$/i.test(b.text));
+  // The index and endnotes at the back: only where no chapter, act or book follows them.
+  const back = blocks.findIndex(
+    (b, i) =>
+      i > blocks.length * 0.66 &&
+      b.type === "h" &&
+      /^(index|footnotes|notes|endnotes)[.:]?$/i.test(b.text) &&
+      !blocks.slice(i + 1).some((c) => c.type === "h" && CHAPTERISH.test(c.text)),
+  );
   if (back > 0) blocks.length = back;
+  // Transcriber's notes, adverts and printers' lines at the very end.
+  for (let i = Math.max(0, blocks.length - 40); i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.type === "h" && /transcriber|advertis|by the same author|books by|grosset/i.test(b.text)) {
+      blocks.length = i;
+      break;
+    }
+  }
+  // Publishers' lists of their other books.
+  const advert = blocks.findIndex((b, i) => i > blocks.length - 30 && /\bG\. ?& ?D\.|Grosset|Copyrighted Fiction|A\. ?L\. ?Burt|Popular Copyrights|It is a selected list|Ask for (a )?complete/i.test(b.text));
+  if (advert > 0) blocks.length = advert;
+  for (let i = blocks.length - 1; i >= Math.max(0, blocks.length - 12); i--)
+    if (PRINTER.test(blocks[i].text) || /\bGrosset\b|Transcriber/i.test(blocks[i].text)) blocks.splice(i, 1);
   while (blocks.at(-1)?.type === "h") blocks.pop(); // a heading with nothing after it
   if (blocks.filter((b) => b.type === "p").length < 5) throw new Error("Couldn't find the text of that book.");
 

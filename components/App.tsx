@@ -47,6 +47,8 @@ export default function App({ initialArticles, initialState = emptyState, render
     saveDisplay(d);
   }, []);
   const [openId, setOpenId] = useState<string | null>(null);
+  const openIdNow = useRef(openId);
+  openIdNow.current = openId;
   const openIdRef = useRef<string | null>(null);
   openIdRef.current = openId;
   // When autoplay moves on, the reader follows if it was showing the finished article.
@@ -331,10 +333,10 @@ export default function App({ initialArticles, initialState = emptyState, render
 
   const openArticle = useCallback(
     (id: string | null, push = true) => {
-      setOpenId((prev) => {
-        if (!prev && id) libraryScroll.current = window.scrollY;
-        return id;
-      });
+      // Where the list was, read now: before the page is scrolled to the top for the article.
+      if (!openIdNow.current && id) libraryScroll.current = window.scrollY;
+      openIdNow.current = id;
+      setOpenId(id);
       if (push) {
         const url = id ? `${base}?a=${id}` : base;
         window.history.pushState({ a: id }, "", url);
@@ -349,7 +351,8 @@ export default function App({ initialArticles, initialState = emptyState, render
         .then((a) => {
           setOpen((cur) => (cur?.id === a.id ? cur : a));
           // Have the first paragraph's audio ready by the time Listen is tapped.
-          if (player.article?.id !== a.id) player.prefetch(a, startFor(a));
+          // Ready the voice for articles; a book is mostly read, so its voice waits for Listen.
+          if (player.article?.id !== a.id && a.domain !== "gutenberg.org") player.prefetch(a, startFor(a));
         })
         .catch(() => setNotice("Couldn't open that article."));
     },
@@ -465,7 +468,8 @@ export default function App({ initialArticles, initialState = emptyState, render
   previewRef.current = preview;
 
   const saveLink = useCallback(
-    async (url: string, { openAfter = false, feed, extra }: { openAfter?: boolean; feed?: string; extra?: Record<string, string> } = {}) => {
+    async (url: string, { openAfter = false, feed, extra, speak = false }: { openAfter?: boolean; feed?: string; extra?: Record<string, string>; speak?: boolean } = {}) => {
+      if (speak) player.unlock(); // still inside the tap: lets the voice start once the book has loaded
       if (demo) {
         setNotice("The demo can't save links. Everything here is sample text.");
         return false;
@@ -485,6 +489,11 @@ export default function App({ initialArticles, initialState = emptyState, render
         if (openAfter) {
           if (!extra) setTab("queue"); // from the Library: back returns to the Library
           openArticle(json.id);
+          // Listen on a book with no recording: the AI voice reads it, from where you'd got to.
+          if (speak)
+            loadArticle(json.id)
+              .then((a) => player.listen(a, Math.max(0, localPosition(a.id).index)))
+              .catch(() => {});
         }
         return true;
       } catch (err) {
@@ -494,7 +503,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         setSaving(null);
       }
     },
-    [demo, openArticle],
+    [demo, openArticle, player, loadArticle],
   );
   const saveLinkRef = useRef(saveLink);
   saveLinkRef.current = saveLink;

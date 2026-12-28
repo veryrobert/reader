@@ -55,7 +55,7 @@ export default function BookSheet({
 }: {
   book: ShelfBook | null;
   onClose: () => void;
-  onSave: (url: string, opts?: { openAfter?: boolean; extra?: Record<string, string> }) => Promise<boolean>;
+  onSave: (url: string, opts?: { openAfter?: boolean; extra?: Record<string, string>; speak?: boolean }) => Promise<boolean>;
 }) {
   const [info, setInfo] = useState<Details | null>(null);
   const [busy, setBusy] = useState<"read" | "listen" | null>(null);
@@ -89,6 +89,7 @@ export default function BookSheet({
     }
     const ok = await onSave(url, {
       openAfter: true,
+      speak: kind === "listen" && !b.librivox && Boolean(b.gutenberg),
       extra: { title: b.title, author: b.author, ...(cover ? { cover } : {}), ...(b.gutenberg && b.librivox ? { librivox: String(b.librivox) } : {}) },
     });
     setBusy(null);

@@ -26,16 +26,15 @@ import { AnimatePresence, motion, useDragControls } from "motion/react";
 // body makes iPhone resize the page under the sheet). Several sheets open at once share one lock.
 let locks = 0;
 let restore = () => {};
-function lockScroll() {
+export function lockScroll() {
   if (locks++ === 0) {
     const html = document.documentElement.style;
-    const body = document.body.style;
-    const before = [html.overflow, html.overscrollBehavior, body.overflow];
+    // The root only: hiding the body's overflow too makes the body the scroller, and sticky bars jump.
+    const before = [html.overflow, html.overscrollBehavior];
     html.overflow = "hidden";
     html.overscrollBehavior = "none";
-    body.overflow = "hidden";
     restore = () => {
-      [html.overflow, html.overscrollBehavior, body.overflow] = before;
+      [html.overflow, html.overscrollBehavior] = before;
     };
   }
   return () => {

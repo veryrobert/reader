@@ -286,6 +286,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       demo ||
       article.video ||
       article.audio ||
+      article.domain === "gutenberg.org" ||
+      article.domain === "librivox.org" ||
       !article.url.startsWith("http") ||
       article.blocks.some((b) => b.links)
     )
@@ -345,7 +347,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       article &&
       article.domain === "gutenberg.org" &&
       article.blocks.length > 60
-        ? bookSections(article.blocks)
+        ? bookSections(article.blocks, { title: article.title, author: article.author })
         : null,
     [article],
   );
@@ -413,11 +415,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const s = sections[chapter];
     let k = s.start;
     while (k < s.end && article.blocks[k].type === "h") k++;
-    return k > s.start ? { from: s.start, to: k, ...opener(article.blocks.slice(s.start, k).map((b) => b.text)) } : null;
+    return k > s.start ? { from: s.start, to: k, ...opener(s.heads ?? []) } : null;
   }, [sections, article, chapter]);
+  const jumped = useRef(false);
   const goTo = useCallback(
     (n: number, block?: number) => {
       if (!sections || !article) return;
+      jumped.current = n !== chapter;
       setChapter(n);
       setContents(false);
       const at = block ?? sections[n].start;
@@ -433,7 +437,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         }),
       );
     },
-    [sections, article, onPosition],
+    [sections, article, onPosition, chapter],
   );
   // While reading: keep the place, and work out the time left in the chapter.
   useEffect(() => {
@@ -453,38 +457,56 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         }
       }
       const total = before[before.length - 1] || 1;
-      setLeft({
-        min: Math.max(0, Math.ceil((before[s.end] - before[first]) / 230)),
-        pct: Math.round((before[first] / total) * 100),
-      });
-      if (scrolled && first !== saved) {
+      const min = Math.max(0, Math.ceil((before[s.end] - before[first]) / 230));
+      const pct = Math.round((before[first] / total) * 100);
+      setLeft((l) => (l && l.min === min && l.pct === pct ? l : { min, pct }));
+      // Only your own scrolling moves the place (with its momentum after you let go), not the app moving
+      // the page as you open or leave the book.
+      const yours = Date.now() - lastInput < 2500;
+      if (scrolled && yours && first !== saved) {
+        // Remember the last place you stayed at, in case this scroll is the page being moved as you leave.
+        if (pending >= 0 && Date.now() - pendingAt > 400) steady = pending;
         pending = first;
+        pendingAt = Date.now();
         clearTimeout(timer);
-        timer = setTimeout(flush, 1500);
+        timer = setTimeout(() => flush(), 1500);
       }
     };
     let pending = -1;
-    const flush = () => {
+    let pendingAt = 0;
+    let steady = -1;
+    const flush = (leaving = false) => {
       clearTimeout(timer);
-      if (pending < 0 || pending === saved) return;
-      saved = pending;
-      onPosition?.(article.id, pending);
+      // A scroll in the last moment before leaving is the app moving the page, not you reading.
+      const place = leaving && Date.now() - pendingAt < 400 ? steady : pending;
+      if (place < 0 || place === saved) return;
+      saved = place;
+      onPosition?.(article.id, place);
     };
     const onHide = () => document.visibilityState === "hidden" && flush();
     // The place is kept once you scroll; just opening a book doesn't count as reading it.
     let scrolled = false;
+    let lastInput = 0;
+    const onInput = (e: Event) => {
+      if (e instanceof KeyboardEvent && !/^(Arrow|Page|Space|Home|End| )/.test(e.key)) return;
+      lastInput = Date.now();
+    };
     const onScroll = () => {
       scrolled = true;
       raf ||= requestAnimationFrame(measure);
     };
     measure();
+    for (const t of ["wheel", "touchmove", "keydown"]) window.addEventListener(t, onInput, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onHide);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      for (const t of ["wheel", "touchmove", "keydown"]) window.removeEventListener(t, onInput);
       document.removeEventListener("visibilitychange", onHide);
       cancelAnimationFrame(raf);
-      flush(); // leaving the chapter or the book: keep where you'd got to
+      // Leaving the book: keep where you'd got to. Moving chapter with Next or Contents saves its own place.
+      if (jumped.current) jumped.current = false;
+      else flush(true);
     };
   }, [sections, chapter, article, before, onPosition]);
 
@@ -835,13 +857,13 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                     ref={(el) => {
                       for (let k = openingHeads.from; k < openingHeads.to; k++) registerBlock(k, el);
                     }}
-                    className="mb-10 mt-4 text-center"
+                    className={openingHeads.label || openingHeads.title ? "mb-10 mt-4 text-center" : ""}
                   >
                     {openingHeads.label ? <p className="font-sans text-[13px] text-ink-3">{openingHeads.label}</p> : null}
                     {openingHeads.title ? (
                       <h2 className="title-serif mx-auto mt-2 max-w-[22ch] text-[1.6em] leading-[1.15] [text-wrap:balance]">{openingHeads.title}</h2>
                     ) : null}
-                    <div className="mx-auto mt-6 h-px w-8 bg-ink/20" />
+                    {openingHeads.label || openingHeads.title ? <div className="mx-auto mt-6 h-px w-8 bg-ink/20" /> : null}
                   </header>
                 ) : null
               ) : (
@@ -910,7 +932,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
       {sections && left ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-3 tabular-nums">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
           <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
           </span>
@@ -999,7 +1021,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           {media ? null : (
             <>
               <ToolButton
-                label={playingThis ? "Pause" : "Listen"}
+                label={playingThis ? "Pause" : info.audio ? "Read aloud" : "Listen"}
                 onClick={() => {
                   if (!article) return;
                   if (onKeep) onKeep(startFor(article));
@@ -1451,6 +1473,16 @@ const BlockView = memo(function BlockView({
         </h2>
       );
     case "quote":
+      if (block.verse)
+        return (
+          <p
+            ref={ref}
+            onClick={onTap}
+            className={`${common} verse my-6 whitespace-pre-line pl-[1.4em] [text-indent:0]`}
+          >
+            {content}
+          </p>
+        );
       return (
         <blockquote
           ref={ref}
