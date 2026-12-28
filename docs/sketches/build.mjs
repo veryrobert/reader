@@ -15,7 +15,7 @@ const I = JSON.parse(readFileSync(path.join(here, "icons.json"), "utf8"));
 const ic = (name, size = 20, style = "") => `<span class="ic" style="width:${size}px;height:${size}px;${style}">${I[name]}</span>`;
 const font = (p) => `file://${root}/node_modules/@fontsource-variable/${p}`;
 
-// ——— The grid: 4 columns, 24pt margins, 14pt gutters. ———
+// The grid: 4 columns, 24pt margins, 14pt gutters.
 const M = 24, G = 14, W = 78;
 const col = (c) => M + c * (W + G); // left edge of column c (0–3)
 const span = (n) => n * W + (n - 1) * G; // width of n columns
@@ -23,7 +23,8 @@ const span = (n) => n * W + (n - 1) * G; // width of n columns
 const css = `
 @font-face { font-family: Geist; src: url(${font("geist/files/geist-latin-wght-normal.woff2")}); font-weight: 100 900; }
 @font-face { font-family: Newsreader; src: url(${font("newsreader/files/newsreader-latin-opsz-normal.woff2")}); font-weight: 200 800; }
-:root { --bg:#f7f6f3; --ink:#1b1a18; --ink-2:#85817a; --ink-3:#c4c0b8; --wash:rgb(27 26 24/.05); }
+/* Traditional Japanese colours: shironeri (white silk), sumi (ink), nibi (dull grey), shironezumi (white mouse). */
+:root { --bg:#fcfaf2; --ink:#1c1c1c; --ink-2:#828279; --ink-3:#c9c7bd; --wash:rgb(28 28 28/.05); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 402px; height: 874px; overflow: hidden; }
 body { background: var(--bg); color: var(--ink); font: 13px/1.4 Geist, system-ui; -webkit-font-smoothing: antialiased; position: relative; }
@@ -31,7 +32,7 @@ body { background: var(--bg); color: var(--ink); font: 13px/1.4 Geist, system-ui
 .ic { display: inline-flex; flex: none; }
 .ic svg { display: block; }
 /* Three type styles, and the reading text. */
-.label { font: 500 10.5px/1.3 Geist; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.label { font: 400 12px/1.3 Geist; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .title { font: 400 18px/1.28 Newsreader; letter-spacing: -.005em; font-optical-sizing: auto; }
 .display { font: 350 31px/1.12 Newsreader; letter-spacing: -.018em; font-optical-sizing: auto; }
 .body { font: 400 19px/1.62 Newsreader; font-optical-sizing: auto; }
@@ -40,8 +41,6 @@ body { background: var(--bg); color: var(--ink); font: 13px/1.4 Geist, system-ui
   box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .9), 0 0 0 .5px rgb(0 0 0 / .05); }
 .screen { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
 .img { position: absolute; overflow: hidden; }
-.img::after { content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 .finger { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgb(27 26 24 / .16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5); opacity: 0; z-index: 100; pointer-events: none; }
 .status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 46px; font: 600 16px Geist; z-index: 90; }
 .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 95; }
@@ -52,20 +51,20 @@ const statusBar = `<div class="island"></div><div class="status"><span>9:41</spa
 <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg>
 <span style="display:inline-block;width:25px;height:12px;border-radius:4px;border:1px solid currentColor;position:relative;opacity:.9"><i style="position:absolute;inset:1.5px;border-radius:2px;background:currentColor"></i></span></span></div>`;
 
-/** Muted, photograph-like stand-ins for pictures. */
-const photo = (a, b, c) => `background: radial-gradient(90% 70% at 25% 20%, ${a}, transparent 70%), radial-gradient(80% 90% at 85% 85%, ${c}, transparent 75%), ${b};`;
+/** Flat, muted stand-ins for pictures. */
+const photo = (a, b) => `background: ${b};`;
 const P = {
-  river: photo("#d9d4c7", "#9aa39b", "#5f6b66"),
-  form: photo("#e8e1d6", "#b9ab98", "#7d6f5f"),
-  listen: photo("#d3d9dc", "#8c9aa2", "#4f5d66"),
-  field: photo("#dfe0cf", "#a7ab8c", "#6b6f52"),
-  clay: photo("#ead7c8", "#b58f78", "#7a5646"),
-  dusk: photo("#d8d2dc", "#968ea3", "#5b5468"),
-  stone: photo("#e4e2dd", "#b3afa7", "#76726b"),
-  sea: photo("#d6dfe0", "#8fa5a8", "#536b6f"),
+  river: photo(0, "#888e7e"), // rikyū-nezumi
+  form: photo(0, "#c1a57e"), // kōiro
+  listen: photo(0, "#6c848d"), // ai-nezumi
+  field: photo(0, "#9ba88d"), // ao-shirotsurubami
+  clay: photo(0, "#a35e47"), // kakishibu
+  dusk: photo(0, "#9e8b8e"), // hatoba-nezumi
+  stone: photo(0, "#bdc0ba"), // shiro-nezumi
+  sea: photo(0, "#86a697"), // sabi-seiji
 };
 
-// ——— Timeline, evaluated in the page ———
+// Timeline, evaluated in the page
 const runtime = `
 const tracks = [];
 function bez(x1, y1, x2, y2) {
@@ -114,7 +113,7 @@ function page(body, script) {
 <script>${runtime}\n${script}\nseek(0);</script></body></html>`;
 }
 
-// ——— Shared parts ———
+// Shared parts
 const TAB_ICONS = ["tray", "queue", "books", "compass"];
 function tabBar(active) {
   // The bar shrinks to a circle holding the current tab when the list scrolls (#tabs, #tabrest).
@@ -140,7 +139,7 @@ function row({ id, img, src, meta, title, y, extra = "" }) {
 </div>`;
 }
 
-// ——— Flow 1: choosing interests and sources ———
+// Flow 1: choosing interests and sources
 const INTERESTS = ["AI", "Architecture", "Art", "Books", "Business", "Cities", "Climate", "Cooking", "Culture", "Design", "Economics", "Fiction", "Film and TV", "Football", "Health", "History", "Ireland", "Mathematics", "Music", "Nature", "News", "Philosophy", "Politics", "Programming", "Psychology", "Science", "Space", "Sport", "Technology", "Travel"];
 const PICKS = [["History", 900], ["Science", 1500], ["Cities", 2050], ["Football", 2600], ["Philosophy", 3100]];
 const SOURCES = [
@@ -163,11 +162,11 @@ const ROW0 = 112, PITCH = 112;
 const onboarding = page(
   `
 <div id="s1" class="screen">
-  <div class="label abs" style="left:${col(0)}px;top:96px">01 — Interests</div>
+  <div class="label abs" style="left:${col(0)}px;top:96px">Interests</div>
   ${INTERESTS.map((t, i) => `<div class="abs w" data-t="${t}" style="left:${col(i % 2 ? 2 : 0)}px;top:${136 + Math.floor(i / 2) * 41}px;font:400 21px/1 Newsreader;letter-spacing:-.01em;color:var(--ink)">${t}</div>`).join("")}
 </div>
 <div id="s2" class="screen">
-  <div class="label abs" style="left:${col(0)}px;top:96px">02 — Follow</div>
+  <div class="label abs" style="left:${col(0)}px;top:96px">Follow</div>
   ${SOURCES.map(([h, list], r) => `
     <div class="label abs" style="left:${col(0)}px;top:${140 + r * 158}px;color:var(--ink)">${h}</div>
     ${list.map(([n, img, round], c) => `
@@ -205,7 +204,7 @@ K('#tabs', 'y', [[0, 20], [8500, 20], [9100, 0]]); K('#search', 'y', [[0, 20], [
 `,
 );
 
-// ——— Flow 2: the Inbox. Swipe right to keep, left to let go. ———
+// Flow 2: the Inbox. Swipe right to keep, left to let go.
 const inbox = page(
   `
 <div id="s" class="screen">
@@ -245,7 +244,7 @@ document.querySelectorAll('#tabs > span').forEach((s, i) => { if (i) K('#tabs > 
 `,
 );
 
-// ——— Flow 3: reading, listening, and the player ———
+// Flow 3: reading, listening, and the player
 const QUEUE = [
   { img: P.river, src: "The Long Field", meta: "8 min left", title: "The slow return of the river town" },
   { img: P.sea, src: "Quanta Magazine", meta: "14 min", title: "Counting every knot up to nineteen crossings" },
