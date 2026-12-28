@@ -21,20 +21,43 @@ export function sameUrl(url: string): string {
  * the query, the extension, or the endings sites add per copy ("-800x450", "-scaled", "-Social",
  * "-Lede"). Two copies of the same photo give the same key.
  */
-const COPY_ENDING = /-(?:\d{2,4}x\d{2,4}|\d{3,4}|scaled|social|lede|default|mobile|desktop|hero|featured|share|og|thumb|thumbnail|wide|square|large|medium|small|full)$/;
+const COPY_ENDING = /-(?:\d{2,4}x\d{2,4}|\d{3,4}|scaled|social|lede|default|mobile|desktop|hero|featured|share|og|thumb|thumbnail|wide|square|large|medium|small|full|\d)$/; // "-1", "-2": a second upload of the same file
 
 export function imageKey(src: string | undefined): string {
   if (!src) return "";
   try {
     const u = new URL(src);
-    let key = `${u.hostname}${u.pathname}`.toLowerCase().replace(/\.\w+$/, "");
+    let key = `${u.hostname}${u.pathname}`.toLowerCase().replace(/(\.(jpe?g|png|webp|gif|avif))+$/, "").replace(/\.\w+$/, "");
     while (COPY_ENDING.test(key)) key = key.replace(COPY_ENDING, "");
     return key;
   } catch {
     return src;
   }
 }
-export const sameImage = (a?: string, b?: string) => Boolean(a && b) && imageKey(a) === imageKey(b);
+/** The file's own name, when it's distinctive enough to identify the photo on its own (an id or hash). */
+function fileStem(src: string): string {
+  const stem = imageKey(src).split("/").pop() ?? "";
+  return stem.length >= 16 && /\d/.test(stem) && /[a-z]/.test(stem) ? stem : "";
+}
+/**
+ * Two addresses for the same photo. Image services put the size and crop in the folders
+ * ("/news/1024/branded_news/…/abc.jpg" and "/news/480/cpsprodpb/…/abc.jpg") but keep the file name,
+ * so a long, id-like file name on the same site counts too.
+ */
+export function sameImage(a?: string, b?: string): boolean {
+  if (!a || !b) return false;
+  if (imageKey(a) === imageKey(b)) return true;
+  const sa = fileStem(a);
+  if (!sa || sa !== fileStem(b)) return false;
+  const site = (s: string) => {
+    try {
+      return new URL(s).hostname.split(".").slice(-2).join(".");
+    } catch {
+      return s;
+    }
+  };
+  return site(a) === site(b);
+}
 
 /** A feed's small picture swapped for a bigger one, where the site's addresses allow it. */
 export function sharper(src: string): string {
