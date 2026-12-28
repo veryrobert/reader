@@ -1394,14 +1394,16 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               <Gauge size={19} className="-translate-y-px" /* the dial is heavy at the bottom: up to look centred */ />
             </button>
           )}
-          <button
-            aria-label="Text and theme"
-            title="Text and theme"
-            onClick={onSettings}
-            className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
-          >
-            <TextAa size={19} className="-translate-x-[0.5px] -translate-y-px" /* the letters sit low and to the right */ />
-          </button>
+          {listenView ? null : (
+            <button
+              aria-label="Text and theme"
+              title="Text and theme"
+              onClick={onSettings}
+              className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
+            >
+              <TextAa size={19} className="-translate-x-[0.5px] -translate-y-px" /* the letters sit low and to the right */ />
+            </button>
+          )}
           {onKeep ? (
             <button
               aria-label="Add"
