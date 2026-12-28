@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import type { Article, ArticleMeta, ArticleState, Highlight, UserState, VoiceSettings } from "@/lib/types";
+import { isBook } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "@/lib/voices";
 import { localPosition, spokenIndices, storePosition, usePlayer } from "@/lib/usePlayer";
 import { DEMO_ARTICLES } from "@/lib/demo";
@@ -237,7 +238,7 @@ export default function App({ initialArticles, initialState = emptyState, render
       // Next unarchived article below this one in the queue, else the newest one. Podcasts and videos
       // are skipped: they have their own players and their notes aren't for reading aloud.
       const list = articlesRef.current.filter(
-        (m) => !stateRef.current.articles[m.id]?.archived && m.id !== a.id && !m.audio && !m.video,
+        (m) => !stateRef.current.articles[m.id]?.archived && m.id !== a.id && !m.audio && !m.video && !isBook(m),
       );
       const all = articlesRef.current;
       const after = all.slice(all.findIndex((m) => m.id === a.id) + 1);
@@ -610,7 +611,8 @@ export default function App({ initialArticles, initialState = emptyState, render
   const openMeta = inPreview ? preview!.meta : (articles.find((a) => a.id === openId) ?? null);
   const counts = useMemo(() => {
     const archived = articles.filter((a) => state.articles[a.id]?.archived).length;
-    return { queue: articles.length - archived, library: 0, archive: archived, discover: 0, feeds: state.feeds.length };
+    const books = articles.filter((a) => !state.articles[a.id]?.archived && isBook(a)).length;
+    return { queue: articles.length - archived - books, library: 0, archive: archived, discover: 0, feeds: state.feeds.length };
   }, [articles, state]);
 
   const setFeedSort = useCallback((feedSort: Display["feedSort"]) => changeDisplay({ ...displayRef.current, feedSort }), [changeDisplay]);
@@ -635,7 +637,9 @@ export default function App({ initialArticles, initialState = emptyState, render
     (direction: 1 | -1) => {
       if (!openId) return;
       const archived = Boolean(stateRef.current.articles[openId]?.archived);
-      const list = articles.filter((a) => Boolean(stateRef.current.articles[a.id]?.archived) === archived);
+      const list = articles.filter(
+        (a) => Boolean(stateRef.current.articles[a.id]?.archived) === archived && (archived || !isBook(a)),
+      );
       const i = list.findIndex((a) => a.id === openId);
       const next = list[i + direction];
       if (!next) return;

@@ -101,6 +101,8 @@ export function tidyHeading(h: string) {
     .replace(/\b((?:[A-Z] ){2,}[A-Z])\b/g, (m) => m.replace(/ /g, "")) // "C H A P" → "CHAP"
     .replace(/\s*(\(\d+\)|<\d+>|\[\d+\]|=)+\s*$/, "") // page numbers and note marks
     .replace(/\.\s*$/, "")
+    .replace(/^(CHAPTER|BOOK|PART|STAVE|ACT)(?=\s+[IVXLC\d]+\b)/, (w) => w[0] + w.slice(1).toLowerCase()) // "CHAPTER I" → "Chapter I"
+    .replace(/^((?:chapter|book|part|stave|act)\s+[IVXLC\d]+\.)(?=[A-Z])/i, "$1 ") // "Chapter I.The Period" → "Chapter I. The Period"
     .trim();
   // Mostly capitals ("CHAPTER II JONATHAN HARKER’S JOURNAL—continued") count as capitals.
   const letters = t.replace(/[^A-Za-z]/g, "");

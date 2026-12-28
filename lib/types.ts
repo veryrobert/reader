@@ -112,3 +112,6 @@ export type DiscoverPick = {
   duration?: number; // a video's or episode's length in seconds
   description?: string; // its full description or show notes
 };
+
+/** A book from the Library: it lives on the Library's shelves, not in the queue. */
+export const isBook = (a: { domain?: string }) => a.domain === "gutenberg.org" || a.domain === "librivox.org";

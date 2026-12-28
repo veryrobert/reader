@@ -24,9 +24,11 @@ const clock = (s: number) => {
 export default function Audiobook({
   info,
   state,
+  open = false,
 }: {
   info: ArticleMeta;
   state?: ArticleState;
+  open?: boolean; // the chapter list shown from the start (the Listen view)
 }) {
   const chapters = info.chapters ?? [];
   const ep = useEpisode();
@@ -57,7 +59,7 @@ export default function Audiobook({
   };
   // The book has its text underneath: keep the chapters folded away so the text starts close by.
   const withText = info.domain === "gutenberg.org";
-  const [showChapters, setShowChapters] = useState(!withText);
+  const [showChapters, setShowChapters] = useState(open || !withText);
 
   // Opened from the book page's Listen: start playing where you left off.
   useEffect(() => {

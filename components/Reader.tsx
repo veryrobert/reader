@@ -17,6 +17,7 @@ import {
   CaretLeft,
   CaretRight,
   ListBullets,
+  Headphones,
   Scroll,
   BookOpenText,
   CheckCircle,
@@ -366,14 +367,39 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const pagedRef = useRef(pagedOn);
   pagedRef.current = pagedOn;
   const [page, setPage] = useState(0);
+  // In pages the bottom bar steps aside; a tap in the middle of the page brings it back.
+  const [barsShown, setBarsShown] = useState(true);
+  // A book with a recording has two views: the text to read, and the recording to listen to. Listen from
+  // the book's page opens the recording; otherwise the view you last used.
+  const [mode, setMode] = useState<"read" | "listen">(() => {
+    try {
+      const t = (article ?? meta)?.title;
+      if (t && sessionStorage.getItem("reader:listen") === t) return "listen";
+      return localStorage.getItem(`reader:mode:${(article ?? meta)?.id}`) === "listen" ? "listen" : "read";
+    } catch {
+      return "read";
+    }
+  });
+  const pickMode = (m: "read" | "listen") => {
+    // Back to reading: the same page as before.
+    if (m === "read") want.current = { page: pageRef.current };
+    setMode(m);
+    try {
+      localStorage.setItem(`reader:mode:${(article ?? meta)?.id}`, m);
+    } catch {}
+    window.scrollTo({ top: 0 });
+  };
   const pageRef = useRef(0);
+  // A book with text and a recording: Read and Listen are separate views.
+  const twoViews = Boolean(sections && info?.chapters?.length);
+  const listenView = twoViews && mode === "listen";
   pageRef.current = page;
   const boxRef = useRef<HTMLDivElement | null>(null);
   const topNavRef = useRef<HTMLElement | null>(null);
   const placeRef = useRef<HTMLDivElement | null>(null);
   const [boxH, setBoxH] = useState(0);
   // Where to land once a chapter has been laid out in pages: a paragraph, its last page, or its start.
-  const want = useRef<{ block?: number; last?: boolean } | null>(null);
+  const want = useRef<{ block?: number; last?: boolean; page?: number } | null>(null);
   const firstShown = useRef(-1);
   const turned = useRef(false);
   const [layoutTick, setLayoutTick] = useState(0);
@@ -598,13 +624,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   // Once a chapter is laid out: land where wanted; after a resize or a new text size, stay on the same paragraph.
   const laidChapter = useRef(-1);
   useEffect(() => {
-    if (!pagedOn || !boxH) return;
+    if (!pagedOn || !boxH || listenView) return;
     const raf = requestAnimationFrame(() => {
       const w = want.current;
       want.current = null;
       const newChapter = laidChapter.current !== chapter;
       laidChapter.current = chapter;
-      if (w?.last) setPage(pageCount() - 1);
+      if (w?.page !== undefined) setPage(Math.min(w.page, pageCount() - 1));
+      else if (w?.last) setPage(pageCount() - 1);
       else if (w?.block !== undefined) setPage(pageOf(w.block));
       else if (w || newChapter) setPage(0);
       else if (firstShown.current >= 0) setPage(pageOf(firstShown.current));
@@ -612,7 +639,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     });
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapter, pagedOn, boxH, layoutTick]);
+  }, [chapter, pagedOn, boxH, layoutTick, listenView]);
   // A new text size or font (set on the page's root) lays the pages out again.
   useEffect(() => {
     if (!pagedOn) return;
@@ -622,7 +649,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   }, [pagedOn]);
   // The place: the first paragraph on the page, kept once you've turned a page.
   useEffect(() => {
-    if (!pagedOn || !sections || !article || !before) return;
+    if (!pagedOn || !sections || !article || !before || listenView) return;
     const s = sections[chapter];
     const inner = bodyRef.current;
     if (!inner) return;
@@ -646,14 +673,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const t = setTimeout(() => onPosition?.(article.id, first), 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, chapter, pagedOn, boxH, sections, article, before, onPosition]);
+  }, [page, chapter, pagedOn, boxH, sections, article, before, onPosition, listenView]);
   const turn = (dir: 1 | -1) => {
     if (!sections) return;
     turned.current = true;
     // The first tap below the book's opening brings the page up to fill the screen.
     if (dir === 1 && !pagesAligned()) return alignPages();
-    // Reading by pages: the bars step aside (a tap in the middle brings them back).
-    setTimeout(() => (document.documentElement.dataset.chrome = "hidden"), 60);
+    // Reading by pages: the bottom bar steps aside (a tap in the middle brings it back).
+    setBarsShown(false);
     const n = pageCount();
     if (dir === 1) {
       if (page < n - 1) setPage(page + 1);
@@ -667,10 +694,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       goTo(chapter - 1);
     } else window.scrollTo({ top: 0, behavior: "smooth" }); // back up to the cover and player
   };
-  const toggleChrome = () => {
-    const root = document.documentElement;
-    root.dataset.chrome = root.dataset.chrome === "hidden" ? "shown" : "hidden";
-  };
+  const toggleChrome = () => setBarsShown((b) => !b);
 
   // Follow along unless you've scrolled in the last few seconds.
   useEffect(() => {
@@ -745,6 +769,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
   const book =
     info.domain === "gutenberg.org" || info.domain === "librivox.org";
+  // The big cover and title: the Listen view, and books too short for chapters (or with no text).
+  const bookHeader = book && (listenView || !sections);
   const byline = [
     info.author,
     info.published && !Number.isNaN(Date.parse(info.published))
@@ -764,8 +790,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       }}
       className="pb-48"
     >
-      <nav ref={topNavRef} className="chrome sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
+      {/* In a book the top bar stays put. */}
+      <nav ref={topNavRef} className={`${book ? "" : "chrome"} sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]`}>
+        <div className="relative mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
           <button
             onClick={onBack}
             className="flex items-center gap-0.5 rounded-full py-2 pl-1.5 pr-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
@@ -873,6 +900,20 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                   Open original
                 </MenuItem>
               )}
+              <MenuItem icon={<Export size={17} />} onClick={share}>
+                {shared ? "Copied" : "Share"}
+              </MenuItem>
+              {onKeep ? null : (
+                <MenuItem
+                  icon={archived ? <TrayArrowUp size={17} /> : <Archive size={17} />}
+                  onClick={() => {
+                    setMenu(false);
+                    onArchive(info.id);
+                  }}
+                >
+                  {archived ? "Unarchive" : "Archive"}
+                </MenuItem>
+              )}
               <MenuItem
                 icon={<TextAa size={17} />}
                 onClick={() => {
@@ -896,7 +937,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       </AnimatePresence>
 
       <motion.article
-        className="mx-auto max-w-[680px] px-6 sm:px-8"
+        className={`mx-auto max-w-[680px] px-6 sm:px-8 ${listenView ? "pb-40" : ""}`}
         // Swipe sideways for the next or previous article (handled with plain touch events, so the
         // article isn't measured on every render the way a draggable element is).
         {...swipe}
@@ -907,7 +948,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           transition: { type: "spring", bounce: 0, duration: 0.7 },
         }}
       >
-        {book ? (
+        {bookHeader ? (
           <header className="relative pt-8 text-center">
             {/* The cover, blurred and faded, washes the top of the page in its colours. */}
             {info.image ? (
@@ -941,7 +982,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               {[info.author, bookTime(info)].filter(Boolean).join(" · ")}
             </p>
           </header>
-        ) : (
+        ) : book ? null : (
           <header className="pt-8">
             <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
               {usesCoverArt(info) ? (
@@ -975,9 +1016,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </header>
         )}
 
-        {info.chapters?.length ? (
-          <Audiobook info={info} state={articleState} />
-        ) : info.audio ? (
+        {info.chapters?.length && (listenView || !sections) ? (
+          <Audiobook info={info} state={articleState} open={listenView} />
+        ) : info.chapters?.length ? null : info.audio ? (
           <EpisodePlayer
             id={info.id}
             src={info.audio}
@@ -1023,6 +1064,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </motion.div>
         ) : null}
 
+        {listenView ? null : (
+        <>
         <div
           ref={boxRef}
           className={pagedOn ? "relative mt-10 overflow-clip" : ""}
@@ -1139,12 +1182,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             </div>
           </nav>
         ) : null}
+        </>
+        )}
       </motion.article>
 
-      {/* In pages, the strip above the page stays clear when the top bar steps aside. */}
-      {pagedOn ? <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[calc(env(safe-area-inset-top)+60px)] bg-bg" /> : null}
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
-      {sections && left ? (
+      {sections && left && !listenView ? (
         <div ref={placeRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
           <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
@@ -1227,11 +1270,30 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       <nav
         aria-label="Article"
-        className="chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)]"
+        className={`chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)] transition-transform duration-200 ${pagedOn && !barsShown && !listenView ? "pointer-events-none translate-y-full" : ""}`}
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
-          {/* A podcast or a video has its own player, so Listen and Speed read only apply to text. */}
-          {media ? null : (
+          {/* A book with a recording: the bar switches between reading the text and listening to it. */}
+          {twoViews ? (
+            <div className="grid grid-cols-2 rounded-full bg-sunk p-0.5 text-[14px]">
+              {(["read", "listen"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => pickMode(m)}
+                  aria-pressed={mode === m}
+                  className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-5 transition-colors duration-200 ${mode === m ? "bg-pill text-pill-ink" : "text-ink-2"}`}
+                >
+                  {m === "read" ? <BookOpenText size={16} /> : <Headphones size={16} />}
+                  {m === "read" ? "Read" : "Listen"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {twoViews && listenView ? null : twoViews ? (
+            <ToolButton label="Speed read" onClick={openSpeed}>
+              <Gauge size={22} />
+            </ToolButton>
+          ) : media ? null : (
             <>
               <ToolButton
                 label={playingThis ? "Pause" : info.audio ? "Read aloud" : "Listen"}
@@ -1253,21 +1315,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               </ToolButton>
             </>
           )}
-          <ToolButton label={shared ? "Copied" : "Share"} onClick={share}>
-            <Export size={22} />
-          </ToolButton>
+          {/* Share and Archive live in the ⋯ menu. */}
           {onKeep ? (
             <ToolButton label="Add" onClick={() => onKeep()}>
               <Plus size={22} />
             </ToolButton>
-          ) : (
-            <ToolButton
-              label={archived ? "Unarchive" : "Archive"}
-              onClick={() => onArchive(info.id)}
-            >
-              {archived ? <TrayArrowUp size={22} /> : <Archive size={22} />}
-            </ToolButton>
-          )}
+          ) : null}
         </div>
       </nav>
 

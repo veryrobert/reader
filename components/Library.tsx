@@ -15,6 +15,7 @@ import { sameUrl } from "@/lib/urls";
 import { useScrollChrome } from "@/lib/useScrollChrome";
 import CoverArt, { coverPairs, usesCoverArt } from "./CoverArt";
 import type { ArticleMeta, ArticleState, Feed, FeedItem } from "@/lib/types";
+import { isBook } from "@/lib/types";
 import type { FeedSort } from "@/lib/display";
 
 export type Tab = "queue" | "library" | "archive" | "discover" | "feeds";
@@ -136,7 +137,7 @@ const Library = memo(
   );
 
   const pasteable = /^https?:\/\//.test(value.trim());
-  const shown = articles.filter((a) => Boolean(states[a.id]?.archived) === (tab === "archive"));
+  const shown = articles.filter((a) => (tab === "archive" ? Boolean(states[a.id]?.archived) : !states[a.id]?.archived && !isBook(a)));
   const yours = useMemo(() => yourBooks(articles, states), [articles, states]);
   const anyHighlights = articles.some((a) => states[a.id]?.highlights?.length);
   // Tabs either side of the add button.
