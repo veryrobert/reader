@@ -70,7 +70,7 @@ export default function Books({
                 animate={{ opacity: 1, y: 0, transition: { delay: si < 2 ? Math.min(i, 8) * 0.025 : 0 } }}
               >
                 <button onClick={() => (b.article ? onOpen(b.article) : setOpen(b))} className="block w-full text-left transition-transform duration-200 active:scale-[0.98]">
-                  <BookCover title={b.title} author={b.author} image={b.cover} />
+                  <BookCover title={b.title} author={b.author} image={b.cover} eager={si === 0 && i < 4} />
                   <p className="mt-2.5 line-clamp-2 text-[13px] leading-snug text-ink">{b.title}</p>
                   <p className="mt-0.5 truncate text-[12px] text-ink-3">{b.author}</p>
                 </button>

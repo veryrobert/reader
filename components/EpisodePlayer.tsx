@@ -78,7 +78,7 @@ export default function EpisodePlayer({
 
   const done = length ? Math.min(1, time / length) : 0;
   return (
-    <div className={`rounded-2xl bg-ink/[0.035] p-3 ${inArticle ? "mt-8" : ""}`}>
+    <div className={`${art === null ? "relative px-1" : "rounded-2xl bg-ink/[0.035] p-3"} ${inArticle ? "mt-8" : ""}`}>
       {/* The show's artwork, whole and square, with the same margin on every side. Only the artwork grows
           from the queue's thumbnail; the controls round it just appear. */}
       {art === null ? null : art ? (
@@ -135,7 +135,7 @@ export default function EpisodePlayer({
         <button
           onClick={() => episode.toggle(info)}
           aria-label={playing ? "Pause" : "Play"}
-          className="grid size-12 place-items-center justify-self-center rounded-full bg-ink text-bg active:scale-95"
+          className={`grid place-items-center justify-self-center rounded-full bg-ink text-bg active:scale-95 ${art === null ? "size-14" : "size-12"}`}
         >
           {mine && ep.waiting && playing ? (
             <CircleNotch size={20} className="animate-spin" />

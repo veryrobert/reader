@@ -49,7 +49,9 @@ const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short
 function yourBooks(articles: ArticleMeta[], states: Record<string, ArticleState>) {
   const books = articles.filter((a) => (a.domain === "gutenberg.org" || a.domain === "librivox.org") && !states[a.id]?.archived);
   const shelf = (a: ArticleMeta) => ({ title: a.title, author: a.author ?? "", cover: a.image, article: a.id });
-  const started = books.filter((a) => (states[a.id]?.progress ?? 0) > 0).sort((x, y) => (states[y.id]?.updatedAt ?? "").localeCompare(states[x.id]?.updatedAt ?? ""));
+  // Started means read or listened to a little, not just opened.
+  const begun = (s?: ArticleState) => (s?.progress ?? 0) >= 0.02 || (s?.chapter ?? 0) > 0 || (s?.at ?? 0) > 120;
+  const started = books.filter((a) => begun(states[a.id])).sort((x, y) => (states[y.id]?.updatedAt ?? "").localeCompare(states[x.id]?.updatedAt ?? ""));
   return { continue: started.map(shelf), mine: books.map(shelf) };
 }
 

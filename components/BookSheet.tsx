@@ -110,7 +110,7 @@ export default function BookSheet({
       {b ? (
         <div className="pb-2 text-center">
           <div className="mx-auto w-[46%] max-w-[210px]">
-            <BookCover title={b.title} author={b.author} image={b.cover} />
+            <BookCover title={b.title} author={b.author} image={b.cover} sizes="210px" eager />
           </div>
           <h3 className="title-serif mt-6 text-[26px] leading-[1.12] [text-wrap:balance]">{b.title}</h3>
           <p className="mt-1.5 text-[14px] text-ink-2">{b.author}</p>

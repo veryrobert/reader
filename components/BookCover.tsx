@@ -140,23 +140,55 @@ function Stagger({ title, surname }: { title: string; surname: string }) {
   );
 }
 
-export default function BookCover({ title, author, image, className = "" }: { title: string; author: string; image?: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
+/** The largest cover there is: Gutenberg keeps the full-size scan beside the medium one it lists. */
+function sources(image: string) {
+  const g = image.match(/^https:\/\/www\.gutenberg\.org\/cache\/epub\/(\d+)\/pg\d+\.cover\.medium\.jpg$/);
+  return g ? [`https://www.gutenberg.org/cache/epub/${g[1]}/images/cover.jpg`, image] : [image];
+}
+
+/** A cover resized by Next's image service to the widths a screen needs. */
+export const sized = (src: string, w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
+
+export default function BookCover({
+  title,
+  author,
+  image,
+  className = "",
+  sizes = "(min-width: 1280px) 190px, (min-width: 1024px) 18vw, (min-width: 768px) 23vw, (min-width: 640px) 30vw, 46vw",
+  eager = false,
+}: {
+  title: string;
+  author: string;
+  image?: string;
+  className?: string;
+  sizes?: string;
+  eager?: boolean;
+}) {
+  const list = image ? sources(image) : [];
+  const [tried, setTried] = useState(0); // which source, falling back to the next if one fails
   const [square, setSquare] = useState(false);
+  const [shown, setShown] = useState(false);
+  const src = list[tried];
   // Book-shaped covers fill the frame, so a row lines up exactly even when scans differ by a few pixels.
   // Square ones (LibriVox recordings) keep their shape and sit on the row's baseline.
-  if (image && !failed)
+  if (src)
     return (
-      <div className={`flex aspect-[2/3] items-end ${className}`}>
+      <div className={`flex aspect-[2/3] items-end rounded-[3px] ${shown ? "" : "bg-sunk"} ${className}`}>
         <img
-          src={image}
+          key={src}
+          src={sized(src, 384)}
+          srcSet={[192, 256, 384, 512, 640].map((w) => `${sized(src, w)} ${w}w`).join(", ")}
+          sizes={sizes}
           alt=""
-          className={`w-full rounded-[3px] bg-sunk ${square ? "max-h-full object-contain object-bottom" : "h-full object-cover"}`}
-          loading="lazy"
+          className={`w-full rounded-[3px] transition-opacity duration-200 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"} ${square ? "max-h-full object-contain object-bottom" : "h-full object-cover"}`}
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : undefined}
           decoding="async"
-          referrerPolicy="no-referrer"
-          onLoad={(e) => setSquare(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight > 0.8)}
-          onError={() => setFailed(true)}
+          onLoad={(e) => {
+            setSquare(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight > 0.8);
+            setShown(true);
+          }}
+          onError={() => setTried((t) => t + 1)}
         />
       </div>
     );

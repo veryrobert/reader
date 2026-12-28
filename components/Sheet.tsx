@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** How much of the screen the on-screen keyboard covers, so a sheet can sit above it. */
 export function useKeyboardInset(active: boolean) {
@@ -22,21 +22,20 @@ export function useKeyboardInset(active: boolean) {
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 
 /** A bottom sheet with a scrim. Drag down or tap outside to close. */
-// While a sheet is open the page behind it stays put. iPhone ignores overflow: hidden on the body, so the
-// body is pinned where it was and put back after; several sheets open at once share one lock.
+// While a sheet is open the page behind it stays put: no scrolling, and no moving it either (pinning the
+// body makes iPhone resize the page under the sheet). Several sheets open at once share one lock.
 let locks = 0;
 let restore = () => {};
 function lockScroll() {
   if (locks++ === 0) {
-    const y = window.scrollY;
-    const page = location.href;
+    const html = document.documentElement.style;
     const body = document.body.style;
-    const before = { position: body.position, top: body.top, width: body.width, overflow: body.overflow };
-    Object.assign(body, { position: "fixed", top: `-${y}px`, width: "100%", overflow: "hidden" });
+    const before = [html.overflow, html.overscrollBehavior, body.overflow];
+    html.overflow = "hidden";
+    html.overscrollBehavior = "none";
+    body.overflow = "hidden";
     restore = () => {
-      Object.assign(body, before);
-      // Back where it was, unless the sheet opened something else (a book from the Library).
-      if (location.href === page) window.scrollTo(0, y);
+      [html.overflow, html.overscrollBehavior, body.overflow] = before;
     };
   }
   return () => {
@@ -62,6 +61,62 @@ export default function Sheet({
   const drag = useDragControls();
   const keyboard = useKeyboardInset(open);
   useEffect(() => (open ? lockScroll() : undefined), [open]);
+  // Focus moves into the sheet once, when it opens.
+  const panel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => panel.current?.focus({ preventScroll: true }));
+  }, [open]);
+  // Pull down anywhere to close, once the sheet is scrolled to the top (or on the handle), like iOS sheets.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    let startY = 0;
+    let pulling = false;
+    let allowed = false;
+    let last = { y: 0, t: 0 };
+    let speed = 0;
+    const set = (dy: number, animate = false) => {
+      el.style.transition = animate ? "translate 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+      el.style.translate = dy ? `0 ${dy}px` : "";
+    };
+    const start = (e: TouchEvent) => {
+      startY = e.touches[0].clientY;
+      last = { y: startY, t: e.timeStamp };
+      speed = 0;
+      pulling = false;
+      allowed = el.scrollTop <= 0 || Boolean((e.target as HTMLElement).closest("[data-sheet-handle]"));
+    };
+    const move = (e: TouchEvent) => {
+      if (!allowed) return;
+      const y = e.touches[0].clientY;
+      const dy = y - startY;
+      if (!pulling && dy > 6) pulling = true;
+      if (!pulling) return;
+      e.preventDefault(); // the sheet moves, not its contents
+      speed = (y - last.y) / Math.max(1, e.timeStamp - last.t);
+      last = { y, t: e.timeStamp };
+      set(Math.max(0, dy));
+    };
+    const end = () => {
+      if (!pulling) return;
+      pulling = false;
+      const dy = last.y - startY;
+      if (dy > 110 || speed > 0.6) closeRef.current();
+      else set(0, true);
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -88,9 +143,7 @@ export default function Sheet({
             aria-label={label ?? title}
             aria-modal="true"
             tabIndex={-1}
-            ref={(el) => {
-              if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-            }}
+            ref={panel}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
@@ -106,7 +159,9 @@ export default function Sheet({
             className="no-scrollbar fixed inset-x-0 outline-none bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
           >
             <div
-              onPointerDown={(e) => drag.start(e)}
+              data-sheet-handle
+              // A mouse drags it by the handle; touch is handled above, anywhere on the sheet.
+              onPointerDown={(e) => e.pointerType === "mouse" && drag.start(e)}
               className="sticky top-0 z-10 touch-none bg-surface px-6 pb-3 pt-3"
             >
               <div className="mx-auto h-1 w-9 rounded-full bg-ink/15" />

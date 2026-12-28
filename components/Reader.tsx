@@ -38,7 +38,7 @@ import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
-import BookCover from "./BookCover";
+import BookCover, { sized } from "./BookCover";
 import { bookSections, blockWords } from "@/lib/chapters";
 import type {
   Article,
@@ -439,7 +439,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         min: Math.max(0, Math.ceil((before[s.end] - before[first]) / 230)),
         pct: Math.round((before[first] / total) * 100),
       });
-      if (first !== saved) {
+      if (scrolled && first !== saved) {
         clearTimeout(timer);
         timer = setTimeout(() => {
           saved = first;
@@ -447,7 +447,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         }, 1500);
       }
     };
-    const onScroll = () => (raf ||= requestAnimationFrame(measure));
+    // The place is kept once you scroll; just opening a book doesn't count as reading it.
+    let scrolled = false;
+    const onScroll = () => {
+      scrolled = true;
+      raf ||= requestAnimationFrame(measure);
+    };
     measure();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -664,24 +669,36 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         }}
       >
         {book ? (
-          <header className="pt-8 text-center">
+          <header className="relative pt-8 text-center">
+            {/* The cover, blurred and faded, washes the top of the page in its colours. */}
+            {info.image ? (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute left-1/2 top-[-120px] h-[640px] w-screen -translate-x-1/2 overflow-hidden [mask-image:linear-gradient(to_bottom,black_45%,transparent)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sized(info.image, 256)} alt="" className="size-full scale-125 object-cover opacity-45 blur-3xl saturate-150 dark:opacity-35" />
+              </div>
+            ) : null}
             <motion.div
               layoutId={`image-${info.id}`}
-              className="mx-auto w-[46%] max-w-[210px]"
+              className="relative mx-auto w-[54%] max-w-[240px] drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)]"
             >
               <BookCover
                 title={info.title}
                 author={info.author ?? ""}
                 image={info.image}
+                sizes="210px"
+                eager
               />
             </motion.div>
             <motion.h1
               layoutId={`title-${info.id}`}
-              className="title-serif mt-6 text-[30px] leading-[1.12] sm:text-[38px]"
+              className="title-serif relative mt-7 text-[32px] leading-[1.1] [text-wrap:balance] sm:text-[40px]"
             >
               {info.title}
             </motion.h1>
-            <p className="mt-2 text-[14px] text-ink-2">
+            <p className="relative mt-2 text-[14px] text-ink-2">
               {[info.author, bookTime(info)].filter(Boolean).join(" · ")}
             </p>
           </header>
