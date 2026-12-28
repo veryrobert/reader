@@ -31,6 +31,7 @@ import {
   Play,
   Plus,
   TextAa,
+  Clock,
   Trash,
   TrayArrowUp,
 } from "@phosphor-icons/react";
@@ -962,7 +963,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             ) : null}
             <motion.div
               layoutId={`image-${info.id}`}
-              className="relative mx-auto w-[54%] max-w-[240px] drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)]"
+              className={`relative mx-auto drop-shadow-[0_18px_28px_rgba(0,0,0,0.35)] ${listenView ? "w-[40%] max-w-[180px]" : "w-[54%] max-w-[240px]"}`}
             >
               <BookCover
                 title={info.title}
@@ -1187,7 +1188,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       </motion.article>
 
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
-      {sections && left && !listenView ? (
+      {sections && left && !listenView && !(pagedOn && barsShown) ? (
         <div ref={placeRef} className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-2 tabular-nums">
           <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
             <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
@@ -1268,14 +1269,87 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : null}
       </AnimatePresence>
 
+      {book ? (
+        // Books: a few floating controls rather than a bar. In pages they step aside for the place line.
+        <nav
+          aria-label="Book"
+          className={`chrome pointer-events-none fixed inset-x-0 z-30 flex items-center justify-center gap-2 px-3 transition-[opacity,translate] duration-200 ${
+            pagedOn && !listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : listenView ? "bottom-0 pb-[max(env(safe-area-inset-bottom),12px)]" : "bottom-[calc(max(env(safe-area-inset-bottom),10px)+34px)]"
+          } ${pagedOn && !barsShown && !listenView ? "translate-y-4 opacity-0 [&_*]:!pointer-events-none" : ""}`}
+        >
+          {left && !listenView ? (
+            <span className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-pill px-4 text-[13.5px] text-pill-ink tabular-nums">
+              <Clock size={17} />
+              {left.min < 60 ? `${left.min} min` : `${Math.floor(left.min / 60)} h ${left.min % 60} min`}
+            </span>
+          ) : null}
+          {twoViews ? (
+            <div className="pointer-events-auto grid grid-cols-2 rounded-full bg-pill p-1 text-[14px]">
+              {(["read", "listen"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => pickMode(m)}
+                  aria-pressed={mode === m}
+                  className={`h-9 rounded-full px-4 transition-colors duration-200 ${mode === m ? "bg-bg text-ink" : "text-pill-ink/70"}`}
+                >
+                  {m === "read" ? "Read" : "Listen"}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button
+              aria-label={playingThis ? "Pause" : "Listen"}
+              title={playingThis ? "Pause" : "Listen"}
+              onClick={() => {
+                if (!article) return;
+                if (onKeep) onKeep(startFor(article));
+                else if (liveThis) player.toggle();
+                else player.listen(article, startFor(article));
+              }}
+              className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-pill px-4 text-[14px] text-pill-ink"
+            >
+              {playingThis ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
+              {playingThis ? "Pause" : "Listen"}
+            </button>
+          )}
+          {listenView ? null : (
+            <button
+              aria-label="Speed read"
+              title="Speed read"
+              onClick={openSpeed}
+              className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+            >
+              <Gauge size={19} />
+            </button>
+          )}
+          <button
+            aria-label="Text and theme"
+            title="Text and theme"
+            onClick={onSettings}
+            className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+          >
+            <TextAa size={19} />
+          </button>
+          {onKeep ? (
+            <button
+              aria-label="Add"
+              title="Add"
+              onClick={() => onKeep()}
+              className="pointer-events-auto grid size-11 place-items-center rounded-full bg-pill text-pill-ink"
+            >
+              <Plus size={19} />
+            </button>
+          ) : null}
+        </nav>
+      ) : (
       <nav
         aria-label="Article"
         className={`chrome fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg pb-[max(env(safe-area-inset-bottom),8px)] transition-transform duration-200 ${pagedOn && !barsShown && !listenView ? "pointer-events-none translate-y-full" : ""}`}
       >
-        <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
+        <div className={`relative mx-auto flex h-[52px] max-w-[520px] items-center px-2 ${twoViews ? "justify-end" : "justify-around"}`}>
           {/* A book with a recording: the bar switches between reading the text and listening to it. */}
           {twoViews ? (
-            <div className="grid grid-cols-2 rounded-full bg-sunk p-0.5 text-[14px]">
+            <div className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 grid-cols-2 rounded-full bg-sunk p-0.5 text-[14px]">
               {(["read", "listen"] as const).map((m) => (
                 <button
                   key={m}
@@ -1323,6 +1397,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           ) : null}
         </div>
       </nav>
+      )}
 
       <AnimatePresence>
         {speed !== null && article ? (
