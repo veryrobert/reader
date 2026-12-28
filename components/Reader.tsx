@@ -139,6 +139,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     null,
   );
   const [editing, setEditing] = useState<string | null>(null);
+  // A touch screen, where the system shows its own menu beside a selection.
+  const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(
@@ -1522,14 +1524,17 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.15 }}
             onMouseDown={(e) => e.preventDefault()}
-            style={{
-              left: Math.min(
-                Math.max(selection.x, 150),
-                window.innerWidth - 150,
-              ),
-              top: Math.min(selection.y + 12, window.innerHeight - 170),
-            }}
-            className="fixed z-30 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
+            // On a phone the system's own menu (Copy, Look Up) sits beside the selection: keep clear of it,
+            // along the bottom of the screen. With a mouse, just under the selection.
+            style={
+              coarse
+                ? { left: "50%", bottom: "calc(max(env(safe-area-inset-bottom), 12px) + 16px)" }
+                : {
+                    left: Math.min(Math.max(selection.x, 150), window.innerWidth - 150),
+                    top: Math.min(selection.y + 12, window.innerHeight - 170),
+                  }
+            }
+            className="fixed z-50 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
           >
             <Highlighter size={16} className="mx-1.5 text-pill-ink-2" />
             {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map(
