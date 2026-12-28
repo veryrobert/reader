@@ -59,7 +59,7 @@ export default function Player({
                   <button
                     onClick={cycleSpeed}
                     aria-label="Playback speed"
-                    className="size-10 rounded-full text-[12.5px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
+                    className="size-10 rounded-full text-[12px] font-medium tabular-nums text-pill-ink-2 transition-colors hover:text-pill-ink"
                   >
                     {settings.speed}×
                   </button>
@@ -80,7 +80,7 @@ export default function Player({
                     className="grid place-items-center"
                   >
                     {busy ? (
-                      <CircleNotch size={15} className="animate-spin" />
+                      <CircleNotch size={16} className="animate-spin" />
                     ) : playing ? (
                       <Pause size={14} weight="fill" />
                     ) : (
@@ -134,7 +134,7 @@ export default function Player({
                     className="flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[14px] transition-colors hover:bg-pill-ink/10"
                   >
                     {o.label}
-                    {on ? <Check size={15} /> : null}
+                    {on ? <Check size={16} /> : null}
                   </button>
                 );
               })}

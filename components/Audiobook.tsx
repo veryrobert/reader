@@ -101,7 +101,7 @@ export default function Audiobook({
         <button
           onClick={() => setShowChapters((v) => !v)}
           aria-expanded={showChapters}
-          className="mt-4 flex w-full items-center justify-between rounded-full bg-sunk px-5 py-3 text-[14.5px] text-ink-2 transition-colors hover:text-ink"
+          className="mt-4 flex w-full items-center justify-between rounded-full bg-sunk px-5 py-3 text-[15px] text-ink-2 transition-colors hover:text-ink"
         >
           <span>{chapters.length} chapters</span>
           <span className="text-[13px] text-ink-3">
@@ -121,13 +121,13 @@ export default function Audiobook({
                     if (next) episode.play(next);
                   }}
                   aria-current={on ? "true" : undefined}
-                  className={`flex w-full items-baseline gap-3 py-3 text-left text-[14.5px] transition-colors ${on ? "text-ink" : "text-ink-2 hover:text-ink"}`}
+                  className={`flex w-full items-baseline gap-3 py-3 text-left text-[15px] transition-colors ${on ? "text-ink" : "text-ink-2 hover:text-ink"}`}
                 >
                   <span className="w-6 shrink-0 tabular-nums text-ink-3">
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{x.title}</span>
-                  <span className="shrink-0 text-[12.5px] tabular-nums text-ink-3">
+                  <span className="shrink-0 text-[12px] tabular-nums text-ink-3">
                     {x.duration ? clock(x.duration) : ""}
                   </span>
                 </button>

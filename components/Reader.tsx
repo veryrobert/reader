@@ -1297,7 +1297,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 onClick={() => setContents(true)}
                 className="flex h-10 items-center gap-1.5"
               >
-                <ListBullets size={15} /> Contents
+                <ListBullets size={16} /> Contents
               </button>
             </div>
           </nav>
@@ -1368,7 +1368,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             }}
             className="fixed z-30 flex h-11 -translate-x-1/2 items-center gap-1 rounded-full bg-pill px-2 shadow-float"
           >
-            <Highlighter size={15} className="mx-1.5 text-pill-ink-2" />
+            <Highlighter size={16} className="mx-1.5 text-pill-ink-2" />
             {[lastColor, ...HL_ORDER.filter((c) => c !== lastColor)].map(
               (c) => (
                 <button
@@ -1423,7 +1423,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           } ${pagedOn && !barsShown && !listenView ? "translate-y-4 opacity-0 [&_*]:!pointer-events-none" : ""}`}
         >
           {left && !listenView ? (
-            <span className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[13.5px] text-pill-ink tabular-nums">
+            <span className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[14px] text-pill-ink tabular-nums">
               <Clock size={17} />
               {left.min < 60 ? `${left.min} min` : `${Math.floor(left.min / 60)} h ${left.min % 60} min`}
             </span>
@@ -1449,7 +1449,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               onClick={openSpeed}
               className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
-              <Gauge size={19} className="-translate-y-px" /* the dial is heavy at the bottom: up to look centred */ />
+              <Gauge size={18} className="-translate-y-px" /* the dial is heavy at the bottom: up to look centred */ />
             </button>
           )}
           {listenView ? null : (
@@ -1476,7 +1476,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               onClick={() => onKeep()}
               className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
-              <Plus size={19} />
+              <Plus size={18} />
             </button>
           ) : null}
         </nav>
@@ -1986,7 +1986,7 @@ const BlockView = memo(function BlockView({
     case "table":
       return (
         <div ref={ref} className={`${common} my-7 overflow-x-auto overflow-y-hidden overscroll-x-contain`}>
-          <table className="w-full border-collapse font-sans text-[13.5px] leading-snug">
+          <table className="w-full border-collapse font-sans text-[14px] leading-snug">
             <tbody>
               {(block.rows ?? []).map((row, r) => (
                 <tr key={r} className="border-b border-line">

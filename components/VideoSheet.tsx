@@ -94,18 +94,18 @@ function About({
       >
         {saved ? (
           <>
-            <Check size={13} weight="bold" /> In queue
+            <Check size={14} weight="bold" /> In queue
           </>
         ) : saving ? (
           "Adding…"
         ) : (
           <>
-            <Plus size={13} weight="bold" /> Add to queue
+            <Plus size={14} weight="bold" /> Add to queue
           </>
         )}
       </button>
       {item.description ? (
-        <p className="mt-4 whitespace-pre-line text-[14.5px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+        <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
           <Linked text={item.description} />
         </p>
       ) : null}
@@ -116,7 +116,7 @@ function About({
           rel="noreferrer"
           className="mt-5 inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] text-ink-2 ring-1 ring-line transition-colors hover:text-ink"
         >
-          {openLabel} <ArrowUpRight size={13} weight="bold" />
+          {openLabel} <ArrowUpRight size={14} weight="bold" />
         </a>
       ) : null}
     </>

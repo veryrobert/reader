@@ -213,7 +213,7 @@ const Library = memo(
             aria-label="Settings"
             className="-mr-2 grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
           >
-            <SlidersHorizontal size={21} />
+            <SlidersHorizontal size={20} />
           </button>
         </div>
       </header>
@@ -230,7 +230,7 @@ const Library = memo(
             <div className="mt-3 flex items-start justify-between gap-3 px-5 text-[14px] text-ink-2">
               <p>{notice}</p>
               <button onClick={onDismissNotice} aria-label="Dismiss" className="mt-0.5 text-ink-3">
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
           </motion.div>
@@ -554,7 +554,7 @@ const Row = memo(function Row({
             <motion.h2 layoutId={`title-${a.id}`} className="title-serif mt-1.5 line-clamp-3 text-[21px] leading-[1.22]">
               {a.title}
             </motion.h2>
-            <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
+            <p className="mt-2 flex items-center gap-2 text-[12px] tabular-nums text-ink-3">
               <span>
                 {a.video ? "Video" : a.chapters ? `Book · ${bookLength(a)}` : a.audio ? `${a.minutes} min episode` : a.domain === "gutenberg.org" ? `Book · ${bookLength(a)}` : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
                 {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
@@ -674,10 +674,10 @@ function FeedSearch({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-medium">{r.title}</p>
-                <p className="truncate text-[12.5px] text-ink-3">
+                <p className="truncate text-[12px] text-ink-3">
                   {[host(r.website), r.subscribers ? count(r.subscribers) : ""].filter(Boolean).join(" · ")}
                 </p>
-                {r.description ? <p className="mt-0.5 line-clamp-1 text-[12.5px] text-ink-3">{r.description}</p> : null}
+                {r.description ? <p className="mt-0.5 line-clamp-1 text-[12px] text-ink-3">{r.description}</p> : null}
               </div>
               <button
                 disabled={on || busy === r.url}
@@ -692,19 +692,19 @@ function FeedSearch({
                     setBusy(null);
                   }
                 }}
-                className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] ${
+                className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] ${
                   on ? "text-ink-3" : "bg-pill text-pill-ink active:scale-95"
                 }`}
               >
                 {on ? (
                   <>
-                    <Check size={13} weight="bold" /> Following
+                    <Check size={14} weight="bold" /> Following
                   </>
                 ) : busy === r.url ? (
                   "Adding…"
                 ) : (
                   <>
-                    <Plus size={13} weight="bold" /> Follow
+                    <Plus size={14} weight="bold" /> Follow
                   </>
                 )}
               </button>
@@ -1034,7 +1034,7 @@ function Feeds({
                           ) : null}
                           <h3 className="title-serif mt-1 text-[19px] leading-[1.25]">{it.title}</h3>
                           {it.summary ? (
-                            <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-ink-3">{it.summary}</p>
+                            <p className="mt-1 line-clamp-2 text-[14px] leading-snug text-ink-3">{it.summary}</p>
                           ) : null}
                         </button>
                         {/* Add to the queue without opening it. */}
@@ -1096,7 +1096,7 @@ function Feeds({
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="title-serif text-[19px] leading-[1.2]">{f.title}</h3>
-                <p className="mt-1 truncate text-[12.5px] text-ink-3">
+                <p className="mt-1 truncate text-[12px] text-ink-3">
                   {items === null
                     ? "Loading…"
                     : errors.includes(f.title)

@@ -55,7 +55,7 @@ export default function Books({
           {found.busy ? <CircleNotch size={16} className="shrink-0 animate-spin text-ink-3" /> : null}
           {query ? (
             <button onClick={() => setQuery("")} aria-label="Clear" className="-mr-1 grid size-8 shrink-0 place-items-center text-ink-3">
-              <X size={15} />
+              <X size={16} />
             </button>
           ) : null}
           <button
@@ -81,7 +81,7 @@ export default function Books({
       ) : null}
       {!q && !filtered && shelves.map((s, si) => (
         <section key={s.id} className="mt-8 first:mt-2">
-          <h2 className="title-serif text-[22px] leading-tight">{s.name}</h2>
+          <h2 className="title-serif text-[23px] leading-tight">{s.name}</h2>
           <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {s.books.map((b, i) => (
               <motion.li
@@ -110,7 +110,7 @@ export default function Books({
 function Grid({ name, books, onPick }: { name?: string; books: ShelfBook[]; onPick: (b: ShelfBook) => void }) {
   return (
     <section className="mt-6 first:mt-2">
-      {name ? <h2 className="title-serif text-[22px] leading-tight">{name}</h2> : null}
+      {name ? <h2 className="title-serif text-[23px] leading-tight">{name}</h2> : null}
       <ul className={`${name ? "mt-4" : "mt-2"} grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6`}>
         {books.map((b) => (
           <li key={bookKey(b)}>

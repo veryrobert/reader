@@ -161,7 +161,7 @@ export default memo(function Discover({
             ) : null}
             <Meta p={lead} className="mt-4" />
             <h2 className="title-serif mt-1.5 text-[26px] leading-[1.18]">{lead.title}</h2>
-            {lead.summary ? <p className="mt-2 line-clamp-3 text-[14.5px] leading-snug text-ink-2">{lead.summary}</p> : null}
+            {lead.summary ? <p className="mt-2 line-clamp-3 text-[15px] leading-snug text-ink-2">{lead.summary}</p> : null}
             <Because p={lead} />
           </button>
           <Actions p={lead} saved={saved.has(sameUrl(lead.url))} saving={savingUrl === lead.url} onAdd={() => open(lead, false)} onHide={() => hide(lead)} />
@@ -229,7 +229,7 @@ export default memo(function Discover({
         <p className="mt-4 text-[15px] leading-relaxed text-ink-3">Nothing new to suggest. Pull down to look again.</p>
       ) : null}
       {data ? (
-        <p className="mt-8 text-[12.5px] leading-snug text-ink-3">
+        <p className="mt-8 text-[12px] leading-snug text-ink-3">
           Based on the {data.basedOn} {data.basedOn === 1 ? "article" : "articles"} you’ve saved, counting most what you finished and
           highlighted. The news is the latest from each paper. Picked again every morning. The eye hides one that isn’t for you.
         </p>

@@ -116,7 +116,7 @@ export default function EpisodePlayer({
         </div>
         <div className="absolute size-3 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${done * 100}%` }} />
       </div>
-      <div className="mx-1 flex justify-between text-[11.5px] tabular-nums text-ink-3">
+      <div className="mx-1 flex justify-between text-[12px] tabular-nums text-ink-3">
         <span>{clock(time)}</span>
         <span>-{clock(Math.max(0, length - time))}</span>
       </div>

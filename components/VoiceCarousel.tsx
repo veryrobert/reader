@@ -124,7 +124,7 @@ export default function VoiceCarousel({
               }}
             >
               <span className="text-[22px] font-medium tracking-[-0.01em] text-ink">{v.feel}</span>
-              <span className="mt-1 text-[12.5px] text-ink-3">{v.name}</span>
+              <span className="mt-1 text-[12px] text-ink-3">{v.name}</span>
               {on || playing === v.id ? <Wave active={on} playing={playing === v.id} /> : null}
             </button>
           );

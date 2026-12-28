@@ -208,7 +208,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       aria-label="Smaller text"
                       className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
-                      <Minus size={15} />
+                      <Minus size={16} />
                     </button>
                     <span className="text-[13px] tabular-nums text-ink-2">{SIZES[display.size]} pt</span>
                     <button
@@ -217,7 +217,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                       aria-label="Larger text"
                       className="grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-30"
                     >
-                      <Plus size={15} />
+                      <Plus size={16} />
                     </button>
                   </div>
                   <div className="grid grid-cols-2 rounded-full bg-sunk p-1">
@@ -275,7 +275,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                         key={o.id}
                         onClick={() => onDisplay({ ...display, feedSort: o.id })}
                         aria-pressed={on}
-                        className={`relative z-10 h-10 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                        className={`relative z-10 h-10 rounded-full text-[14px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
                       >
                         {on ? (
                           <motion.span
@@ -289,7 +289,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                     );
                   })}
                 </div>
-                <p className="mt-2 px-1 text-[12.5px] leading-snug text-ink-3">Press and hold a feed to drag it into your own order.</p>
+                <p className="mt-2 px-1 text-[12px] leading-snug text-ink-3">Press and hold a feed to drag it into your own order.</p>
               </section>
 
               <div className="my-6 h-px bg-line" />
@@ -319,7 +319,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                 <div className="mt-4 flex items-center justify-between gap-4 px-1">
                   <div className="min-w-0">
                     <p className="text-[15px]">Change voice each article</p>
-                    <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">
+                    <p className="mt-0.5 text-[12px] leading-snug text-ink-3">
                       {settings.provider === "elevenlabs"
                         ? "Not with ElevenLabs."
                         : settings.alternate !== false
@@ -343,7 +343,7 @@ export default function VoiceSheet({ open, settings, onChange, onClose, onPrevie
                             localStorage.setItem("reader:intro-skip", String(n));
                           } catch {}
                         }}
-                        className={`relative z-10 h-10 rounded-full text-[13.5px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
+                        className={`relative z-10 h-10 rounded-full text-[14px] transition-colors duration-200 ${on ? "text-ink" : "text-ink-3 hover:text-ink-2"}`}
                       >
                         {on ? (
                           <motion.span

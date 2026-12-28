@@ -45,7 +45,7 @@ export default function EpisodeBar({
               )}
               <span className="min-w-0">
                 <span className="block max-w-[190px] truncate text-[13px] font-medium leading-tight">{info.title}</span>
-                <span className="block max-w-[190px] truncate text-[11.5px] leading-tight text-pill-ink-2">{ep.failed ? "Couldn’t load the audio" : info.show}</span>
+                <span className="block max-w-[190px] truncate text-[12px] leading-tight text-pill-ink-2">{ep.failed ? "Couldn’t load the audio" : info.show}</span>
               </span>
             </button>
             <button
@@ -54,7 +54,7 @@ export default function EpisodeBar({
               className="grid size-10 shrink-0 place-items-center rounded-full bg-pill-ink text-pill active:scale-95"
             >
               {ep.waiting && ep.playing ? (
-                <CircleNotch size={15} className="animate-spin" />
+                <CircleNotch size={16} className="animate-spin" />
               ) : ep.playing ? (
                 <Pause size={14} weight="fill" />
               ) : (

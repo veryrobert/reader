@@ -205,10 +205,10 @@ export default function SpeedReader({
           aria-label="Close speed reader"
           className="grid size-10 place-items-center rounded-full text-ink-2 transition-colors hover:bg-mark hover:text-ink"
         >
-          <X size={19} />
+          <X size={18} />
         </button>
         <div className="flex items-center gap-1">
-          <p className="text-[12.5px] tabular-nums text-ink-3">
+          <p className="text-[12px] tabular-nums text-ink-3">
             {live ? (player.exact ? "Synced to the voice" : "Following the voice") : `${wpm} wpm · ${remaining} min left`}
           </p>
           {/* Exact timing: each paragraph's audio is run through Speech-to-Text once, which costs per minute. */}
@@ -220,7 +220,7 @@ export default function SpeedReader({
               player.exact ? "text-[var(--focus)]" : "text-ink-3 hover:bg-mark hover:text-ink"
             }`}
           >
-            <ArrowsClockwise size={19} weight={player.exact ? "bold" : "regular"} />
+            <ArrowsClockwise size={18} weight={player.exact ? "bold" : "regular"} />
           </button>
         </div>
       </div>
