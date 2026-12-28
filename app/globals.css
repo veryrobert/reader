@@ -211,3 +211,29 @@ html {
 :root[data-chrome="hidden"] .chrome * {
   pointer-events: none !important;
 }
+
+
+/* Books read like books: paragraphs run on with an indent instead of a gap (the first after a heading,
+   quote or break starts flush), quotation marks hang in the margin, and lines break evenly. Ragged right,
+   no hyphens. */
+.book-text p {
+  margin-bottom: 0;
+  text-indent: 1.4em;
+  hanging-punctuation: first;
+  text-wrap: pretty;
+}
+.book-text header + p,
+.book-text h2 + p,
+.book-text blockquote + p,
+.book-text .scene-break,
+.book-text .scene-break + p,
+.book-text figure + p,
+.book-text > p:first-child {
+  text-indent: 0;
+}
+.book-text blockquote {
+  margin-block: 1.4em;
+}
+.book-text h2 {
+  text-align: center;
+}

@@ -39,7 +39,7 @@ import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
 import BookCover, { sized } from "./BookCover";
-import { bookSections, blockWords } from "@/lib/chapters";
+import { bookSections, blockWords, opener, isSceneBreak } from "@/lib/chapters";
 import type {
   Article,
   ArticleMeta,
@@ -407,6 +407,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       requestAnimationFrame(() => blockRefs.current[active]?.scrollIntoView({ block: "center" })),
     );
   }, [active, sections, sectionOf]);
+  // The headings a chapter opens with, set as one opening: a small label and the title.
+  const openingHeads = useMemo(() => {
+    if (!sections || !article) return null;
+    const s = sections[chapter];
+    let k = s.start;
+    while (k < s.end && article.blocks[k].type === "h") k++;
+    return k > s.start ? { from: s.start, to: k, ...opener(article.blocks.slice(s.start, k).map((b) => b.text)) } : null;
+  }, [sections, article, chapter]);
   const goTo = useCallback(
     (n: number, block?: number) => {
       if (!sections || !article) return;
@@ -814,13 +822,29 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               ease: [0.22, 1, 0.36, 1],
             },
           }}
-          className="prose-read mt-10 touch-manipulation leading-[1.68]"
+          className={`prose-read mt-10 touch-manipulation leading-[1.68] ${sections ? "book-text" : ""}`}
         >
           {article ? (
             article.blocks.map((b, i) =>
               (sections &&
                 (i < sections[chapter].start || i >= sections[chapter].end)) ||
-              (b.type === "img" && sameImage(b.src, info.image)) ? null : (
+              (b.type === "img" && sameImage(b.src, info.image)) ? null : openingHeads && i >= openingHeads.from && i < openingHeads.to ? (
+                i === openingHeads.from ? (
+                  <header
+                    key={i}
+                    ref={(el) => {
+                      for (let k = openingHeads.from; k < openingHeads.to; k++) registerBlock(k, el);
+                    }}
+                    className="mb-10 mt-4 text-center"
+                  >
+                    {openingHeads.label ? <p className="font-sans text-[13px] text-ink-3">{openingHeads.label}</p> : null}
+                    {openingHeads.title ? (
+                      <h2 className="title-serif mx-auto mt-2 max-w-[22ch] text-[1.6em] leading-[1.15] [text-wrap:balance]">{openingHeads.title}</h2>
+                    ) : null}
+                    <div className="mx-auto mt-6 h-px w-8 bg-ink/20" />
+                  </header>
+                ) : null
+              ) : (
                 <BlockView
                   key={i}
                   index={i}
@@ -886,11 +910,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
       {/* Kindle-style place line along the bottom: what's left of the chapter, how far through the book. */}
       {sections && left ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 text-[11px] text-ink-3 tabular-nums">
-          <span>
-            {left.min ? `${left.min} min left in chapter` : "End of chapter"}
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-0 mx-auto flex max-w-[680px] justify-between bg-bg px-6 pb-[max(env(safe-area-inset-bottom),10px)] pt-3 text-[11px] text-ink-3 tabular-nums">
+          <span className="absolute inset-x-6 top-0 h-[2px] overflow-hidden rounded-full bg-ink/10">
+            <span className="block h-full bg-ink/40" style={{ width: `${left.pct}%` }} />
           </span>
-          <span>{left.pct}%</span>
+          <span className="w-20">{left.pct}%</span>
+          <span>
+            Chapter {chapter + 1} of {sections.length}
+          </span>
+          <span className="w-20 text-right">{left.min ? `${left.min} min left` : "End"}</span>
         </div>
       ) : null}
 
@@ -1464,6 +1492,12 @@ const BlockView = memo(function BlockView({
         </figure>
       );
     default:
+      if (isSceneBreak(block.text))
+        return (
+          <p ref={ref} className="scene-break my-8 text-center text-ink-3" aria-label="Section break">
+            ⁂
+          </p>
+        );
       return (
         <p ref={ref} onClick={onTap} className={`${common} ${markClass} mb-6`}>
           {content}

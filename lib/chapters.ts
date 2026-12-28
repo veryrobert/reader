@@ -44,8 +44,25 @@ export const blockWords = (b: Block) =>
   b.type === "img" ? 0 : count(b.text ?? "");
 
 /** "CHAPTER II." → "Chapter II": capitals and a closing full stop tidied, Roman numerals kept. */
-function tidyHeading(h: string) {
+export function tidyHeading(h: string) {
   const t = h.replace(/\.\s*$/, "");
   if (/[a-z]/.test(t)) return t;
   return t.toLowerCase().replace(/\b([a-z])([a-z']*)/g, (w, a: string, rest: string) => (/^[ivxlc]+$/.test(w) ? w.toUpperCase() : a.toUpperCase() + rest));
 }
+
+const LABEL = /^(chapter|book|part|stave|canto|act|scene|letter|volume|section|essay)\b|^[IVXLC]+$|^\d+$/i;
+
+/** A chapter's opening headings as a small label ("Chapter III") and a title ("The Wealth Equation"). */
+export function opener(heads: string[]): { label?: string; title?: string } {
+  const tidy = heads.map(tidyHeading).filter(Boolean);
+  if (!tidy.length) return {};
+  let [first, ...rest] = tidy;
+  // "Chapter I. The Beginning" in one heading.
+  const split = first.match(/^((?:chapter|book|part|stave|canto|letter)\s+[\w]+)[.:—–-]\s+(.+)$/i);
+  if (split) [first, rest] = [split[1], [split[2], ...rest]];
+  if (LABEL.test(first) && rest.length) return { label: first, title: rest.join(" · ") };
+  return { title: [first, ...rest].join(" · ") };
+}
+
+/** "* * *", "⁂", "———": a break between scenes. */
+export const isSceneBreak = (t: string) => t.length < 16 && /^[\s*·•.⁂~—–_-]+$/.test(t) && /[*·•⁂~—–_]/.test(t);
