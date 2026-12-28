@@ -18,10 +18,12 @@ const plainKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowe
 function titlePageLine(h: string, meta?: { title?: string; author?: string }) {
   const k = plainKey(h);
   if (!k || /^\[[^\]]*\]$/.test(h.trim())) return true; // "[1867 Edition]"
-  if (/^(by|translated|illustrated|with notes|edited|revised|copyright|vol\b|volume \w+$|in \w+ volumes|(the )?translation)/i.test(h.trim())) return true;
+  if (/^(by|translated|illustrated|with (illustrations|notes)|with notes|edited|revised|copyright|vol\b|volume \w+$|in \w+ volumes|(the )?translation)/i.test(h.trim())) return true;
   if (/^(for|from) (the|mclean)/i.test(h.trim()) && /\b1[6-9]\d\d\b/.test(h)) return true; // "For the Independent Journal. Saturday, October 27, 1787"
   if (meta?.title && (k === plainKey(meta.title) || plainKey(meta.title).startsWith(k + " ") || k.startsWith(plainKey(meta.title)) && !CHAPTERISH.test(h))) return true;
   if (meta?.author && k === plainKey(meta.author)) return true;
+  // A line of the title split over two headings: "OEDIPUS" then "KING OF THEBES".
+  if (meta?.title && k.length > 3 && (" " + plainKey(meta.title) + " ").includes(" " + k + " ") && !CHAPTERISH.test(h)) return true;
   return false;
 }
 
@@ -31,6 +33,9 @@ function titlePageLine(h: string, meta?: { title?: string; author?: string }) {
  * headlines, essay titles) only once the stretch before has some length. Very long stretches with no
  * headings are cut at paragraph boundaries. Chapter titles that repeat get their part in front.
  */
+const FRONT_MATTER = /^(preface|foreword|introduction|note|dedication|to the reader|advertisement|author’s note|author's note)\b/i;
+const CAST = /^(characters|persons|dramatis personae|the persons)\b/i;
+
 export function bookSections(blocks: Block[], meta?: { title?: string; author?: string }): Section[] {
   const out: (Section & { part?: string })[] = [];
   let cur: Section & { part?: string } = { start: 0, end: 0, title: "", words: 0, heads: [] };
@@ -42,7 +47,10 @@ export function bookSections(blocks: Block[], meta?: { title?: string; author?: 
       const staged =
         /^(act|scene)\s+([IVXLC\d]+|the|first|second|third|fourth|fifth|one|two|three|four|five)\b/i.test(b.text.trim()) ||
         /^(first|second|third|fourth|fifth) act\b/i.test(b.text.trim());
-      if ((staged && cur.words > 0) || (chapterish && cur.words >= 40) || cur.words >= 1000) {
+      // A preface or note ends at the next heading: they have no headings of their own ("The Custom-House"
+      // after The Scarlet Letter's short preface starts a new section).
+      const afterFront = FRONT_MATTER.test(cur.title || cur.heads!.join(" ")) && cur.words >= 40;
+      if ((staged && cur.words > 0) || (chapterish && cur.words >= 40) || afterFront || cur.words >= 1000) {
         out.push({ ...cur, end: i });
         cur = { start: i, end: 0, title: "", words: 0, heads: [], part };
       }
@@ -66,10 +74,13 @@ export function bookSections(blocks: Block[], meta?: { title?: string; author?: 
     out[out.length - 1].end = last.end;
     out[out.length - 1].words += last.words;
   }
-  // Stretches over 15,000 words: cut about every 5,000, at a paragraph.
+  // A cast list with the whole play after it (a Greek tragedy, no acts) is the play: call it by the book's name.
+  for (const s of out)
+    if (CAST.test(s.title) && s.words > 2000 && meta?.title) s.title = tidyHeading(meta.title);
+  // Stretches over 9,000 words (about 40 minutes): cut about every 5,000, at a paragraph.
   const cut: (Section & { part?: string })[] = [];
   for (const s of out) {
-    if (s.words <= 15000) {
+    if (s.words <= 9000) {
       cut.push(s);
       continue;
     }
@@ -105,6 +116,7 @@ export function tidyHeading(h: string) {
     .replace(/\b((?:[A-Z] ){2,}[A-Z])\b/g, (m) => m.replace(/ /g, "")) // "C H A P" → "CHAP"
     .replace(/\s*(\(\d+\)|<\d+>|\[\d+\]|=)+\s*$/, "") // page numbers and note marks
     .replace(/\.\s*$/, "")
+    .replace(/\.([”"’])\s*$/, "$1") // "Introductory to “The Scarlet Letter.”"
     .replace(/\s{2,}/g, " ")
     .replace(/^((?:chapter|book|part|stave|act)\s+[IVXLC\d]+\.)(?=[A-Za-z])/i, "$1 ") // "CHAPTER I.The Period" → "CHAPTER I. The Period"
     .trim();
@@ -112,8 +124,8 @@ export function tidyHeading(h: string) {
   // numerals stay as they are, and small words go lower case unless they start the heading.
   const SMALL = /^(a|an|and|as|at|but|by|for|in|of|on|or|the|to|with)$/i;
   let first = true;
-  const out = t.replace(/[A-Za-z][A-Za-z'’]*/g, (w) => {
-    const start = first;
+  const out = t.replace(/[A-Za-z][A-Za-z'’]*/g, (w, at: number) => {
+    const start = first || /[“"‘(]\s*$/.test(t.slice(0, at)); // the first word, or the first inside quotes
     first = false;
     if (w.length < 2 || w !== w.toUpperCase()) return w;
     if (/^[IVXLC]+$/.test(w)) return w;

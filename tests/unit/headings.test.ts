@@ -17,6 +17,7 @@ describe("tidyHeading", () => {
 
 const p = (words: number): Block => ({ type: "p", text: Array(words).fill("word").join(" ") });
 const h = (text: string): Block => ({ type: "h", text, level: 2 });
+const head = h;
 
 describe("bookSections", () => {
   it("starts a chapter at each chapter heading", () => {
@@ -53,5 +54,22 @@ describe("recording chapters follow the reading", () => {
     expect(recordingChapterFor(2, ["Chapter I", "Chapter II", "Chapter III"], ["01 - Chapter 1", "02 - Chapter 2", "03 - Chapter 3"])).toBe(2);
     expect(recordingChapterFor(3, ["Preface", "Chapter I", "Chapter II", "Chapter III"], ["Chapter 1", "Chapter 2", "Chapter 3"])).toBe(2);
     expect(recordingChapterFor(1, ["Opening", "Middle"], ["Part one", "Part two"])).toBe(1);
+  });
+});
+
+const para = (n: number, word = "word"): Block => ({ type: "p", text: Array(n).fill(word).join(" ") });
+describe("book sections", () => {
+  it("a short preface ends at the next heading", () => {
+    const s = bookSections([head("PREFACE TO THE SECOND EDITION."), para(300), head("THE CUSTOM-HOUSE."), para(900), head("I."), head("THE PRISON-DOOR."), para(500)]);
+    expect(s.map((x) => x.title)).toEqual(["Preface to the Second Edition", "The Custom-House", "I · The Prison-Door"]);
+  });
+  it("a cast list with a whole play after it takes the play's name, cut into parts", () => {
+    const s = bookSections([head("PREFACE"), para(400), head("CHARACTERS IN THE PLAY"), ...Array(30).fill(para(500))], { title: "Oedipus King of Thebes" });
+    expect(s[1].title).toBe("Oedipus King of Thebes");
+    expect(s.length).toBeGreaterThan(3);
+  });
+  it("a title split over two headings is left out", () => {
+    const s = bookSections([head("OEDIPUS"), head("KING OF THEBES"), head("PREFACE"), para(400), head("Chapter I"), para(400)], { title: "Oedipus King of Thebes" });
+    expect(s[0].title).toBe("Preface");
   });
 });
