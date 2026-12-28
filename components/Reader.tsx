@@ -24,6 +24,7 @@ import Audiobook from "./Audiobook";
 import ReadingBar, { type NowPlaying } from "./ReadingBar";
 import { chapterInfo, episode, savedChapter, useEpisode } from "@/lib/episode";
 import { SPEEDS } from "@/lib/voices";
+import { drawDraft, justMarked, marking, watchMarking } from "@/lib/marking";
 import BookCover, { sized } from "./BookCover";
 import { bookSections, blockWords, opener, isSceneBreak } from "@/lib/chapters";
 import type {
@@ -140,7 +141,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   );
   const [editing, setEditing] = useState<string | null>(null);
   // A touch screen, where the system shows its own menu beside a selection.
-  const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => setCoarse(Boolean(window.matchMedia?.("(pointer: coarse)").matches)), []);
   const [listOpen, setListOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [speed, setSpeed] = useState<{ block: number; resume: boolean } | null>(
@@ -183,8 +185,52 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const archived = Boolean(articleState?.archived);
 
   // Show a "Highlight" button under any text you select in the article.
+  // On a touch screen the text is marked by press and drag (lib/marking), not the system's selection.
+  const draft = useRef<globalThis.Range | null>(null);
+  const cleared = useRef(0);
+  const marked = (): globalThis.Range | null => {
+    if (draft.current) return draft.current;
+    const sel = window.getSelection();
+    return sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null;
+  };
+  const clearMarks = useCallback(() => {
+    if (draft.current) cleared.current = Date.now();
+    draft.current = null;
+    drawDraft(null);
+    window.getSelection()?.removeAllRanges();
+    setSelection(null);
+  }, []);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!coarse || !body) return;
+    const stop = watchMarking(
+      body,
+      (r) => {
+        draft.current = r;
+        const rect = r.getBoundingClientRect();
+        setSelection({ x: rect.left + rect.width / 2, y: rect.bottom });
+      },
+      () => {
+        draft.current = null;
+        setSelection(null);
+      },
+    );
+    // A tap anywhere but the bar lets the marked words go.
+    const onDown = (e: PointerEvent) => {
+      if (!draft.current || marking.on) return;
+      if ((e.target as HTMLElement).closest("[data-mark-bar]")) return;
+      clearMarks();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      stop();
+      document.removeEventListener("pointerdown", onDown, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coarse, article, clearMarks]);
   useEffect(() => {
     const onChange = () => {
+      if (draft.current) return;
       const sel = window.getSelection();
       const body = bodyRef.current;
       if (!sel || sel.isCollapsed || !sel.rangeCount || !body)
@@ -201,9 +247,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
   const saveSelection = useCallback(
     (color: HlColor) => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !article) return;
-      const range = sel.getRangeAt(0);
+      const range = marked();
+      if (!range || !article) return;
       const added: Highlight[] = [];
       article.blocks.forEach((b, i) => {
         const el = blockRefs.current[i];
@@ -241,8 +286,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             createdAt: new Date().toISOString(),
           });
       });
-      sel.removeAllRanges();
-      setSelection(null);
+      clearMarks();
       setLastColor(color);
       try {
         localStorage.setItem(COLOR_KEY, color);
@@ -253,7 +297,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       // The highlight that now covers the first new one: a fresh one, or the one it joined.
       return merged.find((h) => h.block === added[0].block && h.start <= added[0].start && h.end >= added[0].end)?.id;
     },
-    [article, highlights, onHighlights],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [article, highlights, onHighlights, clearMarks],
   );
 
   const updateHighlight = (id: string, patch: Partial<Highlight> | null) => {
@@ -330,7 +375,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   // Double-tap a paragraph to listen from there; a single tap only brings the bars back.
   const lastTap = useRef({ i: -1, at: 0 });
   const tapBlock = useCallback((i: number) => {
-    if (!window.getSelection()?.isCollapsed || swiping.current) return;
+    if (!window.getSelection()?.isCollapsed || swiping.current || justMarked()) return;
     const now = Date.now();
     const double = lastTap.current.i === i && now - lastTap.current.at < 400;
     lastTap.current = double ? { i: -1, at: 0 } : { i, at: now };
@@ -1359,6 +1404,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           style={pagedOn && boxH ? { height: boxH } : undefined}
           onClick={(e) => {
             if (!pagedOn || swiping.current || !window.getSelection()?.isCollapsed) return;
+            if (justMarked() || Date.now() - cleared.current < 400) return; // that tap ended or let go a mark
             if ((e.target as HTMLElement).closest("a, button, [role=link]")) return;
             const r = e.currentTarget.getBoundingClientRect();
             const x = (e.clientX - r.left) / r.width;
@@ -1384,7 +1430,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               ease: [0.22, 1, 0.36, 1],
             },
           }}
-          className={`prose-read touch-manipulation leading-[1.68] ${pagedOn ? "paged" : "mt-10"} ${sections ? "book-text" : ""}`}
+          className={`prose-read touch-manipulation leading-[1.68] ${pagedOn ? "paged" : "mt-10"} ${sections ? "book-text" : ""} ${coarse ? "mark-by-touch" : ""}`}
         >
           {article ? (
             article.blocks.map((b, i) =>
@@ -1524,6 +1570,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.15 }}
             onMouseDown={(e) => e.preventDefault()}
+            data-mark-bar
             // On a phone the system's own menu (Copy, Look Up) sits beside the selection: keep clear of it,
             // along the bottom of the screen. With a mouse, just under the selection.
             style={
@@ -1565,10 +1612,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             </button>
             <button
               onClick={() => {
-                const text = window.getSelection()?.toString().trim();
+                const text = marked()?.toString().trim();
                 if (text) navigator.clipboard?.writeText(text).catch(() => {});
-                window.getSelection()?.removeAllRanges();
-                setSelection(null);
+                clearMarks();
               }}
               aria-label="Copy"
               title="Copy"
@@ -1579,10 +1625,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             {/* Read aloud from the paragraph the selection is in. */}
             <button
               onClick={() => {
-                const node = window.getSelection()?.anchorNode ?? null;
+                const node = marked()?.startContainer ?? null;
                 const i = node ? blockRefs.current.findIndex((el) => el?.contains(node)) : -1;
-                window.getSelection()?.removeAllRanges();
-                setSelection(null);
+                clearMarks();
                 if (article && i >= 0) player.listen(article, i);
               }}
               aria-label="Play from here"
@@ -2320,6 +2365,10 @@ function useSwipe(
     onTouchMove: (e: React.TouchEvent<HTMLElement>) => {
       const s = start.current;
       if (!s) return;
+      if (marking.on) {
+        start.current = null; // marking words, not swiping
+        return;
+      }
       const dx = e.touches[0].clientX - s.x;
       const dy = e.touches[0].clientY - s.y;
       if (!s.axis && Math.hypot(dx, dy) > 10)

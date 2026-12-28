@@ -262,6 +262,16 @@ html {
   display: none;
 }
 
+/* On a touch screen words are marked by press and drag (lib/marking): no system selection or its menu. */
+.mark-by-touch {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+::highlight(draft) {
+  background-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
 /* A small control with a finger-sized tap area around it, without changing how it looks. */
 
 .hit {

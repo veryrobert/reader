@@ -209,3 +209,55 @@ test("the Library lists highlighted reading, with Export", async ({ page }) => {
   await expect(page.getByText(ARTICLE.title)).toBeVisible();
   await expect(page.getByText("Export all highlights as Markdown")).toHaveCount(0);
 });
+
+test("press and drag marks words without the system's selection, then highlights them", async ({ page, context }) => {
+  await page.goto(`/?a=${ARTICLE.id}`);
+  const p = page.locator(".prose-read p").nth(1);
+  await expect(p).toBeVisible();
+  await p.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const box = (await p.boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const y = box.y + 12;
+  await touch("touchStart", box.x + 20, y);
+  await page.waitForTimeout(500);
+  await touch("touchMove", box.x + 120, y);
+  await touch("touchMove", box.x + 200, y);
+  await touch("touchEnd", box.x + 200, y);
+  expect(await page.evaluate(() => window.getSelection()?.isCollapsed ?? true)).toBe(true); // no system selection
+  const bar = page.locator("[data-mark-bar]");
+  await expect(bar).toBeVisible();
+  await bar.getByRole("button", { name: /^Highlight / }).first().click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Highlights" })).toContainText("2"); // the seeded one and this
+});
+
+test("in a book, marked words show while dragging, and a tap lets them go without turning the page", async ({ page, context }) => {
+  await openBook(page);
+  const at = await shift(page);
+  // A paragraph on the page showing (the book may have opened further on).
+  const box = await page.evaluate(() => {
+    const lines = [...document.querySelectorAll(".paged p")].flatMap((p) => {
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      return [...range.getClientRects()]; // one per line
+    });
+    const r = lines.find((r) => r.left >= 0 && r.right <= innerWidth && r.top > 100 && r.top < 300 && r.width > 200)!;
+    return { x: r.left, y: r.top - 6 }; // y + 12 is the middle of this line
+  });
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await touch("touchStart", box.x + 30, box.y + 12);
+  await page.waitForTimeout(500);
+  await touch("touchMove", box.x + 150, box.y + 60);
+  await page.screenshot({ path: "test-results/marking.png" });
+  await touch("touchEnd", box.x + 150, box.y + 60);
+  await expect(page.locator("[data-mark-bar]")).toBeVisible();
+  expect(await shift(page)).toBe(at); // dragging didn't turn the page
+  await page.touchscreen.tap(330, 420); // a tap at the right edge would turn the page
+  await expect(page.locator("[data-mark-bar]")).toHaveCount(0);
+  expect(await shift(page)).toBe(at);
+});
