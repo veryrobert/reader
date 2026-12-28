@@ -182,10 +182,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
 
   const openSpeed = () => {
     if (active >= 0) return setSpeed({ block: active, resume: false });
-    // Otherwise where the speed reader was left, or failing that the first paragraph on screen.
-    const i = blockRefs.current.findIndex(
-      (el) => el && el.getBoundingClientRect().bottom > 80,
-    );
+    // Otherwise where the speed reader was left, or failing that the first paragraph on screen (in pages,
+    // the first on this page).
+    const i =
+      pagedRef.current && firstShown.current >= 0
+        ? firstShown.current
+        : blockRefs.current.findIndex((el) => el && el.getBoundingClientRect().bottom > 80);
     setSpeed({ block: Math.max(0, i), resume: true });
   };
   const highlights = articleState?.highlights ?? [];
@@ -411,6 +413,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const want = useRef<{ block?: number; last?: boolean; page?: number } | null>(null);
   const firstShown = useRef(-1);
   const turned = useRef(false);
+  const firstPart = useRef(0); // how far into the first paragraph on the page it begins
   const [layoutTick, setLayoutTick] = useState(0);
   const GAP = 48;
   const stride = () => (boxRef.current?.clientWidth ?? 0) + GAP;
@@ -419,6 +422,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const inner = bodyRef.current;
     const r = blockRefs.current[i]?.getClientRects()[0];
     if (!inner || !r || !stride()) return 0;
+    return Math.max(0, Math.floor((r.left - inner.getBoundingClientRect().left + 1) / stride()));
+  };
+  /** The page showing a given share of a paragraph that runs over several pages (0 = where it starts). */
+  const pageAt = (i: number, part: number) => {
+    const inner = bodyRef.current;
+    const rs = blockRefs.current[i]?.getClientRects();
+    if (!inner || !rs?.length || !stride()) return pageOf(i);
+    const r = rs[Math.min(rs.length - 1, Math.round(part * rs.length))];
     return Math.max(0, Math.floor((r.left - inner.getBoundingClientRect().left + 1) / stride()));
   };
   const pageCount = () => {
@@ -659,7 +670,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       else if (w?.last) setPage(pageCount() - 1);
       else if (w?.block !== undefined) setPage(pageOf(w.block));
       else if (w || newChapter) setPage(0);
-      else if (firstShown.current >= 0) setPage(pageOf(firstShown.current));
+      else if (firstShown.current >= 0) setPage(pageAt(firstShown.current, firstPart.current));
       if (w) alignPages();
     });
     return () => cancelAnimationFrame(raf);
@@ -668,7 +679,15 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   // A new text size or font (set on the page's root) lays the pages out again.
   useEffect(() => {
     if (!pagedOn) return;
-    const mo = new MutationObserver(() => setLayoutTick((t) => t + 1));
+    // Only the reading size and font matter: a sheet locking the page's scroll changes the same element.
+    const root = document.documentElement;
+    const look = () => `${root.style.getPropertyValue("--read-size")}|${root.style.getPropertyValue("--read-font")}`;
+    let last = look();
+    const mo = new MutationObserver(() => {
+      if (look() === last) return;
+      last = look();
+      setLayoutTick((t) => t + 1);
+    });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     return () => mo.disconnect();
   }, [pagedOn]);
@@ -682,14 +701,18 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     const x1 = x0 + (boxRef.current?.clientWidth ?? 0);
     const left0 = inner.getBoundingClientRect().left;
     let first = s.start;
+    let part = 0;
     for (let i = s.start; i < s.end; i++) {
-      const rs = blockRefs.current[i]?.getClientRects();
-      if (rs && [...rs].some((r) => r.right - left0 > x0 + 1 && r.left - left0 < x1 - 1)) {
+      const rs = [...(blockRefs.current[i]?.getClientRects() ?? [])];
+      const k = rs.findIndex((r) => r.right - left0 > x0 + 1 && r.left - left0 < x1 - 1);
+      if (k >= 0) {
         first = i;
+        part = rs.length > 1 ? k / rs.length : 0;
         break;
       }
     }
     firstShown.current = first;
+    firstPart.current = part;
     const total = before[before.length - 1] || 1;
     const min = Math.max(0, Math.ceil((before[s.end] - before[first]) / 230));
     const pct = Math.round((before[first] / total) * 100);
@@ -887,7 +910,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                       localStorage.setItem("reader:pages", next ? "1" : "0");
                     } catch {}
                     // Keep the same paragraph in view in the other layout.
-                    const at = firstShown.current;
+                    // From scrolling, the first paragraph on screen; from pages, the first on the page.
+                    const at = next
+                      ? blockRefs.current.findIndex((el) => el && el.getBoundingClientRect().bottom > 90)
+                      : firstShown.current;
                     if (next) want.current = at >= 0 ? { block: at } : {};
                     setPagesPref(next);
                     if (!next && at >= 0) requestAnimationFrame(() => requestAnimationFrame(() => showBlockScroll(at)));
@@ -1448,6 +1474,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               if (!liveThis && article) onPosition(article.id, block);
               lastScroll.current = 0;
               if (sections && sectionOf(block) !== chapter) return goTo(sectionOf(block), block);
+              // Closed where it opened: stay on the same page.
+              if (pagedRef.current && block === firstShown.current) return;
               requestAnimationFrame(() => showBlock(block));
             }}
           />
