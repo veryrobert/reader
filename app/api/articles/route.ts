@@ -6,7 +6,7 @@ import { listArticles, saveArticle } from "@/lib/articles";
 import { sameUrl } from "@/lib/urls";
 import { youTubeArticle } from "@/lib/youtube";
 import { podcastArticle } from "@/lib/podcast";
-import { gutenbergArticle, librivoxArticle } from "@/lib/library/sources";
+import { gutenbergArticle, librivoxArticle, withRecording } from "@/lib/library/sources";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
 
   let url = "";
   let html: string | undefined;
-  let body: { url?: string; html?: string; feed?: string; cover?: string; title?: string; author?: string; document?: UploadedDocument } | null = null;
+  let body: { url?: string; html?: string; feed?: string; cover?: string; title?: string; author?: string; librivox?: string | number; document?: UploadedDocument } | null = null;
   let text = "";
   // The Shortcut may send the page as JSON under any content type, as a form, or as a file in a form.
   const type = req.headers.get("content-type") ?? "";
@@ -81,7 +81,9 @@ export async function POST(req: Request) {
     const fromFeed = typeof body?.feed === "string" ? await podcastArticle(url, body.feed).catch(() => null) : null;
     // From the Library: a book's text from Project Gutenberg, or its LibriVox recording.
     const cover = typeof body?.cover === "string" && /^https:\/\//.test(body.cover) ? body.cover : undefined;
-    const fromLibrary = fromFeed ?? (await gutenbergArticle(url)) ?? (await librivoxArticle(url, cover));
+    const text = fromFeed ? null : await gutenbergArticle(url);
+    const recording = Number(body?.librivox) || 0; // the same book's recording, played above its text
+    const fromLibrary = fromFeed ?? (text && recording ? await withRecording(text, recording) : text) ?? (await librivoxArticle(url, cover));
     // The Library's own title and author read better than the catalogue's ("Frankenstein; or, The modern Prometheus").
     if (fromLibrary && !fromFeed) {
       if (typeof body?.title === "string" && body.title.trim()) fromLibrary.title = body.title.trim().slice(0, 300);

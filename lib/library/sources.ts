@@ -163,3 +163,10 @@ export async function librivoxArticle(url: string, cover?: string): Promise<Arti
     blocks,
   };
 }
+
+/** A book's text with its LibriVox recording added: read it, listen to it, or follow the text while it plays. */
+export async function withRecording(article: Article, librivox: number): Promise<Article> {
+  const book = await librivoxBook(librivox).catch(() => null);
+  if (!book?.chapters.length) return article;
+  return { ...article, audio: book.chapters[0].src, duration: book.seconds, chapters: book.chapters };
+}

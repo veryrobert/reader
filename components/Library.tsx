@@ -45,6 +45,12 @@ type Props = {
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 
+/** A book's length: its recording if it has one, else its reading time, in hours. */
+const bookLength = (a: ArticleMeta) => {
+  const minutes = a.duration ? a.duration / 60 : a.minutes;
+  return minutes < 90 ? `${Math.round(minutes)} min` : `${Math.round(minutes / 60)} h`;
+};
+
 const TAB_NAMES: Record<Tab, string> = { queue: "Queue", library: "Library", archive: "Archive", discover: "Discover", feeds: "Feeds" };
 
 const Library = memo(
@@ -504,7 +510,7 @@ const Row = memo(function Row({
             </motion.h2>
             <p className="mt-2 flex items-center gap-2 text-[12.5px] tabular-nums text-ink-3">
               <span>
-                {a.video ? "Video" : a.audio ? `${a.minutes} min episode` : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
+                {a.video ? "Video" : a.chapters ? `Book · ${bookLength(a)}` : a.audio ? `${a.minutes} min episode` : a.domain === "gutenberg.org" ? `Book · ${bookLength(a)}` : `${a.minutes} min`} · {dateFmt.format(new Date(a.savedAt))}
                 {notes ? ` · ${notes} highlight${notes === 1 ? "" : "s"}` : ""}
               </span>
               {finished ? (

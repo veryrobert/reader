@@ -69,13 +69,22 @@ export default function BookSheet({
   }, [book]);
 
   const b = shown;
+  // A book with text is saved once, with its recording if it has one, so Read and Listen open the same
+  // entry: the player at the top, the text underneath. A recording with no text is saved on its own.
   const go = async (kind: "read" | "listen") => {
     if (!b || busy) return;
-    const recording = kind === "listen" && b.librivox;
-    const url = recording ? `https://librivox.org/api/feed/audiobooks?id=${b.librivox}` : `https://www.gutenberg.org/ebooks/${b.gutenberg}`;
-    const cover = (recording ? info?.recording?.cover : undefined) ?? b.cover ?? "";
+    const url = b.gutenberg ? `https://www.gutenberg.org/ebooks/${b.gutenberg}` : `https://librivox.org/api/feed/audiobooks?id=${b.librivox}`;
+    const cover = b.cover ?? (!b.gutenberg ? info?.recording?.cover : undefined) ?? "";
     setBusy(kind);
-    const ok = await onSave(url, { openAfter: true, extra: { title: b.title, author: b.author, ...(cover ? { cover } : {}) } });
+    if (kind === "listen" && b.librivox) {
+      try {
+        sessionStorage.setItem("reader:listen", b.title); // the book's player starts once it opens
+      } catch {}
+    }
+    const ok = await onSave(url, {
+      openAfter: true,
+      extra: { title: b.title, author: b.author, ...(cover ? { cover } : {}), ...(b.gutenberg && b.librivox ? { librivox: String(b.librivox) } : {}) },
+    });
     setBusy(null);
     if (ok) onClose();
   };
