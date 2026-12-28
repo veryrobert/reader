@@ -39,7 +39,7 @@ export default function Books({
   const others = found.books.filter((b) => !mine.some((m) => sameBook(m, b)));
   return (
     <div className="mt-2">
-      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-1 bg-bg/90 px-1 pb-3 pt-2 backdrop-blur">
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-5 bg-bg/90 px-5 pb-3 sm:-mx-8 sm:px-8 pt-2 backdrop-blur">
         <label className="flex h-11 items-center gap-2.5 rounded-full bg-sunk px-4 ring-1 ring-line focus-within:ring-ink-3">
           <MagnifyingGlass size={17} className="shrink-0 text-ink-3" />
           <input
@@ -82,9 +82,13 @@ export default function Books({
       {!q && !filtered && shelves.map((s, si) => (
         <section key={s.id} className="mt-8 first:mt-2">
           <h2 className="title-serif text-[23px] leading-tight">{s.name}</h2>
-          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <ul
+            className="no-scrollbar -mx-5 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-1 [&_img]:[-webkit-user-drag:none] sm:-mx-8 sm:px-8"
+            style={{ scrollPaddingInline: 20 }}
+          >
             {s.books.map((b, i) => (
               <motion.li
+                className="w-[132px] shrink-0 snap-start sm:w-[150px]"
                 key={bookKey(b)}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0, transition: { delay: si < 2 ? Math.min(i, 8) * 0.025 : 0 } }}
