@@ -169,9 +169,9 @@
         {
           "title": "The Vicar of Wakefield",
           "author": "Oliver Goldsmith",
-          "gutenberg": 21601,
+          "gutenberg": 2667,
           "librivox": 434,
-          "cover": "https://archive.org/download/vicar_of_wakefield_librivox/Vicar_of_Wakefield_1003.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/2667/pg2667.cover.medium.jpg"
         },
         {
           "title": "Pygmalion",
@@ -480,15 +480,15 @@
         {
           "title": "Walden",
           "author": "Henry David Thoreau",
-          "gutenberg": 26289,
+          "gutenberg": 205,
           "librivox": 549,
-          "cover": "https://archive.org/download/walden_librivox/Walden_1105.jpg"
+          "cover": "https://www.gutenberg.org/cache/epub/205/pg205.cover.medium.jpg"
         },
         {
           "title": "The Wealth of Nations",
           "author": "Adam Smith",
           "gutenberg": 3300,
-          "librivox": 20619,
+          "librivox": 1756,
           "cover": "https://www.gutenberg.org/cache/epub/3300/pg3300.cover.medium.jpg"
         },
         {
@@ -522,7 +522,8 @@
         {
           "title": "On the Origin of Species",
           "author": "Charles Darwin",
-          "gutenberg": 8205
+          "gutenberg": 1228,
+          "cover": "https://www.gutenberg.org/cache/epub/1228/pg1228.cover.medium.jpg"
         },
         {
           "title": "Democracy in America",
@@ -538,9 +539,9 @@
       "name": "Design and art",
       "books": [
         {
-          "title": "The Stones of Venice",
+          "title": "The Stones of Venice, Volume 1",
           "author": "John Ruskin",
-          "gutenberg": 30755,
+          "gutenberg": 30754,
           "librivox": 5806,
           "cover": "https://archive.org/download/LibrivoxCdCoverArt20/Stones_of_Venice_1_1207.jpg"
         },
@@ -596,9 +597,9 @@
           "cover": "https://archive.org/download/LibrivoxCdCoverArt33/kandinsky_1310.jpg"
         },
         {
-          "title": "Lives of the Artists",
+          "title": "Lives of the Artists, Volume 1",
           "author": "Giorgio Vasari",
-          "gutenberg": 28420,
+          "gutenberg": 25326,
           "librivox": 3175,
           "cover": "https://archive.org/download/LibrivoxCdCoverArt23/lives_most_eminent_1210.jpg"
         },

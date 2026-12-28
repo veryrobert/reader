@@ -32,11 +32,17 @@ export async function gutenbergEntry(id: number): Promise<{ title: string; autho
   const text = entry.replace(/<[^>]+>/g, "\n");
   const field = (name: string) => text.match(new RegExp(`${name}:[ \\t]*\\n*\\s*([^\\n]+)`))?.[1]?.trim() ?? "";
   const summary = decode(clean(field("Summary").replace(/\(This is an automatically generated summary\.\)/i, "")));
-  const author = decode(field("Author")).replace(/,\s*\d{3,4}\??-\d{0,4}\??$/, "");
-  const [last, first] = author.split(/,\s*/);
+  const author = decode(field("Author"))
+    .replace(/,?\s*\d{1,4}\??\s*(BCE)?\s*-\s*\d{0,4}\??\s*(BCE)?$/, "")
+    .replace(/\s*\([^)]*\)/g, "")
+    .trim();
+  const [last, rest] = author.split(/,\s*/);
+  // "Marcus Aurelius, Emperor of Rome" is a name and a role, not "Last, First".
+  const first = rest && !/^(emperor|king|queen|saint|pope|lord|sir)\b/i.test(rest) ? rest : "";
   return {
     title: decode(clean(entry.match(/<title>([^<]*)<\/title>/)?.[1] ?? "")),
-    author: first ? `${first} ${last}` : author,
+    // "Leonardo, da Vinci" keeps its order; "Austen, Jane" turns round; a role is dropped.
+    author: first ? (/^[a-z]/.test(first) ? `${last} ${first}` : `${first} ${last}`) : rest ? last : author,
     summary,
   };
 }
@@ -49,13 +55,28 @@ export async function gutenbergWords(id: number): Promise<number | null> {
 }
 
 /** The book's text as an article: chapter headings and paragraphs, without Gutenberg's header and licence. */
+// What a Gutenberg edition carries that isn't the book: its header and licence, page numbers, contents,
+// footnote dumps, captions and transcriber's notes.
+const JUNK = [
+  "#pg-header, #pg-footer, .pagenum, .toc, .toc2, table, script, style",
+  ".footnote, .footnotes, .foot, .fnanchor, .caption, [class*='caption'], [class^='fig'], [class*=' fig'], [class*='illow']",
+  ".transnote, .tn, .tnbox, .trans-note, .tnote",
+].join(", ");
+const CONTENTS = /^((table of )?contents( of vol(ume)?\.? [ivx\d]+)?|list of (illustrations|plates)|illustrations|detailed contents|complete contents)\.?$/i;
+const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook)/i;
+
 export async function gutenbergArticle(url: string): Promise<Article | null> {
   const id = Number(url.match(/gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
   if (!id) return null;
   const [res, entry] = await Promise.all([get(`https://www.gutenberg.org/cache/epub/${id}/pg${id}-images.html`, { next: { revalidate: 0 } }), gutenbergEntry(id)]);
   if (!res.ok) throw new Error(`Project Gutenberg returned ${res.status} for that book.`);
   const { document } = parseHTML(await res.text());
-  for (const el of document.querySelectorAll("#pg-header, #pg-footer, .pagenum, .toc, table, script, style")) el.remove();
+  for (const el of document.querySelectorAll(JUNK)) el.remove();
+  // Drop caps: "A lthough" → "Although".
+  for (const cap of document.querySelectorAll(".dropcap, .drop-cap, .dropcaps")) {
+    const next = cap.nextSibling;
+    if (next && next.nodeType === 3) next.textContent = (next.textContent ?? "").replace(/^\s+/, "");
+  }
 
   const blocks: Block[] = [];
   for (const el of document.querySelectorAll("h1, h2, h3, h4, p, blockquote, div.poem, div.stanza")) {
@@ -65,12 +86,23 @@ export async function gutenbergArticle(url: string): Promise<Article | null> {
     // A poem: each stanza once, whether it's one div or stanzas inside it, unless it's set in paragraphs.
     if (el.matches("div.poem") && el.querySelector("p, div.stanza")) continue;
     if (el.matches("div.stanza") && (el.querySelector("p") || el.parentElement?.closest("div.stanza"))) continue;
-    const text = clean(el.textContent ?? "");
+    let text = clean(el.textContent ?? "");
     if (!text) continue;
+    // A line of a contents list: almost all of it is links within the book.
+    const linked = [...el.querySelectorAll('a[href^="#"]')].reduce((n, a) => n + clean(a.textContent ?? "").length, 0);
+    if (linked >= text.length * 0.9) continue;
+    if (/^\d+\s*\(return\)/.test(text) || (/^\[\d+\]/.test(text) && linked)) continue; // footnotes
+    if (CONTENTS.test(text)) continue;
+    if (blocks.length < 25 && (FRONT.test(text) || /<[^>\s]+@[^>\s]+>|Distributed Proofread/i.test(text))) continue;
+    if (/^(\S ){3,}\S$/.test(text)) text = text.replace(/ /g, ""); // "D R A C U L A"
     const quoted = tag === "blockquote" || tag === "div" || Boolean(el.closest("blockquote"));
     if (tag.startsWith("h")) blocks.push({ type: "h", text: text.slice(0, 300), level: tag === "h1" ? 1 : 2 });
     else for (const part of splitLong(text)) blocks.push({ type: quoted ? "quote" : "p", text: part });
   }
+  // The index and endnotes at the back.
+  const back = blocks.findIndex((b, i) => i > blocks.length * 0.66 && b.type === "h" && /^(index|footnotes|notes)[.:]?$/i.test(b.text));
+  if (back > 0) blocks.length = back;
+  while (blocks.at(-1)?.type === "h") blocks.pop(); // a heading with nothing after it
   if (blocks.filter((b) => b.type === "p").length < 5) throw new Error("Couldn't find the text of that book.");
 
   const wordCount = blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
