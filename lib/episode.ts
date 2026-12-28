@@ -89,7 +89,7 @@ function element(): HTMLAudioElement {
   a.addEventListener("timeupdate", () => {
     const t = Math.floor(a.currentTime);
     if (t !== Math.floor(state.time)) set({ time: t });
-    if (t % 10 === 0 && t !== lastSaved) remember(t);
+    if (t > 0 && t % 10 === 0 && t !== lastSaved) remember(t); // not at 0: a seek that hasn't landed yet
   });
   a.addEventListener("ended", () => {
     const info = state.info;
@@ -105,8 +105,13 @@ function element(): HTMLAudioElement {
       episode.play(next);
       return;
     }
-    set({ playing: false, time: 0 });
-    // Finished: the app marks its article done, and the bar goes away.
+    // Finished: forget the place (clearing info first, so closing doesn't save the end again), and for a
+    // book its chapter too, so it starts from the beginning next time. The app marks its article done.
+    if (info?.articleId && info.chapter !== undefined)
+      try {
+        localStorage.removeItem(bookKey(info.articleId));
+      } catch {}
+    set({ info: null, playing: false, time: 0 });
     window.dispatchEvent(new CustomEvent("reader:episode-ended", { detail: info?.articleId }));
     episode.close();
   });
