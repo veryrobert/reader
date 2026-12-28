@@ -130,3 +130,19 @@ test("no text size button over a book", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Text and theme" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Play" })).toBeVisible();
 });
+
+test("library filters open from the search box and show when they're on", async ({ page }) => {
+  await page.route("**/api/library/search**", (r) => r.fulfill({ json: { books: [{ title: "A Play", author: "Someone", gutenberg: 1 }] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Plays" }).click();
+  await expect(page.getByRole("button", { name: "Plays" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Filters (on)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "A Play Someone" })).toBeVisible();
+  await page.getByRole("button", { name: "Filters (on)" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+});
