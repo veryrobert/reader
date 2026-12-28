@@ -136,7 +136,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   },
   ref,
 ) {
-  const info = article ?? meta;
+  // A book's recording can be added after its text was first fetched (and cached): take it from the list.
+  const info = article && meta?.chapters && !article.chapters ? { ...article, audio: meta.audio, duration: meta.duration, chapters: meta.chapters } : (article ?? meta);
   const [confirm, setConfirm] = useState(false);
   const lastScroll = useRef(0);
   const following = useRef(0);
@@ -313,7 +314,9 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const registerBlock = useCallback((i: number, el: HTMLElement | null) => {
     blockRefs.current[i] = el;
   }, []);
-  const media = Boolean(info?.audio || info?.video);
+  // A podcast or video has its own player; a book's text can still be read aloud beside its recording.
+  const recordedBook = info?.domain === "gutenberg.org";
+  const media = Boolean((info?.audio && !recordedBook) || info?.video);
   const live = useRef({ article, player, keep: onKeep, media });
   live.current = { article, player, keep: onKeep, media };
   // Double-tap a paragraph to listen from there; a single tap only brings the bars back.
@@ -384,18 +387,25 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     if (reached && at > sections[n].start + 1)
       requestAnimationFrame(() =>
         requestAnimationFrame(() =>
-          blockRefs.current[at]?.scrollIntoView({ block: "start" }),
+          {
+            const el = blockRefs.current[at];
+            if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 90 });
+          },
         ),
       );
   }, [article, sections, sectionOf, startFor]);
   // Listening carries on into the next chapter.
+  // Only when the voice moves on from one chapter into another: not on opening, and not when you've
+  // gone to read somewhere else while it plays.
+  const lastActive = useRef(-1);
   useEffect(() => {
-    if (sections && active >= 0)
-      setChapter((c) =>
-        active >= sections[c].start && active < sections[c].end
-          ? c
-          : sectionOf(active),
-      );
+    const prev = lastActive.current;
+    lastActive.current = active;
+    if (!sections || active < 0 || prev < 0 || sectionOf(prev) === sectionOf(active)) return;
+    setChapter((c) => (c === sectionOf(prev) ? sectionOf(active) : c));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => blockRefs.current[active]?.scrollIntoView({ block: "center" })),
+    );
   }, [active, sections, sectionOf]);
   const goTo = useCallback(
     (n: number, block?: number) => {
@@ -440,13 +450,19 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         pct: Math.round((before[first] / total) * 100),
       });
       if (scrolled && first !== saved) {
+        pending = first;
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          saved = first;
-          onPosition?.(article.id, first);
-        }, 1500);
+        timer = setTimeout(flush, 1500);
       }
     };
+    let pending = -1;
+    const flush = () => {
+      clearTimeout(timer);
+      if (pending < 0 || pending === saved) return;
+      saved = pending;
+      onPosition?.(article.id, pending);
+    };
+    const onHide = () => document.visibilityState === "hidden" && flush();
     // The place is kept once you scroll; just opening a book doesn't count as reading it.
     let scrolled = false;
     const onScroll = () => {
@@ -455,10 +471,12 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
     };
     measure();
     window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", onHide);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onHide);
       cancelAnimationFrame(raf);
-      clearTimeout(timer);
+      flush(); // leaving the chapter or the book: keep where you'd got to
     };
   }, [sections, chapter, article, before, onPosition]);
 
@@ -606,7 +624,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 </MenuItem>
               ) : null}
               {/* Saving for offline makes the voice's audio; a podcast or video has none to save. */}
-              {article && !demo && !info.audio && !info.video ? (
+              {article && !demo && !media ? (
                 <MenuItem
                   icon={
                     download ? null : downloaded ? (
@@ -950,7 +968,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       >
         <div className="mx-auto flex h-[52px] max-w-[520px] items-center justify-around px-2">
           {/* A podcast or a video has its own player, so Listen and Speed read only apply to text. */}
-          {info.audio || info.video ? null : (
+          {media ? null : (
             <>
               <ToolButton
                 label={playingThis ? "Pause" : "Listen"}
@@ -1003,6 +1021,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
               // Listening picks up from where the speed reader stopped.
               if (!liveThis && article) onPosition(article.id, block);
               lastScroll.current = 0;
+              if (sections && sectionOf(block) !== chapter) return goTo(sectionOf(block), block);
               requestAnimationFrame(() =>
                 blockRefs.current[block]?.scrollIntoView({ block: "center" }),
               );
@@ -1047,6 +1066,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                     <button
                       onClick={() => {
                         setListOpen(false);
+                        if (sections && sectionOf(h.block) !== chapter) return goTo(sectionOf(h.block), h.block);
                         setTimeout(
                           () =>
                             blockRefs.current[h.block]?.scrollIntoView({

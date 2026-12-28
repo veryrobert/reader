@@ -66,7 +66,7 @@ const CONTENTS = /^((table of )?contents( of vol(ume)?\.? [ivx\d]+)?|list of (il
 const FRONT = /^(Produced by|E-?text prepared by|This e-?text was produced|Transcribed from the|\[?Transcriber['’]?s? notes?|TRANSCRIBER|PG Editor|The Project Gutenberg e-?Book|There are several editions of this ebook)/i;
 
 export async function gutenbergArticle(url: string): Promise<Article | null> {
-  const id = Number(url.match(/gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
+  const id = Number(url.match(/^https?:\/\/(?:www\.)?gutenberg\.org\/(?:ebooks|cache\/epub)\/(\d+)/)?.[1]);
   if (!id) return null;
   const [res, entry] = await Promise.all([get(`https://www.gutenberg.org/cache/epub/${id}/pg${id}-images.html`, { next: { revalidate: 0 } }), gutenbergEntry(id)]);
   if (!res.ok) throw new Error(`Project Gutenberg returned ${res.status} for that book.`);
@@ -178,7 +178,7 @@ export async function librivoxBook(id: number): Promise<{
 
 /** A recording saved to the queue: it plays chapter after chapter, with the book's description as its text. */
 export async function librivoxArticle(url: string, cover?: string): Promise<Article | null> {
-  const id = Number(url.match(/librivox\.org\/api\/feed\/audiobooks\?id=(\d+)/)?.[1]);
+  const id = Number(url.match(/^https?:\/\/(?:www\.)?librivox\.org\/api\/feed\/audiobooks\?id=(\d+)/)?.[1]);
   if (!id) return null;
   const book = await librivoxBook(id);
   if (!book) throw new Error("LibriVox doesn't have that recording any more.");

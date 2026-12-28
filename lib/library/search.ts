@@ -10,7 +10,7 @@ const DAY = 86400;
 const UA = { "user-agent": "reader/1.0 (personal read-later app)" };
 
 async function json(url: string) {
-  const res = await fetch(url, { headers: UA, next: { revalidate: DAY }, signal: AbortSignal.timeout(12000) });
+  const res = await fetch(url, { headers: UA, next: { revalidate: DAY }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) return null;
   return res.json().catch(() => null);
 }
@@ -49,7 +49,7 @@ async function gutenberg(q: string): Promise<Hit[]> {
   const res = await fetch(`https://www.gutenberg.org/ebooks/search.opds/?query=${encodeURIComponent(q)}`, {
     headers: UA,
     next: { revalidate: DAY },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(8000),
   }).catch(() => null);
   if (!res?.ok) return [];
   const xml = await res.text();
@@ -77,9 +77,12 @@ async function librivox(q: string): Promise<Hit[]> {
     return d?.books ?? [];
   };
   // By title (from the start, then anywhere) and by author's surname.
-  let byTitle = await find("title", bare, true);
-  if (!byTitle.length) byTitle = await find("title", bare, false);
-  const byAuthor = words.length <= 3 ? await find("author", words[words.length - 1], true) : [];
+  // Title and author at once, so a slow LibriVox can't hold the answer past the function's limit.
+  const [anchored, byAuthor] = await Promise.all([
+    find("title", bare, true),
+    words.length <= 3 ? find("author", words[words.length - 1], true) : Promise.resolve([] as LvBook[]),
+  ]);
+  const byTitle = anchored.length ? anchored : await find("title", bare, false);
   const seen = new Set<string>();
   return [...byTitle, ...byAuthor]
     .filter((b) => (b.totaltimesecs ?? 0) > 0 && !seen.has(b.id) && seen.add(b.id))

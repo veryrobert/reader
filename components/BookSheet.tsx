@@ -92,6 +92,12 @@ export default function BookSheet({
       extra: { title: b.title, author: b.author, ...(cover ? { cover } : {}), ...(b.gutenberg && b.librivox ? { librivox: String(b.librivox) } : {}) },
     });
     setBusy(null);
+    // If the book opened without its player (the recording couldn't be fetched), don't autoplay it later.
+    setTimeout(() => {
+      try {
+        sessionStorage.removeItem("reader:listen");
+      } catch {}
+    }, 15000);
     if (ok) onClose();
     else
       try {

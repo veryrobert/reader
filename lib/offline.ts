@@ -26,7 +26,10 @@ export function registerOffline() {
 
 export function isDownloaded(id: string) {
   try {
-    return localStorage.getItem(flag(id)) === "1";
+    const v = localStorage.getItem(flag(id));
+    if (v === "1") return true;
+    // A book saves a stretch at a time: "saved" until you read past the end of it.
+    return v !== null && v.startsWith("to:") && localPosition(id).index < Number(v.slice(3)) - 20;
   } catch {
     return false;
   }
@@ -72,6 +75,6 @@ export async function downloadArticle(
     }),
   );
   try {
-    localStorage.setItem(flag(a.id), "1");
+    localStorage.setItem(flag(a.id), blocks.length < spoken.length ? `to:${blocks[blocks.length - 1] ?? 0}` : "1");
   } catch {}
 }
