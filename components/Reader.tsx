@@ -11,6 +11,7 @@ import CoverArt, { usesCoverArt } from "./CoverArt";
 import SpeedReader from "./SpeedReader";
 import EpisodePlayer from "./EpisodePlayer";
 import Audiobook from "./Audiobook";
+import BookCover from "./BookCover";
 import type { Article, ArticleMeta, ArticleState, Block, Highlight, Link } from "@/lib/types";
 import { useSpokenWord, type Player, type WordStore } from "@/lib/usePlayer";
 import { tokenize } from "@/lib/words";
@@ -424,6 +425,10 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
         ) : usesCoverArt(info) ? (
           <motion.div layoutId={`image-${info.id}`} className="mt-8 aspect-[16/10] overflow-hidden rounded-2xl">
             <CoverArt seed={info.id} />
+          </motion.div>
+        ) : info.image && info.domain === "gutenberg.org" ? (
+          <motion.div layoutId={`image-${info.id}`} className="mx-auto mt-8 w-[46%] max-w-[240px]">
+            <BookCover title={info.title} author={info.author ?? ""} image={info.image} />
           </motion.div>
         ) : info.image ? (
           <motion.div

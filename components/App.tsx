@@ -483,7 +483,7 @@ export default function App({ initialArticles, initialState = emptyState, render
         setArticles((list) => [json as ArticleMeta, ...list.filter((a) => a.id !== json.id)]);
         lastSaved.current = json.id;
         if (openAfter) {
-          setTab("queue");
+          if (!extra) setTab("queue"); // from the Library: back returns to the Library
           openArticle(json.id);
         }
         return true;

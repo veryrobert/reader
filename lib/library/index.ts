@@ -9,6 +9,7 @@ export type ShelfBook = {
   author: string;
   gutenberg?: number; // Project Gutenberg ebook id: the text
   librivox?: number; // LibriVox audiobook id: a recording
+  article?: string; // a book you've saved: opens it rather than its page
   cover?: string; // a real cover: Gutenberg's where it's a proper one, else the LibriVox recording's
 };
 
@@ -17,4 +18,4 @@ export type Shelf = { id: string; name: string; yours?: boolean; books?: ShelfBo
 export const SHELVES: Shelf[] = data.shelves;
 
 /** One key per book, whichever versions it has. */
-export const bookKey = (b: ShelfBook) => (b.gutenberg ? `g${b.gutenberg}` : `l${b.librivox}`);
+export const bookKey = (b: ShelfBook) => (b.article ? `a${b.article}` : b.gutenberg ? `g${b.gutenberg}` : `l${b.librivox}`);

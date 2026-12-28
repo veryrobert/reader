@@ -45,6 +45,14 @@ type Props = {
 
 const dateFmt = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short" });
 
+/** Books you've saved from the Library: the ones you're partway through, and all of them. */
+function yourBooks(articles: ArticleMeta[], states: Record<string, ArticleState>) {
+  const books = articles.filter((a) => (a.domain === "gutenberg.org" || a.domain === "librivox.org") && !states[a.id]?.archived);
+  const shelf = (a: ArticleMeta) => ({ title: a.title, author: a.author ?? "", cover: a.image, article: a.id });
+  const started = books.filter((a) => (states[a.id]?.progress ?? 0) > 0).sort((x, y) => (states[y.id]?.updatedAt ?? "").localeCompare(states[x.id]?.updatedAt ?? ""));
+  return { continue: started.map(shelf), mine: books.map(shelf) };
+}
+
 /** A book's length: its recording if it has one, else its reading time, in hours. */
 const bookLength = (a: ArticleMeta) => {
   const minutes = a.duration ? a.duration / 60 : a.minutes;
@@ -215,7 +223,7 @@ const Library = memo(
           exit="leave"
         >
         {tab === "library" ? (
-          <Books onSave={onSave} />
+          <Books onSave={onSave} onOpen={onOpen} yours={yourBooks(articles, states)} />
         ) : tab === "discover" ? (
           <Discover articles={articles} onSave={onSave} onOpen={onOpen} onPreview={onPreview} demo={demo} />
         ) : tab === "feeds" ? (
@@ -530,7 +538,11 @@ const Row = memo(function Row({
               <CoverArt seed={a.id} />
             </motion.div>
           ) : a.image ? (
-            <motion.div layoutId={`image-${a.id}`} className="relative mt-1 size-[76px] shrink-0 overflow-hidden rounded-xl bg-sunk">
+            <motion.div
+              layoutId={`image-${a.id}`}
+              // A book's cover stands upright; everything else is a square.
+              className={`relative mt-1 shrink-0 overflow-hidden bg-sunk ${a.domain === "gutenberg.org" || a.chapters ? "h-[76px] w-[51px] rounded-[3px]" : "size-[76px] rounded-xl"}`}
+            >
               <Img layout src={a.image} alt="" draggable={false} width={76} height={76} className="size-full object-cover" />
               {a.video || a.audio ? (
                 <span className="absolute inset-0 grid place-items-center">

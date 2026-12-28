@@ -98,6 +98,7 @@ export async function POST(req: Request) {
     if (fromLibrary && !fromFeed) {
       if (typeof body?.title === "string" && body.title.trim()) fromLibrary.title = body.title.trim().slice(0, 300);
       if (typeof body?.author === "string" && body.author.trim()) fromLibrary.author = body.author.trim().slice(0, 200);
+      if (cover) fromLibrary.image = cover;
     }
     const article = fromLibrary ?? (await youTubeArticle(url)) ?? (await extract(url, html));
     if (!article.blocks.length) {

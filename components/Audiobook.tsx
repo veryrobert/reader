@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import EpisodePlayer from "./EpisodePlayer";
+import BookCover from "./BookCover";
 import { chapterInfo, episode, savedChapter, useEpisode } from "@/lib/episode";
 import type { ArticleMeta, ArticleState } from "@/lib/types";
 
@@ -93,6 +94,7 @@ export default function Audiobook({
         start={state?.chapter === n ? state?.at : 0}
         chapters={list}
         chapter={n}
+        art={<BookCover title={info.title} author={info.author ?? ""} image={info.image} />}
       />
       {withText ? (
         <button

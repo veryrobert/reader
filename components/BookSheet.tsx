@@ -39,8 +39,8 @@ const hours = (s: number) => {
   return h ? `${h} h ${m} min` : `${m} min`;
 };
 const readTime = (words: number) => {
-  const h = words / 230 / 60;
-  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min to read` : `${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"} to read`;
+  const min = Math.max(1, Math.round(words / 230));
+  return min < 120 ? `${min} min to read` : `${Math.round(min / 60)} hours to read`;
 };
 
 /**
@@ -114,8 +114,25 @@ export default function BookSheet({
           </div>
           <h3 className="title-serif mt-6 text-[26px] leading-[1.12] [text-wrap:balance]">{b.title}</h3>
           <p className="mt-1.5 text-[14px] text-ink-2">{b.author}</p>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button
+              onClick={() => go("read")}
+              disabled={!b.gutenberg || Boolean(busy)}
+              className="flex h-12 items-center justify-center gap-2 rounded-full bg-pill text-[15px] text-pill-ink transition-opacity active:scale-[0.98] disabled:opacity-40"
+            >
+              {busy === "read" ? <CircleNotch size={18} className="animate-spin" /> : <BookOpen size={18} />}
+              Read
+            </button>
+            <button
+              onClick={() => go("listen")}
+              disabled={(!b.librivox && !b.gutenberg) || Boolean(busy)}
+              className="flex h-12 items-center justify-center gap-2 rounded-full bg-sunk text-[15px] text-ink ring-1 ring-line transition-opacity active:scale-[0.98] disabled:opacity-40"
+            >
+              {busy === "listen" ? <CircleNotch size={18} className="animate-spin" /> : <Headphones size={18} />}
+              Listen
+            </button>
 
-          <div className="mt-5 min-h-[88px] text-left">
+          <div className="mt-6 min-h-[88px] text-left">
             {info ? (
               <>
                 {info.description ? <p className="text-[15px] leading-relaxed text-ink-2">{info.description}</p> : null}
@@ -136,23 +153,6 @@ export default function BookSheet({
             )}
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <button
-              onClick={() => go("read")}
-              disabled={!b.gutenberg || Boolean(busy)}
-              className="flex h-12 items-center justify-center gap-2 rounded-full bg-pill text-[15px] text-pill-ink transition-opacity active:scale-[0.98] disabled:opacity-40"
-            >
-              {busy === "read" ? <CircleNotch size={18} className="animate-spin" /> : <BookOpen size={18} />}
-              Read
-            </button>
-            <button
-              onClick={() => go("listen")}
-              disabled={(!b.librivox && !b.gutenberg) || Boolean(busy)}
-              className="flex h-12 items-center justify-center gap-2 rounded-full bg-sunk text-[15px] text-ink transition-opacity active:scale-[0.98] disabled:opacity-40"
-            >
-              {busy === "listen" ? <CircleNotch size={18} className="animate-spin" /> : <Headphones size={18} />}
-              Listen
-            </button>
           </div>
         </div>
       ) : null}

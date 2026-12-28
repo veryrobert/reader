@@ -63,6 +63,11 @@ export default function Sheet({
             key="sheet"
             role="dialog"
             aria-label={label ?? title}
+            aria-modal="true"
+            tabIndex={-1}
+            ref={(el) => {
+              if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+            }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%", transition: { type: "spring", bounce: 0, duration: 0.35 } }}
@@ -75,7 +80,7 @@ export default function Sheet({
             onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && onClose()}
             // Above the keyboard when it's up, and no taller than the space left.
             style={keyboard ? { bottom: keyboard, maxHeight: `calc(100dvh - ${keyboard}px - 16px)` } : undefined}
-            className="no-scrollbar fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
+            className="no-scrollbar fixed inset-x-0 outline-none bottom-0 z-50 mx-auto max-h-[88dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-surface pb-[max(env(safe-area-inset-bottom),20px)] shadow-float sm:bottom-4 sm:rounded-[28px]"
           >
             <div
               onPointerDown={(e) => drag.start(e)}

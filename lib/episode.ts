@@ -87,6 +87,7 @@ function element(): HTMLAudioElement {
     remember(a.currentTime);
   });
   a.addEventListener("waiting", () => set({ waiting: true }));
+  a.addEventListener("error", () => a.getAttribute("src") && set({ playing: false, waiting: false }));
   a.addEventListener("playing", () => set({ waiting: false }));
   a.addEventListener("loadedmetadata", () => Number.isFinite(a.duration) && set({ duration: a.duration }));
   a.addEventListener("timeupdate", () => {
