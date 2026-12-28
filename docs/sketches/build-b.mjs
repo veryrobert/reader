@@ -14,8 +14,8 @@ const I = JSON.parse(readFileSync(path.join(here, "icons.json"), "utf8"));
 const ic = (name, size = 20, style = "") => `<span class="ic" style="width:${size}px;height:${size}px;${style}">${I[name]}</span>`;
 const font = (p) => `file://${root}/node_modules/@fontsource-variable/${p}`;
 
-// The grid: 4 columns, 20pt margins, 12pt gutters.
-const M = 20, G = 12, W = 81.5;
+// The grid: 4 columns, 22pt margins, 12pt gutters.
+const M = 22, G = 12, W = 81;
 const col = (c) => M + c * (W + G); // left edge of column c (0–3)
 const span = (n) => n * W + (n - 1) * G; // width of n columns
 
@@ -151,10 +151,10 @@ const CS = Object.values(C);
 const fill = ([bg, fg]) => `background:${bg};color:${fg};`;
 
 /** A list row: a block of the piece's colour in the first column, the words in the other three. */
-const R_H = 64, ROW0 = 108, PITCH = 84;
+const R_H = 64, ROW0 = 112, PITCH = 94;
 function row({ id, c, n, src, meta, title, y }) {
   return `<div id="${id}" class="abs" style="left:0;top:${y}px;width:402px;height:${R_H}px">
-  <div class="abs" style="left:${col(0)}px;top:0;width:${W}px;height:${R_H}px;border-radius:3px;${fill(c)}"><span class="num abs" style="left:8px;top:8px">${n}</span></div>
+  <div class="abs" style="left:${col(0)}px;top:0;width:${W}px;height:${R_H}px;border-radius:3px;${fill(c)}"></div>
   <div class="abs" style="left:${col(1)}px;top:0;width:${span(3)}px">
     <div class="label">${src}${meta ? `<span style="margin-left:10px">${meta}</span>` : ""}</div>
     <div class="title" style="margin-top:5px">${title}</div>
@@ -165,7 +165,7 @@ function row({ id, c, n, src, meta, title, y }) {
 // Flow 1: choosing interests and sources
 const INTERESTS = ["AI", "Architecture", "Art", "Books", "Business", "Cities", "Climate", "Cooking", "Culture", "Design", "Economics", "Fiction", "Film and TV", "Football", "Health", "History", "Ireland", "Mathematics", "Music", "Nature", "News", "Philosophy", "Politics", "Programming", "Psychology", "Science", "Space", "Sport", "Technology", "Travel"];
 const PICKS = [["History", 900], ["Science", 1450], ["Cities", 1950], ["Football", 2450], ["Philosophy", 2950], ["Design", 3350]];
-const TW = (402 - 2 * M - 2 * 8) / 3, TH = 50, TP = 58, T0 = 124; // three tiles to a row
+const TW = (402 - 2 * M - 2 * 10) / 3, TH = 50, TP = 60, T0 = 124; // three tiles to a row
 const SOURCES = [
   ["Writers", [["Adam Mastroianni", C.kaki, 1], ["Erik Hoel", C.fuji, 1], ["Bartosz Ciechanowski", C.mizu, 1], ["John Baez", C.moegi, 1]]],
   ["Sites", [["Quanta Magazine", C.ruri, 0], ["The Public Domain Review", C.yamabuki, 0], ["Asterisk", C.shu, 0], ["Knowable Magazine", C.matsuba, 0]]],
@@ -190,12 +190,11 @@ const onboarding = page(
 <div id="s1" class="screen">
   <div class="label abs" style="left:${M}px;top:94px">Interests</div>
   ${INTERESTS.map((t, i) => {
-    const x = M + (i % 3) * (TW + 8), y = T0 + Math.floor(i / 3) * TP, c = CS[i % CS.length];
+    const x = M + (i % 3) * (TW + 10), y = T0 + Math.floor(i / 3) * TP, c = CS[i % CS.length];
     return `<div class="abs tile" data-t="${t}" style="left:${x}px;top:${y}px;width:${TW}px;height:${TH}px;border-radius:3px;background:var(--tile);overflow:hidden">
       <div class="abs on" style="inset:0;${fill(c)}"></div>
       <div class="abs" style="left:10px;top:9px;font:400 13px/1 Geist;color:var(--ink)">${t}</div>
       <div class="abs on" style="left:10px;top:9px;font:400 13px/1 Geist;color:${c[1]}">${t}</div>
-      <span class="num abs" style="right:9px;bottom:8px;color:var(--ink-2)">${String(i + 1).padStart(2, "0")}</span>
     </div>`;
   }).join("")}
 </div>
@@ -204,7 +203,7 @@ const onboarding = page(
   ${SOURCES.map(([h, list], r) => `
     <div class="label abs" style="left:${col(0)}px;top:${S0 - 6 + r * SP}px;color:var(--ink)">${h}</div>
     ${list.map(([n, c, round], k) => `
-      <div class="abs" style="left:${col(k)}px;top:${S0 + 14 + r * SP}px;width:${W}px;height:${W}px;border-radius:${round ? "50%" : "3px"};${fill(c)};display:flex;align-items:center;justify-content:center;font:400 30px/1 Newsreader">${n[0]}</div>
+      <div class="abs" style="left:${col(k)}px;top:${S0 + 14 + r * SP}px;width:${W}px;height:${W}px;border-radius:${round ? "50%" : "3px"};${fill(c)};"></div>
       <div class="abs chk" id="chk-${k}-${r}" style="left:${col(k) + W - 22}px;top:${S0 + 14 + r * SP + W - 22}px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;z-index:3;box-shadow:0 0 0 2px var(--bg)">${ic("check", 12)}</div>
       <div class="abs" style="left:${col(k)}px;top:${S0 + 14 + W + 6 + r * SP}px;width:${W}px;font:400 11.5px/1.3 Geist;color:var(--ink)">${n}</div>`).join("")}`).join("")}
 </div>
@@ -274,31 +273,35 @@ const QUEUE = [
   { c: C.kogecha, src: "In Our Time", meta: "52 min", title: "The fall of Rome" },
   { c: C.sakura, src: "Field Notes", meta: "1 min", title: "Why good forms feel like nothing at all" },
   { c: C.matsuba, src: "Quiet Hours", meta: "1 min", title: "Notes on listening" },
+  { c: C.fuji, src: "Fall of Civilizations", meta: "1 hr", title: "The Bronze Age collapse" },
+  { c: C.mizu, src: "Asterisk", meta: "18 min", title: "What a city remembers" },
+  { c: C.kaki, src: "Jane Austen", meta: "Chapter 3", title: "Persuasion" },
 ];
-const CW = span(2), CH = 206, CP = CH + G, C0 = 104;
-const cover = (it, i) => {
-  const x = i % 2 ? col(2) : col(0), y = C0 + Math.floor(i / 2) * CP;
-  return `<div id="c${i}" class="abs" style="left:${x}px;top:${y}px;width:${CW}px;height:${CH}px;border-radius:3px;${fill(it.c)};overflow:hidden">
-    <div id="ct${i}" class="abs" style="left:12px;top:12px;width:140px;font:400 20px/1.15 Newsreader;letter-spacing:-.01em;transform-origin:0 0">${it.title}</div>
-    <div id="cs${i}" class="abs" style="left:12px;top:${CH - 26}px;font:400 12px/1 Geist">${it.src}</div>
-    <div id="cm${i}" class="abs" style="right:12px;top:${CH - 26}px;font:400 12px/1 Geist;opacity:.75">${it.meta}</div>
+// Three covers to a row, in book proportions (2:3), with the words underneath.
+const BW = (402 - 2 * M - 2 * G) / 3, BH = Math.round(BW * 1.5), BP = BH + 92, C0 = 108;
+const bx = (i) => M + (i % 3) * (BW + G), by = (i) => C0 + Math.floor(i / 3) * BP;
+const cover = (it, i) => `
+  <div id="c${i}" class="abs" style="left:${bx(i)}px;top:${by(i)}px;width:${BW}px;height:${BH}px;border-radius:2px;${fill(it.c)}"></div>
+  <div id="cl${i}" class="abs" style="left:${bx(i)}px;top:${by(i) + BH + 10}px;width:${BW}px">
+    <div style="font:400 15px/1.25 Newsreader;letter-spacing:-.005em">${it.title}</div>
+    <div class="label" style="margin-top:4px">${it.src}</div>
   </div>`;
-};
 const TEXT = [
   "Nobody planned this as a revival. The council’s own documents from a decade ago describe the place in the language of managed decline, with services consolidated elsewhere and the main street left to find its own level.",
   "The first sign was the bakery. It opened in a unit that had been empty for six years, and for the first winter it sold out by eleven most mornings. The owner had moved back from Manchester with two children and a plan that fitted on a single page.",
   "Others followed, slowly and without much fuss. A framer, a bike repair shop, a room above the pub that became a place to work. None of it was remarkable on its own.",
   "What changed was the river. For years the town had turned its back on it, the houses facing the road and the water out of sight behind car parks and sheds.",
 ];
-const HERO = 340;
+const HERO = 300;
 const reading = page(
   `
 <div id="q" class="screen">${QUEUE.map(cover).join("")}</div>
 <div id="read" class="screen" style="background:transparent">
   <div class="abs" style="inset:0;background:var(--bg)"></div>
   <div id="rtext" class="abs" style="left:0;top:0;width:402px">
-    <div class="label abs" style="left:${M}px;top:${HERO + 22}px">Aoife Brennan<span style="margin-left:10px">8 min left</span></div>
-    <div class="body abs" style="left:${M}px;top:${HERO + 52}px;width:${402 - 2 * M}px">${TEXT.map((p) => `<p style="margin-bottom:16px">${p}</p>`).join("")}</div>
+    <div class="label abs" style="left:${M}px;top:${HERO + 26}px">The Long Field<span style="margin-left:10px">Aoife Brennan</span></div>
+    <div class="display abs" style="left:${M}px;top:${HERO + 50}px;width:${402 - 2 * M}px">The slow return of the river town</div>
+    <div class="body abs" style="left:${M}px;top:${HERO + 140}px;width:${402 - 2 * M}px">${TEXT.map((p) => `<p style="margin-bottom:16px">${p}</p>`).join("")}</div>
   </div>
 </div>
 <div id="back" class="glass abs" style="left:16px;top:56px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;z-index:30">${ic("caretLeft", 16)}</div>
@@ -328,15 +331,13 @@ ${tabBar(1)}`,
   `
 ${tabScript(1)}
 document.getElementById('c0').style.zIndex = 20;
-tap(500, ${col(0) + CW / 2}, ${C0 + CH / 2});
-// The cover grows into the top of the page; its title grows with it.
-const T = (a, b) => [[600, a], [1150, b], [5000, b], [5900, b, 'io'], [7000, b], [7550, a]];
-K('#c0', 'left', T(${col(0)}, 0)); K('#c0', 'width', T(${CW}, 402)); K('#c0', 'borderRadius', T(3, 0));
+tap(500, ${bx(0) + BW / 2}, ${C0 + BH / 2});
+// The cover grows into the top of the page; the words underneath give way to the page's own.
+const T = (a, b) => [[600, a], [1150, b], [7000, b], [7550, a]];
+K('#c0', 'left', T(${bx(0)}, 0)); K('#c0', 'width', T(${BW}, 402)); K('#c0', 'borderRadius', T(2, 0));
 K('#c0', 'top', [[600, ${C0}], [1150, 0], [5000, 0], [5900, -260, 'io'], [7000, -260], [7550, ${C0}]]);
-K('#c0', 'height', T(${CH}, ${HERO}));
-K('#ct0', 'left', T(12, ${M})); K('#ct0', 'top', T(12, 128)); K('#ct0', 's', T(1, 1.62));
-K('#cs0', 'left', T(12, ${M})); K('#cs0', 'top', T(${CH - 26}, ${HERO - 34}));
-K('#cm0', 'o', T(.75, 0));
+K('#c0', 'height', T(${BH}, ${HERO}));
+K('#cl0', 'o', [[550, 1], [700, 0], [7400, 0], [7700, 1]]);
 K('#read', 'o', [[0, 0], [650, 0], [1050, 1], [7000, 1], [7250, 0, 'out']]);
 K('#rtext', 'y', [[0, 24], [700, 24], [1250, 0], [5000, 0], [5900, -260, 'io'], [7000, -260]]);
 for (const s of ['#back', '#more']) K(s, 'o', [[0, 0], [900, 0], [1300, 1], [7000, 1], [7200, 0]]);
@@ -357,7 +358,7 @@ K('#fill', 'width', [[3700, 0], [9500, 150, 'lin']]);
 tap(6800, 36, 76);
 K('#mini', 'o', [[0, 0], [7150, 0], [7500, 1]]);
 drag(8500, 9100, 220, 620, 220, 400);
-for (let i = 0; i < 6; i++) K('#c' + i, 'y', [[8500, 0], [9200, -150]]);
+for (let i = 0; i < 9; i++) for (const p of ['#c', '#cl']) K(p + i, 'y', [[8500, 0], [9200, -150]]);
 K('#tabs', 'width', [[8600, 286], [9200, 56]]);
 document.querySelectorAll('#tabs > span').forEach((s, i) => { if (i !== 1) K('#tabs > span:nth-child(' + (i + 1) + ')', 'o', [[8600, 1], [8850, 0]]); else K('#tabs > span:nth-child(2)', 'left', [[8600, 95.75], [9200, 16.5]]); });
 `,
