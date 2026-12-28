@@ -35,6 +35,8 @@ import {
   Clock,
   Trash,
   TrayArrowUp,
+  SkipBack,
+  SkipForward,
 } from "@phosphor-icons/react";
 import Favicon from "./Favicon";
 import Sheet from "./Sheet";
@@ -403,6 +405,8 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
   const pageRef = useRef(0);
   // A book with text and a recording: Read and Listen are separate views.
   const twoViews = Boolean(sections && info?.chapters?.length);
+  // In Listen: the LibriVox recording, or the AI voice reading the text.
+  const [voiceKind, setVoiceKind] = useState<"recording" | "ai">("recording");
   const listenView = twoViews && mode === "listen";
   pageRef.current = page;
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -849,8 +853,14 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
       }}
       className="pb-48"
     >
-      {/* In a book the top bar stays put. */}
-      <nav ref={topNavRef} className={`${book ? "" : "chrome"} sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]`}>
+      {/* In a book the top bar stays put; in pages it fades with the other controls when you tap the page
+          (only fades, so the page underneath doesn't move). */}
+      <nav
+        ref={topNavRef}
+        className={`${book ? "" : "chrome"} sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)] transition-opacity duration-200 ${
+          pagedOn && !barsShown && !listenView ? "pointer-events-none opacity-0" : ""
+        }`}
+      >
         <div className="relative mx-auto flex h-14 max-w-[720px] items-center justify-between px-3 sm:px-6">
           <button
             onClick={onBack}
@@ -1078,8 +1088,56 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
           </header>
         )}
 
-        {info.chapters?.length && (listenView || !sections) ? (
-          <Audiobook info={info} state={articleState} open={listenView} />
+        {info.chapters?.length && listenView ? (
+          <>
+            <div role="radiogroup" aria-label="Voice" className="mx-auto mb-8 mt-2 grid w-fit grid-cols-2 rounded-full bg-pill p-[3px] text-[14px]">
+              {(["recording", "ai"] as const).map((k) => (
+                <button
+                  key={k}
+                  role="radio"
+                  aria-checked={voiceKind === k}
+                  onClick={() => setVoiceKind(k)}
+                  className={`h-[34px] rounded-full px-4 transition-colors duration-200 ${voiceKind === k ? "bg-bg text-ink" : "text-pill-ink/70"}`}
+                >
+                  {k === "recording" ? "Recording" : "AI voice"}
+                </button>
+              ))}
+            </div>
+            {voiceKind === "recording" ? (
+              <Audiobook info={info} state={articleState} open />
+            ) : article ? (
+              (() => {
+                let at = liveThis && player.index >= 0 ? player.index : firstShown.current >= 0 ? firstShown.current : startFor(article);
+                while (article.blocks[at]?.type === "h" && at < article.blocks.length - 1) at++; // the text, not its heading
+                const here = sections ? sections[sectionOf(at)] : undefined;
+                const text = article.blocks[at]?.text ?? "";
+                return (
+                  <section aria-label="AI voice" className="mx-auto max-w-[520px] pb-32 text-center"><div className="flex items-center justify-center gap-8">
+                      <button aria-label="Previous paragraph" title="Previous paragraph" onClick={() => (liveThis ? player.prev() : player.listen(article, Math.max(0, at - 1)))} className="hit text-ink-2">
+                        <SkipBack size={24} weight="fill" />
+                      </button>
+                      <button
+                        aria-label={playingThis ? "Pause" : "Play"}
+                        title={playingThis ? "Pause" : "Play"}
+                        onClick={() => (liveThis ? player.toggle() : player.listen(article, at))}
+                        className="grid size-16 place-items-center rounded-full bg-pill text-pill-ink"
+                      >
+                        {playingThis ? <Pause size={26} weight="fill" /> : <Play size={26} weight="fill" className="translate-x-0.5" />}
+                      </button>
+                      <button aria-label="Next paragraph" title="Next paragraph" onClick={() => (liveThis ? player.next() : player.listen(article, at + 1))} className="hit text-ink-2">
+                        <SkipForward size={24} weight="fill" />
+                      </button>
+                    </div>
+                  
+                    {here?.title ? <p className="mt-8 text-[13px] text-ink-3">{here.title}</p> : null}
+                    <p className="mx-auto mt-3 line-clamp-3 font-serif text-[17px] leading-relaxed text-ink-2">{text}</p>
+                    </section>
+                );
+              })()
+            ) : null}
+          </>
+        ) : info.chapters?.length && !sections ? (
+          <Audiobook info={info} state={articleState} open={false} />
         ) : info.chapters?.length ? null : info.audio ? (
           <EpisodePlayer
             id={info.id}
@@ -1337,6 +1395,21 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             >
               <NotePencil size={17} />
             </button>
+            {/* Read aloud from the paragraph the selection is in. */}
+            <button
+              onClick={() => {
+                const node = window.getSelection()?.anchorNode ?? null;
+                const i = node ? blockRefs.current.findIndex((el) => el?.contains(node)) : -1;
+                window.getSelection()?.removeAllRanges();
+                setSelection(null);
+                if (article && i >= 0) player.listen(article, i);
+              }}
+              aria-label="Play from here"
+              title="Play from here"
+              className="hit grid size-8 place-items-center rounded-full text-pill-ink"
+            >
+              <Play size={16} weight="fill" />
+            </button>
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -1368,22 +1441,7 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
                 </button>
               ))}
             </div>
-          ) : (
-            <button
-              aria-label={playingThis ? "Pause" : "Listen"}
-              title={playingThis ? "Pause" : "Listen"}
-              onClick={() => {
-                if (!article) return;
-                if (onKeep) onKeep(startFor(article));
-                else if (liveThis) player.toggle();
-                else player.listen(article, startFor(article));
-              }}
-              className="pointer-events-auto flex h-10 items-center gap-1 rounded-full bg-pill px-3 text-[14px] text-pill-ink"
-            >
-              {playingThis ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}
-              {playingThis ? "Pause" : "Listen"}
-            </button>
-          )}
+          ) : null}
           {listenView ? null : (
             <button
               aria-label="Speed read"
@@ -1395,13 +1453,20 @@ const Reader = forwardRef<HTMLDivElement, Props>(function Reader(
             </button>
           )}
           {listenView ? null : (
+            // The voice reads from the page you're on; the paragraph being read is marked and the pages follow it.
             <button
-              aria-label="Text and theme"
-              title="Text and theme"
-              onClick={onSettings}
+              aria-label={playingThis ? "Pause" : "Play"}
+              title={playingThis ? "Pause" : "Play"}
+              onClick={() => {
+                if (!article) return;
+                const from = pagedRef.current && firstShown.current >= 0 ? firstShown.current : startFor(article);
+                if (onKeep) onKeep(from);
+                else if (liveThis) player.toggle();
+                else player.listen(article, from);
+              }}
               className="pointer-events-auto grid size-10 place-items-center rounded-full bg-pill text-pill-ink"
             >
-              <TextAa size={19} className="-translate-x-[0.5px] -translate-y-px" /* the letters sit low and to the right */ />
+              {playingThis ? <Pause size={17} weight="fill" /> : <Play size={17} weight="fill" className="translate-x-px" /* the triangle looks left of centre */ />}
             </button>
           )}
           {onKeep ? (

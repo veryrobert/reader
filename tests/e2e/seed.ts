@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Article, Block } from "../../lib/types";
 
 export const BOOK = { id: "testbook01", title: "The Test Book" };
+export const AUDIOBOOK = { id: "testaudio01", title: "The Recorded Book" };
 export const ARTICLE = { id: "testarticle01", title: "A long test article" };
 
 const words = (n: number, seed: number) =>
@@ -16,6 +17,12 @@ function book(): Article {
     for (let i = 0; i < 40; i++) blocks.push({ type: "p", text: sentence(c * 100 + i) });
   }
   return meta(BOOK.id, BOOK.title, "https://www.gutenberg.org/ebooks/99999999", "gutenberg.org", blocks, { parser: 99 });
+}
+
+function audiobook(): Article {
+  const b = book();
+  const chapters = [1, 2, 3, 4].map((n) => ({ title: `Chapter ${n}`, src: `https://example.com/ch${n}.mp3`, duration: 1200 }));
+  return { ...b, id: AUDIOBOOK.id, title: AUDIOBOOK.title, url: "https://www.gutenberg.org/ebooks/99999998", chapters, audio: chapters[0].src };
 }
 
 function article(): Article {
@@ -33,7 +40,7 @@ export default function seed() {
   fs.rmSync(root, { recursive: true, force: true });
   fs.mkdirSync(path.join(root, "articles"), { recursive: true });
   fs.mkdirSync(path.join(root, "state"), { recursive: true });
-  const all = [book(), article()];
+  const all = [book(), audiobook(), article()];
   for (const a of all) fs.writeFileSync(path.join(root, "articles", `${a.id}.json`), JSON.stringify(a));
   fs.writeFileSync(path.join(root, "state", "library.json"), JSON.stringify(all.map(({ blocks: _b, ...m }) => m)));
 }

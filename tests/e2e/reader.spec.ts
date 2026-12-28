@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ARTICLE, BOOK } from "./seed";
+import { ARTICLE, AUDIOBOOK, BOOK } from "./seed";
 
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -47,7 +47,8 @@ test("the page holds through the text sheet and a rotation", async ({ page }) =>
   for (let i = 0; i < 4; i++) await nextPage(page);
   const at = await shift(page);
   await showControls(page);
-  await page.getByRole("button", { name: "Text and theme" }).click();
+  await page.getByRole("button", { name: "More" }).first().click();
+  await page.getByRole("menuitem", { name: "Text and theme" }).or(page.getByRole("button", { name: "Text and theme" })).first().click();
   await page.waitForTimeout(600);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);
@@ -93,4 +94,39 @@ test("an article reopens where you left it", async ({ page }) => {
   await expect(page.getByText("Paragraph 0.")).toBeAttached();
   await page.waitForTimeout(1500);
   expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(300);
+});
+
+test("tapping the page hides the top bar too, without moving the page", async ({ page }) => {
+  await openBook(page);
+  await nextPage(page);
+  const at = await shift(page);
+  const top = page.getByRole("button", { name: "Library" }).first();
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(400);
+  const shown = await top.evaluate((el) => getComputedStyle(el.closest("nav")!).opacity);
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(400);
+  const hidden = await top.evaluate((el) => getComputedStyle(el.closest("nav")!).opacity);
+  expect([shown, hidden].sort()).toEqual(["0", "1"]);
+  expect(await shift(page)).toBe(at);
+});
+
+test("Listen offers the recording first, and the AI voice", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Library" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${AUDIOBOOK.title}`) }).first().click();
+  await expect(page.locator(".paged p").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Listen" }).click();
+  await expect(page.getByRole("radio", { name: "Recording" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "AI voice" }).click();
+  await expect(page.getByRole("region", { name: "AI voice" }).getByRole("button", { name: "Play" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/listen-ai.png" });
+});
+
+test("no text size button over a book", async ({ page }) => {
+  await openBook(page);
+  await showControls(page);
+  await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Text and theme" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Book" }).getByRole("button", { name: "Play" })).toBeVisible();
 });

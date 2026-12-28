@@ -720,11 +720,8 @@ export default function App({ initialArticles, initialState = emptyState, render
 
       <Player
         player={player}
-        // Over an open book the paused voice keeps out of the way of the page; it shows again once it plays.
-        hidden={
-          lastPlayed !== "voice" ||
-          (player.status !== "playing" && player.status !== "loading" && Boolean(openId && articles.find((a) => a.id === openId && isBook(a))))
-        }
+        // Not over an open book: its own controls play and pause the voice, and the page shows where it is.
+        hidden={lastPlayed !== "voice" || Boolean(openId && articles.find((a) => a.id === openId && isBook(a)))}
         settings={settings}
         onSpeed={(speed) => updateSettings({ speed })}
       />
